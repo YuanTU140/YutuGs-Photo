@@ -33,6 +33,19 @@ fn list_installed_fonts() -> Result<Vec<String>, String> {
     Ok(fonts)
 }
 
+/// Open the native Save As dialog and write the generated SVG to the selected path.
+#[tauri::command]
+fn save_secondary_print_svg(contents: String) -> Result<Option<String>, String> {
+    let Some(path) = rfd::FileDialog::new()
+        .set_title("保存包装二次印刷 SVG 矢量文件")
+        .set_file_name("包装二次印刷-矢量制版.svg")
+        .add_filter("SVG 矢量图", &["svg"])
+        .save_file() else { return Ok(None); };
+    std::fs::write(&path, contents.as_bytes())
+        .map_err(|error| format!("保存 SVG 文件失败：{error}"))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 /// Validate a document using the native Rust document model.
 #[tauri::command]
 fn validate_native_document(document: ygs_core::Document) -> Result<(), String> {
@@ -45,6 +58,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
             list_installed_fonts,
+            save_secondary_print_svg,
             validate_native_document
         ])
         .setup(|app| {
