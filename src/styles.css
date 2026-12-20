@@ -7,11 +7,11 @@
 .canvas-stage.panning{cursor:grabbing!important}.canvas-stage{overscroll-behavior:contain}
 
 /* Functional menu bar restored for the 1.1.x migration line. */
-.topbar nav { display:flex; align-items:center; gap:2px; }
-.menu-wrap { position:relative; }
+.topbar nav { display:flex; align-items:stretch; gap:2px; position:relative; z-index:300; overflow:visible; }
+.menu-wrap { position:relative; align-self:stretch; display:flex; align-items:center; }
 .menu-trigger { border:0; background:transparent; color:inherit; padding:7px 9px; border-radius:5px; font:inherit; cursor:pointer; }
 .menu-trigger:hover,.menu-trigger.active { background:rgba(127,145,170,.18); }
-.menu-dropdown { position:absolute; z-index:100; top:calc(100% + 5px); left:0; min-width:230px; padding:5px; border:1px solid var(--border,#384253); border-radius:7px; background:var(--panel,#202733); box-shadow:0 12px 32px rgba(0,0,0,.32); }
+.menu-dropdown { position:absolute; z-index:400; top:100%; left:0; min-width:230px; padding:5px; border:1px solid var(--border,#384253); border-radius:7px; background:var(--panel,#202733); box-shadow:0 12px 32px rgba(0,0,0,.32); }
 .menu-dropdown button { width:100%; display:flex; justify-content:space-between; align-items:center; gap:18px; padding:8px 10px; border:0; border-radius:4px; color:inherit; background:transparent; text-align:left; cursor:pointer; white-space:nowrap; }
 .menu-dropdown button:hover:not(:disabled) { background:rgba(100,150,220,.18); }
 .menu-dropdown button:disabled { opacity:.42; cursor:not-allowed; }
