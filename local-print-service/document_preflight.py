@@ -33,7 +33,7 @@ def _svg_metadata(data: bytes) -> dict:
             if "overprint" in local and value.lower() not in {"", "0", "false", "none"}:
                 overprints += 1
             if local == "style":
-                match = re.search(r"(?:fill|stroke)-overprint\\s*:\\s*(?:1|true)", value, re.I)
+                match = re.search(r"(?:fill|stroke)-overprint\s*:\s*(?:1|true)", value, re.I)
                 if match:
                     overprints += 1
     return {"spot_inks": sorted(spots), "spot_ink_count": len(spots), "overprint_object_count": overprints}
