@@ -57,7 +57,7 @@ export default function PrintColorWorkspace({ svg, spotInks, fileName, onClose, 
     setBusy(true); setMessage('正在识别 ' + file.name + ' 的色彩模式、专色和叠印信息…');
     try {
       const body = new FormData(); body.append('artwork', file); body.append('dpi', String(dpi));
-      const response = await fetch(service.replace(/\\/$/, '') + '/v1/documents/analyze', { method: 'POST', body });
+      const response = await fetch(service.replace(/\/$/, '') + '/v1/documents/analyze', { method: 'POST', body });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail ?? ('文件分析失败：HTTP ' + response.status));
       setDocumentReport(result);
@@ -76,11 +76,11 @@ export default function PrintColorWorkspace({ svg, spotInks, fileName, onClose, 
       body.append('output_profile', profile, profile.name);
       body.append('intent', intent); body.append('black_point_compensation', String(bpc));
       body.append('total_ink_limit', String(tac)); body.append('dpi', String(dpi));
-      const response = await fetch(service.replace(/\\/$/, '') + '/v1/separations/document', { method: 'POST', body });
+      const response = await fetch(service.replace(/\/$/, '') + '/v1/separations/document', { method: 'POST', body });
       if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.detail ?? ('分色失败：HTTP ' + response.status)); }
       const blob = await response.blob(); const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a'); anchor.href = url;
-      anchor.download = documentFile.name.replace(/\\.[^.]+$/, '') + '-CMY三色分色.zip'; anchor.click();
+      anchor.download = documentFile.name.replace(/\.[^.]+$/, '') + '-CMY三色分色.zip'; anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       const spots = response.headers.get('X-YutuGs-Spot-Plates') ?? '0';
       const overprints = response.headers.get('X-YutuGs-Overprint-Objects') ?? '0';
@@ -88,7 +88,8 @@ export default function PrintColorWorkspace({ svg, spotInks, fileName, onClose, 
     } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
     finally { setBusy(false); }
   };
-\n  const previewSoftProof = async () => {
+
+  const previewSoftProof = async () => {
     if (!profile || !profileInfo || !online) return;
     onSettingsChange?.({ renderingIntent: intent as PrintSettings['renderingIntent'], blackPointCompensation: bpc, totalInkLimit: tac });
     setBusy(true); setMessage('正在执行 ICC 软打样预览…');
