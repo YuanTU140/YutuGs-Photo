@@ -503,57 +503,100 @@ export default function App() {
   const refreshInstalledFonts=async()=>{setFontRefreshing(true);setFontLoadState('正在读取 Windows 已安装字体…');try{const fonts=await invoke<string[]>('list_installed_fonts');const clean=[...new Set(fonts.map(x=>x.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'));setInstalledFonts(clean);setFontLoadState(`已读取 ${clean.length} 个系统字体`);if(clean.length&&!clean.includes(fontFamily))setFontLoadState(`已读取 ${clean.length} 个系统字体；当前字体未安装，仍保留文档原字体名称`);}catch(error){setFontLoadState(`读取系统字体失败：${String(error)}；请在 Windows 桌面版刷新`);}finally{setFontRefreshing(false);}};
   useEffect(()=>{void refreshInstalledFonts();},[]);
   useEffect(()=>{let mounted=true;void getNativeEngineInfo().then(info=>{if(mounted)setNativeEngineLabel(`Rust 引擎 ${info.version}`);}).catch(()=>{if(mounted)setNativeEngineLabel('Rust 引擎待连接');});return()=>{mounted=false;};},[]);
-  useEffect(()=>{const handler=(event:KeyboardEvent)=>{
-    if(shortcutCaptureAction){event.preventDefault();event.stopPropagation();if(event.key!=='Escape'&&!['Control','Shift','Alt','Meta'].includes(event.key)){const keys=eventToShortcut(event);const next=shortcutBindings.map(binding=>binding.action===shortcutCaptureAction?{...binding,keys}:binding);const conflicts=findShortcutConflicts(next);if(conflicts.length)window.alert(`快捷键冲突：${conflicts.map(item=>item.keys).join('、')}，请重新设置。`);else setShortcutBindings(next);}setShortcutCaptureAction(null);return;}
-    const target=event.target as HTMLElement|null;const editable=target?.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]');if(editable)return;
-    const pressed=eventToShortcut(event);const binding=shortcutBindings.find(item=>item.keys.toLowerCase().replaceAll(' ','')===pressed.toLowerCase().replaceAll(' ',''));
-    if(binding){event.preventDefault();if(binding.action==='find')openFind(false);else if(binding.action==='replace')openFind(true);else if(binding.action==='raiseObject'&&selection.activeObjectId)setHistory({type:'command',command:{type:'object.reorder',id:selection.activeObjectId,direction:'up'}});else if(binding.action==='lowerObject'&&selection.activeObjectId)setHistory({type:'command',command:{type:'object.reorder',id:selection.activeObjectId,direction:'down'}});else if(binding.action==='undo'||binding.action==='undoAlt')setHistory({type:'undo'});else if(binding.action==='redo')setHistory({type:'redo'});else if(binding.action==='save')void saveDocument();return;}
-    if(event.code==='Space'){spacePressed.current=true;event.preventDefault();return;}
-    if(event.key==='Escape'){cancelDrag();cancelPenPath();setPolygonPoints([]);setSelection(emptySelection());}
-    else if(event.key==='Enter'&&activeTool==='pen'){event.preventDefault();finishPenPath();}
-    else if(event.key==='Enter'&&activeTool==='polygon'){event.preventDefault();finishPolygon();}
-    else if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();deleteSelection();}
-    else if(event.key==='ArrowLeft'||event.key==='ArrowRight'||event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();const amount=event.shiftKey?10:1;nudge(event.key==='ArrowLeft'?-amount:event.key==='ArrowRight'?amount:0,event.key==='ArrowUp'?-amount:event.key==='ArrowDown'?amount:0);}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'){event.preventDefault();openFind(false);}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='h'){event.preventDefault();openFind(true);}
-    else if((event.ctrlKey||event.metaKey)&&event.key==='PageUp'){event.preventDefault();if(selection.activeObjectId)setHistory({type:'command',command:{type:'object.reorder',id:selection.activeObjectId,direction:'up'}});}
-    else if((event.ctrlKey||event.metaKey)&&event.key==='PageDown'){event.preventDefault();if(selection.activeObjectId)setHistory({type:'command',command:{type:'object.reorder',id:selection.activeObjectId,direction:'down'}});}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='t'){event.preventDefault();setActiveTool('select');setTransformMode('free');}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='r'){event.preventDefault();setShowRulers(v=>!v);}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='n'){event.preventDefault();newDocument();}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='o'){event.preventDefault();openInputRef.current?.click();}
-    else if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==='s'){event.preventDefault();void saveDocumentAs();}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();void saveDocument();}
-    else if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==='a'){event.preventDefault();setSelection(emptySelection());}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='a'){event.preventDefault();setSelection({objectIds:objects.map(o=>o.id),activeObjectId:objects[objects.length-1]?.id??null,artboardId:artboard.id});}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='c'){event.preventDefault();copySelection();}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='x'){event.preventDefault();cutSelection();}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='v'){event.preventDefault();pasteClipboard();}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='d'){event.preventDefault();duplicateSelection();}
-    else if((event.ctrlKey||event.metaKey)&&event.key==='0'){event.preventDefault();fitArtboards();}
-    else if(event.key==='+'||event.key==='='){event.preventDefault();setViewport(v=>zoomAt(v,{x:500,y:350},v.zoom*1.2));}
-    else if(event.key==='-'){event.preventDefault();setViewport(v=>zoomAt(v,{x:500,y:350},v.zoom/1.2));}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();setHistory({type:event.shiftKey?'redo':'undo'});}
-     else {
-       const key=event.key.toLowerCase();
-       if(event.ctrlKey||event.metaKey){if(key==='y'){event.preventDefault();setHistory({type:'redo'});}}
-       else if(!event.altKey){switch(key){
-         case 'v':setActiveTool('select');break;
-         case 'h':setActiveTool('hand');break;
-         case 'a':setActiveTool('node');break;
-         case 'u':setActiveTool('rect');break;
-         case 't':setActiveTool('text');break;
-         case 'g':setActiveTool(event.shiftKey?'bucket':'gradient');break;
-         case 'b':setActiveTool('brush');break;
-         case 'e':setActiveTool('eraser');break;
-         case 'p':setActiveTool('pen');break;
-         case 'i':setActiveTool('eyedropper');break;
-         case 'm':setActiveTool(event.shiftKey?'shape-builder':'marquee-rect');break;
-         case 'c':setActiveTool('crop');break;
-         case 'w':setActiveTool('width');break;
-       }}
-     }
-  };const releaseSpace=(event:KeyboardEvent)=>{if(event.code==='Space')spacePressed.current=false;};const clearSpace=()=>{spacePressed.current=false;};window.addEventListener('keydown',handler);window.addEventListener('keyup',releaseSpace);window.addEventListener('blur',clearSpace);return()=>{window.removeEventListener('keydown',handler);window.removeEventListener('keyup',releaseSpace);window.removeEventListener('blur',clearSpace);};});
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (shortcutCaptureAction) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key !== 'Escape' && !['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) {
+          const keys = eventToShortcut(event);
+          const next = shortcutBindings.map(binding => binding.action === shortcutCaptureAction ? { ...binding, keys } : binding);
+          const conflicts = findShortcutConflicts(next);
+          if (conflicts.length) window.alert(`快捷键冲突：${conflicts.map(item => item.keys).join('、')}，请重新设置。`);
+          else setShortcutBindings(next);
+        }
+        setShortcutCaptureAction(null);
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]')) return;
+      const pressed = eventToShortcut(event);
+      const binding = shortcutBindings.find(item => item.keys.toLowerCase().replaceAll(' ', '') === pressed.toLowerCase().replaceAll(' ', ''));
+      if (binding) {
+        event.preventDefault();
+        if (binding.action === 'find') openFind(false);
+        else if (binding.action === 'replace') openFind(true);
+        else if (binding.action === 'raiseObject' && selection.activeObjectId) setHistory({ type: 'command', command: { type: 'object.reorder', id: selection.activeObjectId, direction: 'up' } });
+        else if (binding.action === 'lowerObject' && selection.activeObjectId) setHistory({ type: 'command', command: { type: 'object.reorder', id: selection.activeObjectId, direction: 'down' } });
+        else if (binding.action === 'undo' || binding.action === 'undoAlt') setHistory({ type: 'undo' });
+        else if (binding.action === 'redo') setHistory({ type: 'redo' });
+        else if (binding.action === 'save') void saveDocument();
+        return;
+      }
+      if (event.code === 'Space') { spacePressed.current = true; event.preventDefault(); return; }
+      const key = event.key.toLowerCase();
+      if (event.key === 'Escape') { cancelDrag(); cancelPenPath(); setPolygonPoints([]); setSelection(emptySelection()); return; }
+      if (event.key === 'Enter' && activeTool === 'pen') { event.preventDefault(); finishPenPath(); return; }
+      if (event.key === 'Enter' && activeTool === 'polygon') { event.preventDefault(); finishPolygon(); return; }
+      if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); deleteSelection(); return; }
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+        event.preventDefault();
+        const amount = event.shiftKey ? 10 : 1;
+        nudge(event.key === 'ArrowLeft' ? -amount : event.key === 'ArrowRight' ? amount : 0, event.key === 'ArrowUp' ? -amount : event.key === 'ArrowDown' ? amount : 0);
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) {
+        if (key === 'f') { event.preventDefault(); openFind(false); }
+        else if (key === 'h') { event.preventDefault(); openFind(true); }
+        else if (event.key === 'PageUp' && selection.activeObjectId) { event.preventDefault(); setHistory({ type: 'command', command: { type: 'object.reorder', id: selection.activeObjectId, direction: 'up' } }); }
+        else if (event.key === 'PageDown' && selection.activeObjectId) { event.preventDefault(); setHistory({ type: 'command', command: { type: 'object.reorder', id: selection.activeObjectId, direction: 'down' } }); }
+        else if (key === 't') { event.preventDefault(); setActiveTool('select'); setTransformMode('free'); }
+        else if (key === 'r') { event.preventDefault(); setShowRulers(value => !value); }
+        else if (key === 'n') { event.preventDefault(); newDocument(); }
+        else if (key === 'o') { event.preventDefault(); openInputRef.current?.click(); }
+        else if (key === 's' && event.shiftKey) { event.preventDefault(); void saveDocumentAs(); }
+        else if (key === 's') { event.preventDefault(); void saveDocument(); }
+        else if (key === 'a' && event.shiftKey) { event.preventDefault(); setSelection(emptySelection()); }
+        else if (key === 'a') { event.preventDefault(); setSelection({ objectIds: objects.map(object => object.id), activeObjectId: objects[objects.length - 1]?.id ?? null, artboardId: artboard.id }); }
+        else if (key === 'c') { event.preventDefault(); copySelection(); }
+        else if (key === 'x') { event.preventDefault(); cutSelection(); }
+        else if (key === 'v') { event.preventDefault(); pasteClipboard(); }
+        else if (key === 'd') { event.preventDefault(); duplicateSelection(); }
+        else if (key === '0') { event.preventDefault(); fitArtboards(); }
+        else if (key === 'z') { event.preventDefault(); setHistory({ type: event.shiftKey ? 'redo' : 'undo' }); }
+        else if (key === 'y') { event.preventDefault(); setHistory({ type: 'redo' }); }
+        return;
+      }
+      if (event.altKey) return;
+      if (key === '+' || key === '=') { event.preventDefault(); setViewport(value => zoomAt(value, { x: 500, y: 350 }, value.zoom * 1.2)); return; }
+      if (key === '-') { event.preventDefault(); setViewport(value => zoomAt(value, { x: 500, y: 350 }, value.zoom / 1.2)); return; }
+      switch (key) {
+        case 'v': setActiveTool('select'); break;
+        case 'h': setActiveTool('hand'); break;
+        case 'a': setActiveTool('node'); break;
+        case 'u': setActiveTool('rect'); break;
+        case 't': setActiveTool('text'); break;
+        case 'g': setActiveTool(event.shiftKey ? 'bucket' : 'gradient'); break;
+        case 'b': setActiveTool('brush'); break;
+        case 'e': setActiveTool('eraser'); break;
+        case 'p': setActiveTool('pen'); break;
+        case 'i': setActiveTool('eyedropper'); break;
+        case 'm': setActiveTool(event.shiftKey ? 'shape-builder' : 'marquee-rect'); break;
+        case 'c': setActiveTool('crop'); break;
+        case 'w': setActiveTool('width'); break;
+      }
+    };
+    const releaseSpace = (event: KeyboardEvent) => { if (event.code === 'Space') spacePressed.current = false; };
+    const clearSpace = () => { spacePressed.current = false; };
+    window.addEventListener('keydown', handler);
+    window.addEventListener('keyup', releaseSpace);
+    window.addEventListener('blur', clearSpace);
+    return () => {
+      window.removeEventListener('keydown', handler);
+      window.removeEventListener('keyup', releaseSpace);
+      window.removeEventListener('blur', clearSpace);
+    };
+  });
   const onWheel=(event:React.WheelEvent<HTMLDivElement>)=>{if(!event.altKey||!stageRef.current)return;event.preventDefault();const rect=stageRef.current.getBoundingClientRect();const anchor={x:event.clientX-rect.left,y:event.clientY-rect.top};const factor=Math.exp(-event.deltaY*0.002);setViewport(v=>zoomAt(v,anchor,v.zoom*factor));};
   const marquee=drag?.kind==='marquee'||drag?.kind==='crop'?{x:Math.min(drag.start.x,drag.current.x),y:Math.min(drag.start.y,drag.current.y),width:Math.abs(drag.current.x-drag.start.x),height:Math.abs(drag.current.y-drag.start.y)}:null;
   const previewBounds=useMemo(()=>{if(!Object.keys(previewTransforms).length)return selectionBounds;return unionBounds(selectedObjects.map(o=>({...o,transform:previewTransforms[o.id]??o.transform})).map(getObjectBounds).filter((b):b is NonNullable<typeof b>=>Boolean(b)));},[previewTransforms,selectionBounds,selectedObjects]);
