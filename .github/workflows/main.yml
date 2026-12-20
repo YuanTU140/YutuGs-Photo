@@ -6,9 +6,11 @@ on:
   push:
     branches:
       - main
+      - rust-core-v2-foundation
   pull_request:
     branches:
       - main
+      - rust-core-v2-foundation
 
 permissions:
   contents: read
@@ -54,6 +56,12 @@ jobs:
 
       - name: Test Rust workspace
         run: cargo test --manifest-path src-tauri/Cargo.toml --workspace
+
+      - name: Validate packaging audit service
+        shell: pwsh
+        run: |
+          python --version
+          python -m py_compile packaging-audit-service/app.py
 
       - name: Install NSIS
         shell: pwsh
