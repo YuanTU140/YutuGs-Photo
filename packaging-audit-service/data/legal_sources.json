@@ -1,0 +1,169 @@
+[
+  {
+    "id": "SRC-001",
+    "title": "肥料登记管理办法",
+    "issuer": "农业农村部",
+    "document_no": "农业农村部令2022年第1号修订",
+    "category": [
+      "肥料"
+    ],
+    "url": "https://fgs.moa.gov.cn/flfg/202201/t20220127_6387831.htm",
+    "effective_from": "2022-01-07",
+    "status": "official_text_verified",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-002",
+    "title": "部分肥料产品实施备案管理通知",
+    "issuer": "农业农村部",
+    "document_no": "农办农〔2020〕15号",
+    "category": [
+      "肥料"
+    ],
+    "url": "https://www.moa.gov.cn/nybgb/2020/202011/202101/P020210107342703211365.pdf",
+    "effective_from": "2020-09-30",
+    "status": "official_text_verified",
+    "notes": "文号为农办农〔2020〕15号，依据国务院国发〔2020〕13号要求落实。"
+  },
+  {
+    "id": "SRC-003",
+    "title": "农业农村部公告第925号",
+    "issuer": "农业农村部",
+    "document_no": "2025-06-29；2026-01-01施行",
+    "category": [
+      "农药",
+      "药肥"
+    ],
+    "url": "https://zzys.moa.gov.cn/gsgg/202507/t20250731_6476187.htm",
+    "effective_from": "2026-01-01",
+    "status": "official_text_verified",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-004",
+    "title": "第925号公告答记者问",
+    "issuer": "农业农村部",
+    "document_no": "官方政策解读",
+    "category": [
+      "农药",
+      "药肥"
+    ],
+    "url": "https://zzys.moa.gov.cn/zcjd/202511/t20251104_6478675.htm",
+    "effective_from": "2025-11-04",
+    "status": "official_interpretation",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-005",
+    "title": "食品标识监督管理办法",
+    "issuer": "国家市场监督管理总局等",
+    "document_no": "市场监管总局令第100号；2027-03-16施行",
+    "category": [
+      "食品",
+      "酒类"
+    ],
+    "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2025/art_4edcff1e8d894890a012aac1e974c1ff.html",
+    "effective_from": "2027-03-16",
+    "status": "official_text_verified",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-006",
+    "title": "GB 7718-2025",
+    "issuer": "国家市场监督管理总局等",
+    "document_no": "2027-03-16施行；需核验完整标准文本",
+    "category": [
+      "食品",
+      "酒类"
+    ],
+    "url": "https://www.dhms.gov.cn/jdj/Attach/2506/074V6Z9BN825063011415135B3A489.pdf",
+    "effective_from": "2027-03-16",
+    "status": "official_standard_metadata_verified_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-007",
+    "title": "GB 28050-2025",
+    "issuer": "国家市场监督管理总局等",
+    "document_no": "2027-03-16施行；需核验完整标准文本",
+    "category": [
+      "食品",
+      "酒类"
+    ],
+    "url": "https://www.samr.gov.cn/",
+    "effective_from": "2027-03-16",
+    "status": "official_portal_reference_needs_fulltext",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-008",
+    "title": "食品标识监督管理办法实施问答",
+    "issuer": "国家市场监督管理总局等",
+    "document_no": "市场监管总局2026-08-28",
+    "category": [
+      "食品",
+      "酒类"
+    ],
+    "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/spscs/art/2026/art_9a2980ad60f7459aab4d6f5b9902767b.html",
+    "effective_from": "2026-08-28",
+    "status": "official_interpretation",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-009",
+    "title": "预包装食品数字标签公告",
+    "issuer": "国家市场监督管理总局等",
+    "document_no": "2025年第5号",
+    "category": [
+      "食品",
+      "酒类"
+    ],
+    "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/spscs/art/2025/art_09a4ad0a94ba437f92a3013bda1552d1.html",
+    "effective_from": "2025-09-08",
+    "status": "official_text_verified",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-010",
+    "title": "农药规章修改决定",
+    "issuer": "农业农村部",
+    "document_no": "农业农村部2025年决定；部分条款2026-01-01施行",
+    "category": [
+      "农药",
+      "药肥"
+    ],
+    "url": "https://fgs.moa.gov.cn/flfg/202508/t20250801_6476248.htm",
+    "effective_from": "2026-01-01",
+    "status": "official_text_verified",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+  },
+  {
+    "id": "SRC-011",
+    "title": "农查查查询入口",
+    "issuer": "农查查",
+    "document_no": "第三方网页；未发现公开API文档",
+    "category": [
+      "肥料",
+      "农药",
+      "种子"
+    ],
+    "url": "https://cha.191.cn/home/search/",
+    "effective_from": null,
+    "status": "third_party_manual_or_authorized_access",
+    "notes": "网页支持证号/备案号查询，当前只提供官方页面跳转，不声称有API。"
+  },
+  {
+    "id": "SRC-012",
+    "title": "国家知识产权局商标查询",
+    "issuer": "国家知识产权局",
+    "document_no": "官方查询入口；人工复核",
+    "category": [
+      "通用",
+      "商标"
+    ],
+    "url": "https://sbj.cnipa.gov.cn/sbj/sbcx/",
+    "effective_from": null,
+    "status": "official_manual_verification",
+    "notes": "需核验权利人、类别、状态、指定商品服务及近似商标。"
+  }
+]
