@@ -20,20 +20,6 @@
         "minHeight": 700,
         "center": true,
         "resizable": true,
-        "visible": false
-      },
-      {
-        "label": "splash",
-        "title": "YutuGs-Photo - Starting",
-        "url": "splash.html",
-        "width": 750,
-        "height": 505,
-        "center": true,
-        "resizable": false,
-        "decorations": false,
-        "transparent": true,
-        "shadow": false,
-        "alwaysOnTop": true,
         "visible": true
       }
     ],
