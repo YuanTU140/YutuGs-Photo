@@ -155,3 +155,20 @@ body{min-width:1120px;background:var(--ui-bg);color:var(--ui-text)}
 .menu-dropdown button{color:#dce3ed}
 .new-document-dialog,.modal-backdrop section{background:#242a34;border-color:#4a5566}
 @media(max-width:1250px){.left-panel.tool-dock-layout{width:278px;min-width:278px}.right-panel{width:264px;min-width:264px}.workspace-mode-hint{display:none}}
+
+/* Workspace redesign: replace the old narrow vertical dock + side inspector composition
+   with a horizontal context-sensitive tool ribbon above a full-height tool/property rail. */
+.left-panel.tool-dock-layout{width:286px;min-width:286px;flex-direction:column;padding:0;background:#20242d}
+.tool-dock{width:100%;min-width:0;height:116px;min-height:116px;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:7px 9px 6px;background:#1b2028;border-right:0;border-bottom:1px solid #3a4350}
+.tool-dock-brand{display:none}
+.tool-dock-scroll{width:100%;height:67px;min-height:67px;overflow-x:auto;overflow-y:hidden;display:flex;flex-direction:row;align-items:stretch;justify-content:flex-start;gap:8px;padding:0}
+.tool-dock-group{width:auto;min-width:max-content;height:62px;display:grid;grid-template-columns:repeat(3,34px);grid-auto-flow:row;gap:3px;padding:0 8px 0 0;margin:0;border:0;border-right:1px solid #3b4350}
+.tool-dock-group:last-child{border:0}
+.dock-tool{width:34px;height:28px}
+.dock-colors{width:100%;min-height:30px;height:30px;display:flex;justify-content:flex-start;gap:9px;margin:0;padding:0 2px;border:0}
+.dock-color-front{width:23px;height:23px;min-width:23px;margin:0}
+.dock-color-reset{left:25px;right:auto;top:0}
+.dock-colors>span{position:static;align-self:center}
+.dock-bottom-button{width:25px;height:24px;margin-left:auto}
+.tool-inspector{flex:1;min-height:0;overflow-y:auto;padding:10px 12px 14px}
+@media(max-width:1250px){.left-panel.tool-dock-layout{width:264px;min-width:264px}.tool-dock{height:112px;min-height:112px}}
