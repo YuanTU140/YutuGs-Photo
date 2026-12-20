@@ -16,3 +16,10 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[workspace]
+members = ["crates/ygs-core"]
+resolver = "2"
+
+[dependencies.ygs-core]
+path = "crates/ygs-core"
