@@ -298,7 +298,7 @@ export default function App() {
     const addLayer=async(source:any,parentId:string|null):Promise<void>=>{
       const id=createId('psd-layer'),children=Array.isArray(source.children)?source.children:[];
       const hasPixels=Boolean(source.canvas&&source.canvas.width&&source.canvas.height);
-      const layer={id,name:String(source.name||'未命名图层'),visible:!source.hidden,locked:Boolean(source.transparencyProtected),opacity:Math.max(0,Math.min(1,Number(source.opacity??1))),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(children.length?'group':hasPixels?'pixel':'adjustment') as 'group'|'pixel'|'adjustment'|'vector'};
+      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层') as string,visible:!source.hidden,locked:Boolean(source.transparencyProtected),opacity:Math.max(0,Math.min(1,Number(source.opacity??1))),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(children.length?'group':hasPixels?'pixel':'adjustment') as 'group'|'pixel'|'adjustment'|'vector'};
       next.layers.push(layer);board.layerIds.push(id);
       if(hasPixels){
         const canvas=source.canvas as HTMLCanvasElement;
