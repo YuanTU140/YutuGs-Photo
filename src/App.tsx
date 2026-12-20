@@ -303,17 +303,21 @@ export default function App() {
   const addRasterBlob=async(blob:Blob,name:string)=>{const bitmap=await createImageBitmap(blob);const reader=new FileReader();const dataUrl:string=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});const layer=doc.layers.find(l=>artboard.layerIds.includes(l.id)&&l.visible&&!l.locked);if(!layer){bitmap.close();throw new Error('当前画板没有可编辑图层');}const assetId=createId('asset'),objectId=createId('image');const asset={id:assetId,mimeType:blob.type||'image/png',byteLength:blob.size,contentHash:'',storageKey:`embedded:${assetId}`,width:bitmap.width,height:bitmap.height,dataUrl};const object:EditorObject={id:objectId,name,kind:'image',assetId,x:0,y:0,width:bitmap.width,height:bitmap.height,transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id};bitmap.close();setHistory({type:'replace',document:{...doc,assets:{...doc.assets,[assetId]:asset},objects:{...doc.objects,[object.id]:object},layers:doc.layers.map(l=>l.id===layer.id?{...l,objectIds:[...l.objectIds,object.id]}:l)}});setSelection({objectIds:[objectId],activeObjectId:objectId,artboardId:artboard.id});};
   const importPdfFile=async(file:File)=>{const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=pdfWorkerUrl;const bytes=new Uint8Array(await file.arrayBuffer());const pdf=await pdfjs.getDocument({data:bytes,disableFontFace:false,useSystemFonts:true,isEvalSupported:false}).promise;const page=await pdf.getPage(1);const viewport=page.getViewport({scale:1.5});const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);const ctx=canvas.getContext('2d');if(!ctx)throw new Error('无法创建 PDF 页面画布');await page.render({canvasContext:ctx,viewport}).promise;const blob=await canvasBlob(canvas,'image/png');await addRasterBlob(blob,`${file.name} · 第 1 页`);if(pdf.numPages>1)window.alert(`PDF 共 ${pdf.numPages} 页，当前导入第 1 页作为位图对象。需要逐页导入时请分别选择页面。`);};
   const importPsdFile=async(file:File)=>{
-    const psd=readPsd(await file.arrayBuffer(),{skipLayerImageData:false,skipCompositeImageData:false});
-    if(!psd.width||!psd.height)throw new Error('PSD 文档尺寸无效');
+    if(file.size>250*1024*1024)throw new Error('PSD 文件超过 250 MB 安全上限');
+    const psd=readPsd(await file.arrayBuffer(),{skipLayerImageData:false,skipCompositeImageData:false,totalMemoryLimit:512*1024*1024});
+    if(!psd.width||!psd.height||psd.width>10000||psd.height>10000||psd.width*psd.height>100000000)throw new Error('PSD 文档尺寸无效或超过 10000 × 10000 / 1 亿像素安全上限');
+    let layerCount=0;
+    const validatePsdLayers=(items:any[]):void=>{for(const item of items){layerCount++;if(layerCount>500)throw new Error('PSD 图层数量超过 500 层安全上限');const w=Number(item.right??0)-Number(item.left??0),h=Number(item.bottom??0)-Number(item.top??0);if(w>10000||h>10000||w*h>100000000)throw new Error('PSD 单个图层尺寸超过安全上限');if(Array.isArray(item.children))validatePsdLayers(item.children);}};
+    validatePsdLayers(psd.children??[]);
     const next=createDocument(file.name.replace(/\.psd$/i,''),psd.width,psd.height);
     const board=next.artboards[0];board.background='transparent';board.layerIds=[];
     next.layers=[];next.objects={};next.assets={};
     const sourceReader=new FileReader();
     const sourceDataUrl:string=await new Promise((resolve,reject)=>{sourceReader.onload=()=>resolve(String(sourceReader.result));sourceReader.onerror=()=>reject(sourceReader.error);sourceReader.readAsDataURL(file);});
     const addLayer=async(source:any,parentId:string|null):Promise<void>=>{
-      const id=createId('psd-layer'),children=Array.isArray(source.children)?source.children:[];
+      const id=createId('psd-layer'),hasChildren=Array.isArray(source.children),children=hasChildren?source.children:[];
       const hasPixels=Boolean(source.canvas&&source.canvas.width&&source.canvas.height);
-      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层') as string,visible:!source.hidden,locked:Boolean(source.transparencyProtected),opacity:Math.max(0,Math.min(1,Number(source.opacity??1))),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(children.length?'group':hasPixels?'pixel':'adjustment') as 'group'|'pixel'|'adjustment'|'vector'};
+      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层') as string,visible:!source.hidden,locked:Boolean(source.transparencyProtected),opacity:Math.max(0,Math.min(1,Number(source.opacity??1))),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(hasChildren?'group':hasPixels?'pixel':'adjustment') as 'group'|'pixel'|'adjustment'|'vector'};
       next.layers.push(layer);board.layerIds.push(id);
       if(hasPixels){
         const canvas=source.canvas as HTMLCanvasElement;
