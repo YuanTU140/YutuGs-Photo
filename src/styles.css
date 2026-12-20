@@ -173,3 +173,27 @@ body{min-width:1120px;background:var(--ui-bg);color:var(--ui-text)}
 .dock-bottom-button{width:25px;height:24px;margin-left:auto}
 .tool-inspector{flex:1;min-height:0;overflow-y:auto;padding:10px 12px 14px}
 @media(max-width:1250px){.left-panel.tool-dock-layout{width:264px;min-width:264px}.tool-dock{height:112px;min-height:112px}}
+
+/* 2.0 professional dock + independent panel scrolling + transient menus */
+.app-shell{height:100dvh;min-height:0;overflow:hidden}
+.workspace{height:0;min-height:0;flex:1 1 auto;overflow:hidden;overscroll-behavior:none}
+.left-panel.tool-dock-layout{position:relative;display:flex;flex:0 0 78px;width:78px;min-width:78px;max-width:78px;height:100%;min-height:0;flex-direction:column;overflow:hidden;padding:0;background:#20242d;border-right:1px solid #3a404c}
+.tool-dock{width:72px;min-width:72px;height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;overflow:hidden;padding:8px 5px 7px;background:#191c22;border-right:1px solid #343a45;gap:7px}
+.tool-dock-brand{width:100%;height:27px;min-height:27px;display:grid;place-items:center;border-bottom:1px solid #343a45;padding-bottom:8px}
+.tool-dock-scroll{width:100%;min-height:0;flex:1 1 auto;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:center;gap:6px;padding:1px 0;scrollbar-width:thin}
+.tool-dock-group{width:100%;min-width:0;height:auto;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;gap:3px;padding:0 0 6px;margin:0;border:0;border-bottom:1px solid #343a45}
+.tool-dock-group:last-child{border:0}
+.dock-tool{width:29px;height:30px}
+.dock-colors{width:100%;min-height:58px;flex:0 0 58px;display:flex;align-items:center;justify-content:center;margin-top:0;border-top:1px solid #343a45;padding-top:7px}
+.dock-utility-group{width:100%;flex:0 0 auto}
+.dock-bottom-button{flex:0 0 27px}
+.tool-inspector.visible{z-index:90}
+.canvas-area{min-width:0;min-height:0;flex:1 1 auto;overflow:hidden}
+.canvas-stage{min-width:0;min-height:0;overflow:hidden;overscroll-behavior:contain}
+.right-panel{width:292px;min-width:292px;max-width:38vw;height:100%;min-height:0;flex:0 0 292px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;touch-action:pan-y;scrollbar-width:thin}
+.right-panel>*{max-width:100%}
+.menu-wrap{position:relative}
+.menu-dropdown{z-index:300;animation:menu-pop-in 90ms ease-out}
+@keyframes menu-pop-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+.menu-wrap:not(:hover) .menu-dropdown{pointer-events:none}
+@media(max-width:1250px){.left-panel.tool-dock-layout{width:78px;min-width:78px;max-width:78px}.right-panel{width:260px;min-width:260px;flex-basis:260px}}
