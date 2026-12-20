@@ -59,6 +59,8 @@ export type YgsDocument = {
   magic: 'YGS2'; schemaVersion: 2; appVersion: string; id: Id; name: string;
   units: 'px' | 'mm' | 'cm' | 'in' | 'pt'; resolutionDpi: number; colorMode: 'RGB' | 'CMYK' | 'Grayscale';
   artboards: Artboard[]; layers: Layer[]; objects: Record<Id, EditorObject>; assets: Record<Id, RasterAsset>;
+  /** Original imported source documents retained inside YGS for recovery and future format adapters. */
+  sourceFiles?: Array<{ id: Id; name: string; mimeType: string; dataUrl: string; byteLength: number }>;
   guides?: Guide[];
   spotInks?: SpotInk[];
   documentSetup?: DocumentSetup;
