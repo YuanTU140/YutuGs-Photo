@@ -206,10 +206,20 @@ export default function App() {
     const rect=stageRef.current.getBoundingClientRect(),screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
     const shouldPan=event.button===1||(spacePressed.current&&(event.button===0||event.button===2))||(activeTool==='hand'&&event.button===0);
     if(shouldPan){event.preventDefault();const next:DragState={kind:'pan',pointerId:event.pointerId,start:screen,current:screen,ids:[],initial:{},bounds:null,additive:false,viewportStart:viewport};dragRef.current=next;setDrag(next);stageRef.current.setPointerCapture(event.pointerId);return;}
+    if(event.button===2&&event.altKey&&activeTool==='pen'){
+      const raw=screenToDocument(screen,viewport),p={x:raw.x-artboard.x,y:raw.y-artboard.y};
+      const target=selection.objectIds.map(id=>doc.objects[id]).find((o):o is import('./core/model').VectorObject=>Boolean(o&&o.kind==='path'));
+      if(target){const geometry=target.geometry as import('./core/model').VectorPath,local=target.projectiveTransform?applyProjective(p,invertProjective(target.projectiveTransform)):p,nodePoint=applyMatrix(local,invertMatrix(target.transform));let best=-1,distance=12/viewport.zoom;geometry.nodes.forEach((node,index)=>{const d=Math.hypot(node.anchor.x-nodePoint.x,node.anchor.y-nodePoint.y);if(d<distance){distance=d;best=index;}});if(best>=0){const state:DragState={kind:'node',pointerId:event.pointerId,start:nodePoint,current:nodePoint,ids:[target.id],initial:{},bounds:null,additive:false,objectId:target.id,nodeIndex:best,nodeHandle:'anchor',nodeMatrix:target.transform,nodeProjective:target.projectiveTransform,initialGeometry:structuredClone(geometry)};dragRef.current=state;setDrag(state);stageRef.current.setPointerCapture(event.pointerId);event.preventDefault();return;}}
+      return;
+    }
     if(event.button!==0)return;
     const rawPoint=screenToDocument(screen,viewport);const locatedBoard=doc.artboards.find(board=>rawPoint.x>=board.x&&rawPoint.x<=board.x+board.width&&rawPoint.y>=board.y&&rawPoint.y<=board.y+board.height);if(locatedBoard&&locatedBoard.id!==artboard.id){setActiveArtboardId(locatedBoard.id);setSelection({objectIds:[],activeObjectId:null,artboardId:locatedBoard.id});setPenPoints([]);setPenNodes([]);return;}const point={x:rawPoint.x-artboard.x,y:rawPoint.y-artboard.y};
     const guideHit=(doc.guides??[]).filter(guide=>guide.visible!==false&&!guide.locked).find(guide=>Math.abs((guide.axis==='x'?point.x:point.y)-guide.position)<=6/viewport.zoom);
     if(guideHit){const next:DragState={kind:'guide',pointerId:event.pointerId,start:point,current:point,ids:[],initial:{},bounds:null,additive:false,objectId:guideHit.id};dragRef.current=next;setDrag(next);stageRef.current.setPointerCapture(event.pointerId);return;}
+    if(activeTool==='pen'&&event.altKey&&event.button===0){
+      const target=selection.objectIds.map(id=>doc.objects[id]).find((o):o is import('./core/model').VectorObject=>Boolean(o&&o.kind==='path'));
+      if(target){const geometry=structuredClone(target.geometry as import('./core/model').VectorPath),local=target.projectiveTransform?applyProjective(point,invertProjective(target.projectiveTransform)):point,nodePoint=applyMatrix(local,invertMatrix(target.transform));let best=-1,distance=12/viewport.zoom;geometry.nodes.forEach((node,index)=>{const d=Math.hypot(node.anchor.x-nodePoint.x,node.anchor.y-nodePoint.y);if(d<distance){distance=d;best=index;}});if(best>=0){geometry.nodes[best].inHandle=null;geometry.nodes[best].outHandle=null;geometry.nodes[best].kind='corner';setHistory({type:'command',command:{type:'object.update',id:target.id,patch:{geometry}}});return;}}
+    }
     const additive=event.shiftKey;
     let next:DragState|null=null;
     if(activeTool==='marquee-rect'||activeTool==='marquee-ellipse'){next={kind:'marquee',pointerId:event.pointerId,start:point,current:point,ids:selection.objectIds,initial:{},bounds:null,additive,tool:activeTool};}
@@ -236,7 +246,11 @@ export default function App() {
     }
     if(activeTool==='eyedropper'){const hit=hitTest(objects,point,8/viewport.zoom);const object=hit?doc.objects[hit.id]:null;if(object&&object.kind!=='image')setActiveColor((object as import('./core/model').VectorObject).fill??(object as import('./core/model').VectorObject).stroke??activeColor);return;}
     if(activeTool==='bucket'){const hit=hitTest(objects,point,8/viewport.zoom);const object=hit?doc.objects[hit.id]:null;if(object&&object.kind!=='image')setHistory({type:'command',command:{type:'object.update',id:object.id,patch:{fill:activeColor}}});return;}
-    if(activeTool==='pen'){if(penNodes.length>=2&&penPoints.length>=2&&Math.hypot(point.x-penPoints[0].x,point.y-penPoints[0].y)<=12/viewport.zoom){finishPenPath(true);return;}next={kind:'pen-handle',pointerId:event.pointerId,start:point,current:point,ids:[],initial:{},bounds:null,additive:false};}
+    if(activeTool==='pen'){
+      if(penNodes.length>=2&&penPoints.length>=2&&Math.hypot(point.x-penPoints[0].x,point.y-penPoints[0].y)<=12/viewport.zoom){finishPenPath(true);return;}
+      if(event.shiftKey){setPenNodes(nodes=>{const next=[...nodes];if(next.length)next[next.length-1]={...next[next.length-1],outHandle:null};next.push({anchor:point,inHandle:null,outHandle:null,kind:'corner'});return next;});setPenPoints(points=>[...points,point]);return;}
+      next={kind:'pen-handle',pointerId:event.pointerId,start:point,current:point,ids:[],initial:{},bounds:null,additive:false};
+    }
     if(activeTool==='node'){const target=selection.objectIds.map(id=>doc.objects[id]).find((o):o is import('./core/model').VectorObject=>Boolean(o&&o.kind==='path'));if(target){const geometry=target.geometry as import('./core/model').VectorPath,unprojected=target.projectiveTransform?applyProjective(point,invertProjective(target.projectiveTransform)):point,nodePoint=applyMatrix(unprojected,invertMatrix(target.transform));let best=-1,bestHandle:'anchor'|'in'|'out'='anchor',distance=10/viewport.zoom;geometry.nodes.forEach((node,index)=>{for(const [handle,p] of [['anchor',node.anchor],['in',node.inHandle],['out',node.outHandle]] as const){if(!p)continue;const d=Math.hypot(p.x-nodePoint.x,p.y-nodePoint.y);if(d<distance){distance=d;best=index;bestHandle=handle;}}});if(best>=0){next={kind:'node',pointerId:event.pointerId,start:nodePoint,current:nodePoint,ids:[target.id],initial:{},bounds:null,additive:false,objectId:target.id,nodeIndex:best,nodeHandle:bestHandle,nodeMatrix:target.transform,nodeProjective:target.projectiveTransform,initialGeometry:structuredClone(geometry)};}}if(!next){const hit=hitTest(objects,point,8/viewport.zoom);if(hit)setSelection({objectIds:[hit.id],activeObjectId:hit.id,artboardId:artboard.id});} }
     if((activeTool==='brush'||activeTool==='eraser')){next={kind:'stroke',pointerId:event.pointerId,start:point,current:point,ids:[],initial:{},bounds:null,additive:false,tool:activeTool,points:[point]};}
     if(activeTool==='select'&&selection.objectIds.length){
@@ -509,6 +523,8 @@ export default function App() {
     '文本':[{label:'插入文字',run:addTextObject},{label:'字体与文字属性',run:()=>setRightOpen(true)}],
     '表格':[{label:'表格功能',disabled:true,hint:'表格对象模型尚未实现'}],
     '工具':[{label:'选择工具',run:()=>setActiveTool('select')},{label:'钢笔工具',run:()=>setActiveTool('pen')},{label:'文字工具',run:()=>setActiveTool('text')}]
+    '窗口':[{label:'显示 / 隐藏左侧工具栏',run:()=>setLeftOpen(v=>!v)},{label:'显示 / 隐藏右侧属性面板',run:()=>setRightOpen(v=>!v)},{label:'工具选项面板',run:()=>setShowToolOptions(v=>!v)},{label:'AI 智能工作台',run:()=>setShowAiWorkspace(true)},{label:'印前与四色分色工作区',run:()=>setShowPrintWorkspace(true)}],
+    '帮助':[{label:'关于 YutuGs-Photo',run:()=>window.alert('YutuGs-Photo · 矢量与位图设计工作台\\n2.0.0-alpha.2\\n部分专有格式与高级功能仍在持续兼容开发。')},{label:'键盘快捷键',run:()=>setShortcutSettingsOpen(true)}]
   };
   useEffect(()=>{try{const saved=localStorage.getItem('yutugs-photo-shortcuts');if(saved){const parsed=JSON.parse(saved) as ShortcutBinding[];if(Array.isArray(parsed)&&!findShortcutConflicts(parsed).length)setShortcutBindings(parsed);}}catch{/* Ignore invalid local shortcut settings. */}},[]);
   useEffect(()=>{localStorage.setItem('yutugs-photo-shortcuts',JSON.stringify(shortcutBindings));},[shortcutBindings]);
