@@ -534,7 +534,25 @@ export default function App() {
     else if(event.key==='+'||event.key==='='){event.preventDefault();setViewport(v=>zoomAt(v,{x:500,y:350},v.zoom*1.2));}
     else if(event.key==='-'){event.preventDefault();setViewport(v=>zoomAt(v,{x:500,y:350},v.zoom/1.2));}
     else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();setHistory({type:event.shiftKey?'redo':'undo'});}
-    else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='v')setActiveTool('select');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='h')setActiveTool('hand');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='a')setActiveTool('node');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='u')setActiveTool('rect');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='t')setActiveTool('text');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='g')setActiveTool('bucket');else if(event.key.toLowerCase()==='b')setActiveTool('brush');else if(event.key.toLowerCase()==='e')setActiveTool('eraser');else if(event.key.toLowerCase()==='p')setActiveTool('pen');else if(event.key.toLowerCase()==='i')setActiveTool('eyedropper');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='m')setActiveTool(event.shiftKey?'shape-builder':'marquee-rect');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='c')setActiveTool('crop');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='w')setActiveTool('width');else if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&event.key.toLowerCase()==='g')setActiveTool(event.shiftKey?'bucket':'gradient');else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y'){event.preventDefault();setHistory({type:'redo'});}
+     else {
+       const key=event.key.toLowerCase();
+       if(event.ctrlKey||event.metaKey){if(key==='y'){event.preventDefault();setHistory({type:'redo'});}}
+       else if(!event.altKey){switch(key){
+         case 'v':setActiveTool('select');break;
+         case 'h':setActiveTool('hand');break;
+         case 'a':setActiveTool('node');break;
+         case 'u':setActiveTool('rect');break;
+         case 't':setActiveTool('text');break;
+         case 'g':setActiveTool(event.shiftKey?'bucket':'gradient');break;
+         case 'b':setActiveTool('brush');break;
+         case 'e':setActiveTool('eraser');break;
+         case 'p':setActiveTool('pen');break;
+         case 'i':setActiveTool('eyedropper');break;
+         case 'm':setActiveTool(event.shiftKey?'shape-builder':'marquee-rect');break;
+         case 'c':setActiveTool('crop');break;
+         case 'w':setActiveTool('width');break;
+       }}
+     }
   };const releaseSpace=(event:KeyboardEvent)=>{if(event.code==='Space')spacePressed.current=false;};const clearSpace=()=>{spacePressed.current=false;};window.addEventListener('keydown',handler);window.addEventListener('keyup',releaseSpace);window.addEventListener('blur',clearSpace);return()=>{window.removeEventListener('keydown',handler);window.removeEventListener('keyup',releaseSpace);window.removeEventListener('blur',clearSpace);};});
   const onWheel=(event:React.WheelEvent<HTMLDivElement>)=>{if(!event.altKey||!stageRef.current)return;event.preventDefault();const rect=stageRef.current.getBoundingClientRect();const anchor={x:event.clientX-rect.left,y:event.clientY-rect.top};const factor=Math.exp(-event.deltaY*0.002);setViewport(v=>zoomAt(v,anchor,v.zoom*factor));};
   const marquee=drag?.kind==='marquee'||drag?.kind==='crop'?{x:Math.min(drag.start.x,drag.current.x),y:Math.min(drag.start.y,drag.current.y),width:Math.abs(drag.current.x-drag.start.x),height:Math.abs(drag.current.y-drag.start.y)}:null;
