@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { readPsd } from 'ag-psd';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 import { FilePlus2, MousePointer2, PenTool, Square, Circle, Hand, ZoomIn, ZoomOut, Layers3, PanelLeft, PanelRight, Save, Undo2, Redo2, AlignStartVertical, AlignCenterHorizontal, AlignEndVertical, Trash2, Eye, EyeOff, Lock, Unlock, Brush, Eraser, Pipette, PaintBucket, Type, Move, Plus } from 'lucide-react';
 import { createDocument, createId, identityMatrix } from './core/model';
@@ -286,7 +287,38 @@ export default function App() {
   const exportEps=async()=>{try{const canvas=compositeCanvas(await renderSvgCanvas(buildSvg(),artboard.width,artboard.height));downloadBlob(`${doc.name||'untitled'}.eps`,encodeRasterEps(canvas));window.alert('EPS 已导出。当前 EPS 使用嵌入式 RGB 位图，适用于版面置入和预览，不是可编辑矢量 PostScript。');}catch(error){window.alert(`EPS 导出失败：${error instanceof Error?error.message:String(error)}`);}};
   const addRasterBlob=async(blob:Blob,name:string)=>{const bitmap=await createImageBitmap(blob);const reader=new FileReader();const dataUrl:string=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});const layer=doc.layers.find(l=>artboard.layerIds.includes(l.id)&&l.visible&&!l.locked);if(!layer){bitmap.close();throw new Error('当前画板没有可编辑图层');}const assetId=createId('asset'),objectId=createId('image');const asset={id:assetId,mimeType:blob.type||'image/png',byteLength:blob.size,contentHash:'',storageKey:`embedded:${assetId}`,width:bitmap.width,height:bitmap.height,dataUrl};const object:EditorObject={id:objectId,name,kind:'image',assetId,x:0,y:0,width:bitmap.width,height:bitmap.height,transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id};bitmap.close();setHistory({type:'replace',document:{...doc,assets:{...doc.assets,[assetId]:asset},objects:{...doc.objects,[object.id]:object},layers:doc.layers.map(l=>l.id===layer.id?{...l,objectIds:[...l.objectIds,object.id]}:l)}});setSelection({objectIds:[objectId],activeObjectId:objectId,artboardId:artboard.id});};
   const importPdfFile=async(file:File)=>{const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=pdfWorkerUrl;const bytes=new Uint8Array(await file.arrayBuffer());const pdf=await pdfjs.getDocument({data:bytes,disableFontFace:false,useSystemFonts:true,isEvalSupported:false}).promise;const page=await pdf.getPage(1);const viewport=page.getViewport({scale:1.5});const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);const ctx=canvas.getContext('2d');if(!ctx)throw new Error('无法创建 PDF 页面画布');await page.render({canvasContext:ctx,viewport}).promise;const blob=await canvasBlob(canvas,'image/png');await addRasterBlob(blob,`${file.name} · 第 1 页`);if(pdf.numPages>1)window.alert(`PDF 共 ${pdf.numPages} 页，当前导入第 1 页作为位图对象。需要逐页导入时请分别选择页面。`);};
-  const importAnyFile=async(file:File)=>{const ext=file.name.split('.').pop()?.toLowerCase();try{if(ext==='ygs'){await openDocument(file);return;}if(ext==='svg'||file.type==='image/svg+xml'){await importSvgFile(file);return;}if(ext==='psd'){const decoded=await decodeFlattenedPsd(file);await addRasterBlob(decoded.blob,file.name);window.alert('PSD 已导入为合成图像对象。当前读取 8 位 RGB PSD 的合成画面，不解析原 PSD 图层。');return;}if(ext==='pdf'){await importPdfFile(file);return;}if(['ai','eps','cdr'].includes(ext||'')){const source=await file.text();if(source.includes('<svg')||source.includes('<svg:svg')){const result=importSvgText(source,file.name);setHistory({type:'replace',document:result.document});setActiveArtboardId(null);setSelection(emptySelection());if(result.warnings.length)window.alert(`已按 SVG 兼容内容导入：\n${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-')){await importPdfFile(file);return;}throw new Error(`${ext?.toUpperCase()} 文件不包含可识别的 SVG 兼容内容${ext==='ai'?' 或 PDF 兼容数据':''}。CDR/普通 EPS/非 PDF 兼容 AI 需要专用转换器；请先在原软件导出 SVG、PDF 或 PNG。`);}if(['png','jpg','jpeg','webp','gif','bmp'].includes(ext||'')||file.type.startsWith('image/')){await addRasterBlob(file,file.name);return;}throw new Error(`暂不支持直接导入 .${ext||'未知'} 文件`);}catch(error){window.alert(`文件导入失败：${error instanceof Error?error.message:String(error)}`);}};
+  const importPsdFile=async(file:File)=>{
+    const psd=readPsd(await file.arrayBuffer(),{skipLayerImageData:false,skipCompositeImageData:false});
+    if(!psd.width||!psd.height)throw new Error('PSD 文档尺寸无效');
+    const next=createDocument(file.name.replace(/\.psd$/i,''),psd.width,psd.height);
+    const board=next.artboards[0];board.background='transparent';board.layerIds=[];
+    next.layers=[];next.objects={};next.assets={};
+    const sourceReader=new FileReader();
+    const sourceDataUrl:string=await new Promise((resolve,reject)=>{sourceReader.onload=()=>resolve(String(sourceReader.result));sourceReader.onerror=()=>reject(sourceReader.error);sourceReader.readAsDataURL(file);});
+    const addLayer=async(source:any,parentId:string|null):Promise<void>=>{
+      const id=createId('psd-layer'),children=Array.isArray(source.children)?source.children:[];
+      const hasPixels=Boolean(source.canvas&&source.canvas.width&&source.canvas.height);
+      const layer={id,name:String(source.name||'未命名图层'),visible:!source.hidden,locked:Boolean(source.transparencyProtected),opacity:Math.max(0,Math.min(1,Number(source.opacity??1))),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(children.length?'group':hasPixels?'pixel':'adjustment') as 'group'|'pixel'|'adjustment'|'vector'};
+      next.layers.push(layer);board.layerIds.push(id);
+      if(hasPixels){
+        const canvas=source.canvas as HTMLCanvasElement;
+        const blob:Blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('PSD 图层图像编码失败')),'image/png'));
+        const reader=new FileReader();
+        const dataUrl:string=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
+        const assetId=createId('asset'),objectId=createId('image');
+        next.assets[assetId]={id:assetId,mimeType:'image/png',byteLength:blob.size,contentHash:'',storageKey:'embedded:'+assetId,width:canvas.width,height:canvas.height,dataUrl};
+        next.objects[objectId]={id:objectId,name:layer.name,kind:'image',assetId,x:Number(source.left??0),y:Number(source.top??0),width:canvas.width,height:canvas.height,transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:id};
+        layer.objectIds.push(objectId);
+      }
+      for(const child of children)await addLayer(child,id);
+    };
+    for(const source of psd.children??[])await addLayer(source,null);
+    next.sourceFiles=[{id:createId('source'),name:file.name,mimeType:'image/vnd.adobe.photoshop',dataUrl:sourceDataUrl,byteLength:file.size}];
+    next.metadata.modifiedAt=new Date().toISOString();
+    setHistory({type:'replace',document:next});setActiveArtboardId(board.id);setSelection(emptySelection());
+    window.alert('PSD 图层组和可读取的像素层已分别导入；原始 PSD 文件也已完整嵌入 YGS 文档。智能对象、文字/调整层效果及特殊混合效果仍需进一步兼容验证。');
+  };
+  const importAnyFile=async(file:File)=>{const ext=file.name.split('.').pop()?.toLowerCase();try{if(ext==='ygs'){await openDocument(file);return;}if(ext==='svg'||file.type==='image/svg+xml'){await importSvgFile(file);return;}if(ext==='psd'){await importPsdFile(file);return;}if(ext==='pdf'){await importPdfFile(file);return;}if(['ai','eps','cdr'].includes(ext||'')){const source=await file.text();if(source.includes('<svg')||source.includes('<svg:svg')){const result=importSvgText(source,file.name);setHistory({type:'replace',document:result.document});setActiveArtboardId(null);setSelection(emptySelection());if(result.warnings.length)window.alert(`已按 SVG 兼容内容导入：\n${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-')){await importPdfFile(file);return;}throw new Error(`${ext?.toUpperCase()} 文件不包含可识别的 SVG 兼容内容${ext==='ai'?' 或 PDF 兼容数据':''}。CDR/普通 EPS/非 PDF 兼容 AI 需要专用转换器；请先在原软件导出 SVG、PDF 或 PNG。`);}if(['png','jpg','jpeg','webp','gif','bmp'].includes(ext||'')||file.type.startsWith('image/')){await addRasterBlob(file,file.name);return;}throw new Error(`暂不支持直接导入 .${ext||'未知'} 文件`);}catch(error){window.alert(`文件导入失败：${error instanceof Error?error.message:String(error)}`);}};
 
   const addTextObject=()=>{const text=window.prompt('输入文字内容','新建文字');if(!text)return;const layer=doc.layers.find(l=>artboard.layerIds.includes(l.id)&&!l.locked&&l.visible);if(!layer)return;const object:EditorObject={id:createId('object'),name:text.slice(0,24),kind:'text',geometry:{x:80,y:120,text,fontSize,fontFamily,fontWeight,fontStyle},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:null,strokeWidth:1};setHistory({type:'command',command:{type:'object.add',object}});};
   const createPackagingDocument = () => {
