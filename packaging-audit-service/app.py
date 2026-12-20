@@ -22,6 +22,8 @@ def getall(sql,args=()):
  try:return [dict(x) for x in c.execute(sql,args)]
  finally:c.close()
 def rules(text,cat):
+ aliases={"肥料包装":"肥料","农药包装":"农药","药肥包装":"药肥","食品包装":"食品","宠物饲料包装":"宠物饲料","种子包装":"种子","进出口包装":"进出口"}
+ cat=aliases.get(cat,cat)
  out=[]
  for r in getall("SELECT * FROM audit_rules WHERE active=1 AND category IN (?, '通用')",(cat,)):
   terms=[x for x in r["pattern"].split("|") if x and x.lower() in text.lower()]
