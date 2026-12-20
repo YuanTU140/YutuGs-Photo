@@ -1,4 +1,4 @@
-use font_kit::source::SystemSource;
+use font_kit::source::{Source, SystemSource};
 use serde::Serialize;
 use tauri::Manager;
 
