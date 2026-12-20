@@ -585,7 +585,21 @@ export default function App() {
           <div className="tool-options">
             <label>前景色 <input type="color" value={activeColor} onChange={e=>setActiveColor(e.target.value)}/></label>
             {(activeTool==='brush'||activeTool==='eraser')&&<label>笔刷大小 <input type="number" min="1" max="300" value={brushSize} onChange={e=>setBrushSize(Math.max(1,Number(e.target.value)||1))}/></label>}
-            {(activeTool==='gradient'||activeTool==='interactive-fill')&&<><label>渐变起始色 <input type="color" value={gradientStart} onChange={e=>setGradientStart(e.target.value)}/></label><label>渐变结束色 <input type="color" value={gradientEnd} onChange={e=>setGradientEnd(e.target.value)}/></>}{activeTool==='polygon'&&<p className="tool-help">画布逐点单击添加节点，双击完成多边形。</p>}{activeTool==='crop'&&<p className="tool-help">拖动选择裁切范围，松开后画板内容会按裁切区域移动并调整画板尺寸。</p>}{activeTool==='width'&&<><label>描边宽度 <input type="range" min="0.5" max="80" step="0.5" value={brushSize} onChange={e=>setBrushSize(Number(e.target.value))}/></label><p className="tool-help">选中矢量对象后单击，应用当前描边宽度。</p></>}{activeTool==='text'&&<>
+            {(activeTool === 'gradient' || activeTool === 'interactive-fill') && (
+              <>
+                <label>渐变起始色 <input type="color" value={gradientStart} onChange={e => setGradientStart(e.target.value)} /></label>
+                <label>渐变结束色 <input type="color" value={gradientEnd} onChange={e => setGradientEnd(e.target.value)} /></label>
+              </>
+            )}
+            {activeTool === 'polygon' && <p className="tool-help">画布逐点单击添加节点，双击完成多边形。</p>}
+            {activeTool === 'crop' && <p className="tool-help">拖动选择裁切范围，松开后画板内容会按裁切区域移动并调整画板尺寸。</p>}
+            {activeTool === 'width' && (
+              <>
+                <label>描边宽度 <input type="range" min="0.5" max="80" step="0.5" value={brushSize} onChange={e => setBrushSize(Number(e.target.value))} /></label>
+                <p className="tool-help">选中矢量对象后单击，应用当前描边宽度。</p>
+              </>
+            )}
+            {activeTool === 'text' && <>
               <p className="tool-help">点击画布上的位置后直接输入文字；Ctrl+Enter 完成，Esc 取消。选中文字对象后，可在右侧属性面板修改内容、字体、字号、字重和颜色。</p>
               <label>文字内容 <input value={textValue} onChange={e=>setTextValue(e.target.value)}/></label>
               <label>字号 <input type="number" min="1" max="2000" list="yutugs-font-sizes" value={fontSize} onChange={e=>setFontSize(Math.max(1,Number(e.target.value)||1))}/></label>
