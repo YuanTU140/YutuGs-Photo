@@ -208,21 +208,6 @@ export default function App() {
     if(activeTool==='crop'){next={kind:'crop',pointerId:event.pointerId,start:point,current:point,ids:[],initial:{},bounds:null,additive};}
     if(activeTool==='polygon'){setPolygonPoints(points=>[...points,point]);return;}
     if(activeTool==='shape-builder'&&selection.objectIds.length===2){applyBoolean('union');return;}
-            {(activeTool === 'gradient' || activeTool === 'interactive-fill') && (
-              <>
-                <label>渐变起始色 <input type="color" value={gradientStart} onChange={e => setGradientStart(e.target.value)} /></label>
-                <label>渐变结束色 <input type="color" value={gradientEnd} onChange={e => setGradientEnd(e.target.value)} /></label>
-              </>
-            )}
-            {activeTool === 'polygon' && <p className="tool-help">画布逐点单击添加节点，双击完成多边形。</p>}
-            {activeTool === 'crop' && <p className="tool-help">拖动选择裁切范围，松开后画板内容会按裁切区域移动并调整画板尺寸。</p>}
-            {activeTool === 'width' && (
-              <>
-                <label>描边宽度 <input type="range" min="0.5" max="80" step="0.5" value={brushSize} onChange={e => setBrushSize(Number(e.target.value))} /></label>
-                <p className="tool-help">选中矢量对象后单击，应用当前描边宽度。</p>
-              </>
-            )}
-            {activeTool === 'text' && <>
     if(activeTool==='width'&&selection.objectIds.length){for(const id of selection.objectIds){const target=doc.objects[id];if(target&&target.kind!=='image')setHistory({type:'command',command:{type:'object.update',id,patch:{strokeWidth:Math.max(0.5,brushSize/2)}}});}return;}
     if(activeTool==='text'){const layer=doc.layers.find(l=>artboard.layerIds.includes(l.id)&&!l.locked&&l.visible);if(layer){const object:EditorObject={id:createId('text'),name:'新建文字',kind:'text',geometry:{x:point.x,y:point.y,text:'',fontSize,fontFamily,fontWeight,fontStyle},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:null,strokeWidth:1};setHistory({type:'command',command:{type:'object.add',object}});setSelection({objectIds:[object.id],activeObjectId:object.id,artboardId:artboard.id});textEditorCommitted.current=false;setTextEditor({id:object.id,value:textValue,screenX:screen.x,screenY:screen.y,fontSize,fontFamily,fontWeight,fontStyle,color:activeColor});}return;}
     if(activeTool==='eyedropper'){const hit=hitTest(objects,point,8/viewport.zoom);const object=hit?doc.objects[hit.id]:null;if(object&&object.kind!=='image')setActiveColor((object as import('./core/model').VectorObject).fill??(object as import('./core/model').VectorObject).stroke??activeColor);return;}
