@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useReducer, useRef, useState } from 'reac
 import { invoke } from '@tauri-apps/api/core';
 import { readPsd, writePsd } from 'ag-psd';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
-import { FilePlus2, MousePointer2, PenTool, Square, Circle, Hand, ZoomIn, ZoomOut, Layers3, PanelLeft, PanelRight, Save, Undo2, Redo2, AlignStartVertical, AlignCenterHorizontal, AlignEndVertical, Trash2, Eye, EyeOff, Lock, Unlock, Brush, Eraser, Pipette, PaintBucket, Type, Move, Plus } from 'lucide-react';
+import { FilePlus2, MousePointer2, PenTool, Square, Circle, Hand, ZoomIn, ZoomOut, SlidersHorizontal, Layers3, PanelLeft, PanelRight, Save, Undo2, Redo2, AlignStartVertical, AlignCenterHorizontal, AlignEndVertical, Trash2, Eye, EyeOff, Lock, Unlock, Brush, Eraser, Pipette, PaintBucket, Type, Move, Plus } from 'lucide-react';
 import { createDocument, createId, identityMatrix } from './core/model';
 import type { EditorObject, Id, Point } from './core/model';
 import type { EditorCommand } from './core/commands';
@@ -83,6 +83,7 @@ export default function App() {
   const [findIndex, setFindIndex] = useState(-1);
   const [shortcutBindings, setShortcutBindings] = useState<ShortcutBinding[]>(DEFAULT_SHORTCUTS);
   const [shortcutSettingsOpen, setShortcutSettingsOpen] = useState(false);
+  const [showToolOptions,setShowToolOptions]=useState(false);
   const [shortcutCaptureAction, setShortcutCaptureAction] = useState<ShortcutAction | null>(null);
   const [showGoldenGuides, setShowGoldenGuides] = useState(false);
   const [showNewDocDialog,setShowNewDocDialog]=useState(false);
@@ -537,6 +538,7 @@ export default function App() {
             <span>前景</span>
           </div>
           <div className="dock-utility-group" aria-label="编辑与视图快捷操作">
+            <button className="dock-utility-button" type="button" title="工具选项面板" aria-label="工具选项面板" aria-pressed={showToolOptions} onClick={()=>setShowToolOptions(v=>!v)}><SlidersHorizontal size={16}/></button>
             <button className="dock-utility-button" type="button" title={`撤销（Alt+Z / Ctrl+Z）`} aria-label="撤销" disabled={!history.past.length} onClick={()=>setHistory({type:'undo'})}><Undo2 size={17}/></button>
             <button className="dock-utility-button" type="button" title="重做（Ctrl+Y）" aria-label="重做" disabled={!history.future.length} onClick={()=>setHistory({type:'redo'})}><Redo2 size={17}/></button>
             <button className="dock-utility-button" type="button" title="缩小视图" aria-label="缩小视图" onClick={()=>setViewport(v=>zoomAt(v,{x:500,y:350},v.zoom/1.2))}><ZoomOut size={16}/></button>
@@ -544,7 +546,7 @@ export default function App() {
           </div>
           <button className="dock-bottom-button" type="button" title="新建画板" onClick={addArtboard}><Plus size={17}/></button>
         </div>
-        <div className="tool-inspector">
+        <div className={showToolOptions?"tool-inspector visible":"tool-inspector"}>
           <div className="panel-heading tool-inspector-heading"><span>工具选项</span><span className="tool-current-name">{({select:'选择',hand:'抓手',pen:'钢笔',node:'节点',rect:'矩形',ellipse:'椭圆',brush:'画笔',eraser:'橡皮擦',eyedropper:'吸管',bucket:'油漆桶',text:'文字'} as Record<string,string>)[activeTool]??'工具'}</span></div>
           <div className="tool-options">
             <label>前景色 <input type="color" value={activeColor} onChange={e=>setActiveColor(e.target.value)}/></label>
