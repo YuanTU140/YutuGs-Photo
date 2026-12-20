@@ -57,14 +57,10 @@
         "uninstallerIcon": "icons/icon.ico",
         "languages": [
           "SimpChinese"
-        ]
+        ],
+        "installMode": "currentUser"
       }
     },
-    "resources": [
-      "../local-print-service/app.py",
-      "../local-print-service/requirements.txt",
-      "../local-print-service/README.md",
-      "../local-print-service/start-print-service.bat"
-    ]
+    "resources": []
   }
 }
