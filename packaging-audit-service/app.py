@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parent;DB=Path(os.getenv("YUTUGS_AUDIT_DB",str(ROO
 app=FastAPI(title="YutuGs Packaging Audit API",version="0.2.0")
 app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:1420","http://tauri.localhost","https://tauri.localhost"],allow_methods=["GET","POST"],allow_headers=["*"])
 def db():
- c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;c.executescript("""CREATE TABLE IF NOT EXISTS audit_reports(id TEXT PRIMARY KEY,created_at TEXT,category TEXT,filename TEXT,ocr_text TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS legal_sources(id TEXT PRIMARY KEY,title TEXT,issuer TEXT,document_no TEXT,category_json TEXT,url TEXT,effective_from TEXT,status TEXT,notes TEXT,verified_at TEXT);CREATE TABLE IF NOT EXISTS audit_rules(id TEXT PRIMARY KEY,category TEXT,title TEXT,pattern TEXT,detail TEXT,basis TEXT,suggestion TEXT,level TEXT,active INTEGER DEFAULT 1);CREATE TABLE IF NOT EXISTS external_checks(id TEXT PRIMARY KEY,created_at TEXT,kind TEXT,query TEXT,status TEXT,result_json TEXT);""");c.commit();return c
+ c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;c.executescript("""CREATE TABLE IF NOT EXISTS audit_reports(id TEXT PRIMARY KEY,created_at TEXT,category TEXT,filename TEXT,ocr_text TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS legal_sources(id TEXT PRIMARY KEY,title TEXT,issuer TEXT,document_no TEXT,category_json TEXT,url TEXT,effective_from TEXT,status TEXT,notes TEXT,verified_at TEXT);CREATE TABLE IF NOT EXISTS audit_rules(id TEXT PRIMARY KEY,category TEXT,title TEXT,pattern TEXT,detail TEXT,basis TEXT,suggestion TEXT,level TEXT,active INTEGER DEFAULT 1);CREATE TABLE IF NOT EXISTS external_checks(id TEXT PRIMARY KEY,created_at TEXT,kind TEXT,query TEXT,status TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS translation_glossary(id TEXT PRIMARY KEY,source_text TEXT,target_text TEXT,source_lang TEXT,target_lang TEXT,category TEXT,updated_at TEXT);CREATE TABLE IF NOT EXISTS translation_history(id TEXT PRIMARY KEY,created_at TEXT,source_text TEXT,translated_text TEXT,source_lang TEXT,target_lang TEXT,model_id TEXT);""");c.commit();return c
 def seed():
  c=db()
  for s in json.loads((ROOT/"data/legal_sources.json").read_text("utf-8")):c.execute("INSERT OR IGNORE INTO legal_sources VALUES(?,?,?,?,?,?,?,?,?,?)",(s["id"],s["title"],s["issuer"],s["document_no"],json.dumps(s["category"],ensure_ascii=False),s["url"],s.get("effective_from"),s["status"],s["notes"],None))
@@ -45,14 +45,28 @@ def classify(t):
  for n,p in [("农药包装","农药登记证|有效成分|农药"),("种子包装","种子|发芽率|品种名称"),("宠物饲料包装","宠物饲料|成分分析保证值"),("食品包装","配料表|营养成分表|食品生产许可证"),("肥料包装","总养分|大量元素|有机质|肥料")]:
   if re.search(p,t):return n
  return "待人工分类"
-async def llm(t,cat,findings):
- ep=os.getenv("YUTUGS_LLM_ENDPOINT","").strip();key=os.getenv("YUTUGS_LLM_API_KEY","").strip();model=os.getenv("YUTUGS_LLM_MODEL","")
- if not(ep and key and model):return findings
- prompt={"category":cat,"ocr_text":t,"rule_findings":findings,"instruction":"仅输出JSON {findings:[{level,title,detail,basis,suggestion,status}]}。不可编造法规、查询或处罚结论，不确定标记待核验。"}
- async with httpx.AsyncClient(timeout=90) as h:
-  r=await h.post(ep.rstrip("/")+"/chat/completions",headers={"Authorization":"Bearer "+key},json={"model":model,"temperature":0.1,"messages":[{"role":"system","content":"包装合规预审助手；区分图像证据、规则命中和法律结论。"},{"role":"user","content":json.dumps(prompt,ensure_ascii=False)}]});r.raise_for_status();raw=r.json()["choices"][0]["message"]["content"]
- try:return json.loads(re.sub(r"^\s*```(?:json)?|\s*```$","",raw.strip(),flags=re.I)).get("findings",findings)
- except:return findings
+def model_profiles():
+ try: items=json.loads(os.getenv("YUTUGS_AI_MODELS","[]"))
+ except json.JSONDecodeError: items=[]
+ return [{"id":str(x["id"]),"name":str(x.get("name",x["id"])),"provider":str(x.get("provider","OpenAI-compatible")),"endpoint":str(x["endpoint"]),"model":str(x["model"]),"api_key_env":str(x.get("api_key_env",""))} for x in items if isinstance(x,dict) and x.get("id") and x.get("endpoint") and x.get("model") and x.get("enabled",True)]
+async def call_model(p,system,prompt):
+ key=os.getenv(p["api_key_env"],"").strip() if p["api_key_env"] else ""
+ if not key: raise RuntimeError("未配置API Key环境变量："+(p["api_key_env"] or "未设置"))
+ async with httpx.AsyncClient(timeout=120) as h:
+  r=await h.post(p["endpoint"].rstrip("/")+"/chat/completions",headers={"Authorization":"Bearer "+key},json={"model":p["model"],"temperature":0.1,"messages":[{"role":"system","content":system},{"role":"user","content":json.dumps(prompt,ensure_ascii=False)}]})
+  r.raise_for_status();return r.json()["choices"][0]["message"]["content"]
+async def llm(t,cat,findings,selected_models=None):
+ profiles=model_profiles(); wanted=set(selected_models or []); chosen=[p for p in profiles if not wanted or p["id"] in wanted]
+ if not chosen:return findings
+ prompt={"category":cat,"ocr_text":t,"rule_findings":findings,"instruction":"仅输出JSON {findings:[{level,title,detail,basis,suggestion,status}]}。不可编造法规或处罚结论，不确定标记待核验。"}
+ outputs=[]
+ for p in chosen:
+  try:
+   raw=await call_model(p,"包装合规预审助手；区分图像证据、规则命中和法律结论。",prompt)
+   parsed=json.loads(re.sub(r"^\\s*```(?:json)?|\\s*```$","",raw.strip(),flags=re.I))
+   outputs.append({"model_id":p["id"],"model_name":p["name"],"findings":parsed.get("findings",[])})
+  except Exception as ex: outputs.append({"model_id":p["id"],"model_name":p["name"],"error":str(ex),"findings":[]})
+ return {"model_reviews":outputs,"consensus_note":"各模型意见独立；冲突、失败和法律适用性须人工复核。"}
 @app.get("/health")
 def health():return {"ok":True,"version":"0.2.0","legal_sources":len(getall("SELECT id FROM legal_sources")),"active_rules":len(getall("SELECT id FROM audit_rules WHERE active=1")),"ocr":"PaddleOCR optional","llm_configured":bool(os.getenv("YUTUGS_LLM_ENDPOINT") and os.getenv("YUTUGS_LLM_API_KEY") and os.getenv("YUTUGS_LLM_MODEL"))}
 @app.get("/v1/legal-sources")
@@ -83,12 +97,46 @@ def add_source(x:dict):
   if not x.get(k):raise HTTPException(400,"缺少字段："+k)
  sid="SRC-"+uuid.uuid4().hex;c=db();c.execute("INSERT INTO legal_sources VALUES(?,?,?,?,?,?,?,?,?,?)",(sid,x["title"],x["issuer"],x["document_no"],json.dumps(x.get("category",["通用"]),ensure_ascii=False),x["url"],x.get("effective_from"),x["status"],x["notes"],datetime.now(timezone.utc).isoformat()));c.commit();c.close();return {"id":sid,"saved":True}
 @app.post("/v1/audit")
-async def audit(image:UploadFile=File(...),category:str=Form("自动识别"),market:str=Form("中国大陆")):
+async def audit(image:UploadFile=File(...),category:str=Form("自动识别"),market:str=Form("中国大陆"),selected_models:str=Form("")):
  data=await image.read()
  if len(data)>LIMIT:raise HTTPException(413,"图片超出大小限制")
  if not(image.content_type or "").startswith("image/"):raise HTTPException(400,"仅支持图片")
- t=await ocr(data);cat=classify(t) if category=="自动识别" else category;f=await llm(t,cat,rules(t,cat))
+ t=await ocr(data);cat=classify(t) if category=="自动识别" else category;f=await llm(t,cat,rules(t,cat),[v for v in selected_models.split(",") if v.strip()]); model_reviews=f.get("model_reviews",[]) if isinstance(f,dict) else []; f=[{"level":"info","title":m.get("model_name","AI模型")+"审核意见","detail":m.get("error") or json.dumps(m.get("findings",[]),ensure_ascii=False),"basis":"AI辅助意见，非法律结论","suggestion":"结合原文、法规和其他模型意见人工复核。"} for m in model_reviews] if model_reviews else f
  if market!="中国大陆":f.append({"level":"info","title":"目的市场规则待加载","detail":market+"的法规库尚未配置。","basis":"目的市场现行法律法规","suggestion":"加载官方法规并由当地合规人员复核。","status":"待核验"})
  limitations=["规则集是初步规则，不是完整法规/标准全文；尚未逐条收录所有强制条款、地方规则、例外及处罚条款。","农查查目前仅网页跳转，未配置授权API；企业查询需合法授权供应商；商标查询需CNIPA人工核验。","OCR不能证明真实成分、检测质量、登记资质、授权或二维码后台数据。","未命中规则不代表合规；处罚须依据现行法律和执法机关认定。"]
- payload={"category":cat,"market":market,"ocr_text":t,"findings":f,"status":"发现待核验事项" if f else "未发现规则命中（不代表合规）","limitations":limitations}
+ payload={"category":cat,"market":market,"ocr_text":t,"findings":f,"model_reviews":model_reviews,"status":"发现待核验事项" if f else "未发现规则命中（不代表合规）","limitations":limitations}
  c=db();c.execute("INSERT INTO audit_reports VALUES(?,?,?,?,?,?)",(str(uuid.uuid4()),datetime.now(timezone.utc).isoformat(),cat,image.filename or "",t,json.dumps(payload,ensure_ascii=False)));c.commit();c.close();return payload
+
+@app.get("/v1/ai-models")
+def ai_models():
+ return {"items":[{"id":p["id"],"name":p["name"],"provider":p["provider"],"model":p["model"]} for p in model_profiles()]}
+@app.get("/v1/translation/glossary")
+def glossary(q:Optional[str]=None,category:Optional[str]=None):
+ sql="SELECT * FROM translation_glossary"; args=[]; where=[]
+ if q: where.append("(source_text LIKE ? OR target_text LIKE ?)"); args.extend(["%"+q+"%","%"+q+"%"])
+ if category: where.append("(category=? OR category='通用')"); args.append(category)
+ if where: sql+=" WHERE "+" AND ".join(where)
+ return {"items":getall(sql+" ORDER BY source_text",args)}
+@app.post("/v1/translation/glossary")
+def add_glossary(x:dict):
+ for k in ("source_text","target_text","source_lang","target_lang"):
+  if not str(x.get(k,"")).strip(): raise HTTPException(400,"缺少字段："+k)
+ gid="GL-"+uuid.uuid4().hex; c=db()
+ c.execute("INSERT INTO translation_glossary VALUES(?,?,?,?,?,?,?)",(gid,x["source_text"].strip(),x["target_text"].strip(),x["source_lang"],x["target_lang"],x.get("category","通用"),datetime.now(timezone.utc).isoformat())); c.commit(); c.close()
+ return {"id":gid,"saved":True}
+@app.post("/v1/translate")
+async def translate(x:dict):
+ source=str(x.get("text","")).strip(); sl=str(x.get("source_lang","auto")); tl=str(x.get("target_lang","English")); cat=str(x.get("category","通用")); selected=x.get("model_ids") or []
+ if not source: raise HTTPException(400,"待翻译文本不能为空")
+ c=db(); terms=[dict(r) for r in c.execute("SELECT source_text,target_text FROM translation_glossary WHERE category IN (?, '通用') AND source_lang IN (?, 'auto') AND target_lang=?",(cat,sl,tl))]; c.close()
+ chosen=[p for p in model_profiles() if not selected or p["id"] in selected]
+ if not chosen: raise HTTPException(503,"未配置可用AI模型，请设置YUTUGS_AI_MODELS。")
+ prompt={"text":source,"source_language":sl,"target_language":tl,"category":cat,"approved_glossary":terms,"requirements":"忠实翻译包装标签；优先采用词库译文；保留品牌、型号、登记证号、批号、网址、数字、单位和法规编号；不擅自增删警示语、功效或承诺；只返回译文。"}
+ results=[]
+ for p in chosen:
+  try: results.append({"model_id":p["id"],"model_name":p["name"],"translation":await call_model(p,"专业包装与标签翻译引擎。",prompt)})
+  except Exception as ex: results.append({"model_id":p["id"],"model_name":p["name"],"error":str(ex)})
+ good=[r for r in results if r.get("translation")]
+ if not good: raise HTTPException(502,"所有模型翻译失败："+json.dumps(results,ensure_ascii=False))
+ primary=good[0]; c=db(); c.execute("INSERT INTO translation_history VALUES(?,?,?,?,?,?,?)",(str(uuid.uuid4()),datetime.now(timezone.utc).isoformat(),source,primary["translation"],sl,tl,primary["model_id"])); c.commit(); c.close()
+ return {"source_text":source,"source_lang":sl,"target_lang":tl,"glossary_hits":terms,"results":results,"translation":primary["translation"],"note":"模型译文须人工校对，尤其是成分、单位、登记信息及警示语。"}
