@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parent;DB=Path(os.getenv("YUTUGS_AUDIT_DB",str(ROO
 app=FastAPI(title="YutuGs Packaging Audit API",version="0.2.0")
 app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:1420","http://tauri.localhost","https://tauri.localhost"],allow_methods=["GET","POST"],allow_headers=["*"])
 def db():
- c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;c.executescript("""CREATE TABLE IF NOT EXISTS audit_reports(id TEXT PRIMARY KEY,created_at TEXT,category TEXT,filename TEXT,ocr_text TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS legal_sources(id TEXT PRIMARY KEY,title TEXT,issuer TEXT,document_no TEXT,category_json TEXT,url TEXT,effective_from TEXT,status TEXT,notes TEXT,verified_at TEXT);CREATE TABLE IF NOT EXISTS audit_rules(id TEXT PRIMARY KEY,category TEXT,title TEXT,pattern TEXT,detail TEXT,basis TEXT,suggestion TEXT,level TEXT,active INTEGER DEFAULT 1);CREATE TABLE IF NOT EXISTS external_checks(id TEXT PRIMARY KEY,created_at TEXT,kind TEXT,query TEXT,status TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS translation_glossary(id TEXT PRIMARY KEY,source_text TEXT,target_text TEXT,source_lang TEXT,target_lang TEXT,category TEXT,updated_at TEXT);CREATE TABLE IF NOT EXISTS translation_history(id TEXT PRIMARY KEY,created_at TEXT,source_text TEXT,translated_text TEXT,source_lang TEXT,target_lang TEXT,model_id TEXT);""");c.commit();return c
+ c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;c.executescript("""CREATE TABLE IF NOT EXISTS audit_reports(id TEXT PRIMARY KEY,created_at TEXT,category TEXT,filename TEXT,ocr_text TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS legal_sources(id TEXT PRIMARY KEY,title TEXT,issuer TEXT,document_no TEXT,category_json TEXT,url TEXT,effective_from TEXT,status TEXT,notes TEXT,verified_at TEXT);CREATE TABLE IF NOT EXISTS audit_rules(id TEXT PRIMARY KEY,category TEXT,title TEXT,pattern TEXT,detail TEXT,basis TEXT,suggestion TEXT,level TEXT,active INTEGER DEFAULT 1);CREATE TABLE IF NOT EXISTS external_checks(id TEXT PRIMARY KEY,created_at TEXT,kind TEXT,query TEXT,status TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS translation_glossary(id TEXT PRIMARY KEY,source_text TEXT,target_text TEXT,source_lang TEXT,target_lang TEXT,category TEXT,updated_at TEXT);CREATE TABLE IF NOT EXISTS translation_history(id TEXT PRIMARY KEY,created_at TEXT,source_text TEXT,translated_text TEXT,source_lang TEXT,target_lang TEXT,model_id TEXT);CREATE TABLE IF NOT EXISTS ai_model_configs(id TEXT PRIMARY KEY,name TEXT,provider TEXT,endpoint TEXT,model TEXT,api_key_env TEXT,enabled INTEGER DEFAULT 1,created_at TEXT);""");c.commit();return c
 def seed():
  c=db()
  for s in json.loads((ROOT/"data/legal_sources.json").read_text("utf-8")):c.execute("INSERT OR IGNORE INTO legal_sources VALUES(?,?,?,?,?,?,?,?,?,?)",(s["id"],s["title"],s["issuer"],s["document_no"],json.dumps(s["category"],ensure_ascii=False),s["url"],s.get("effective_from"),s["status"],s["notes"],None))
@@ -48,7 +48,12 @@ def classify(t):
 def model_profiles():
  try: items=json.loads(os.getenv("YUTUGS_AI_MODELS","[]"))
  except json.JSONDecodeError: items=[]
- return [{"id":str(x["id"]),"name":str(x.get("name",x["id"])),"provider":str(x.get("provider","OpenAI-compatible")),"endpoint":str(x["endpoint"]),"model":str(x["model"]),"api_key_env":str(x.get("api_key_env",""))} for x in items if isinstance(x,dict) and x.get("id") and x.get("endpoint") and x.get("model") and x.get("enabled",True)]
+ configured=[{"id":str(x["id"]),"name":str(x.get("name",x["id"])),"provider":str(x.get("provider","OpenAI-compatible")),"endpoint":str(x["endpoint"]),"model":str(x["model"]),"api_key_env":str(x.get("api_key_env",""))} for x in items if isinstance(x,dict) and x.get("id") and x.get("endpoint") and x.get("model") and x.get("enabled",True)]
+ try:
+  for x in getall("SELECT * FROM ai_model_configs WHERE enabled=1"):
+   if not any(p["id"]==x["id"] for p in configured):configured.append({k:x[k] for k in ("id","name","provider","endpoint","model","api_key_env")})
+ except sqlite3.Error:pass
+ return configured
 async def call_model(p,system,prompt):
  key=os.getenv(p["api_key_env"],"").strip() if p["api_key_env"] else ""
  if not key: raise RuntimeError("未配置API Key环境变量："+(p["api_key_env"] or "未设置"))
@@ -68,7 +73,7 @@ async def llm(t,cat,findings,selected_models=None):
   except Exception as ex: outputs.append({"model_id":p["id"],"model_name":p["name"],"error":str(ex),"findings":[]})
  return {"model_reviews":outputs,"consensus_note":"各模型意见独立；冲突、失败和法律适用性须人工复核。"}
 @app.get("/health")
-def health():return {"ok":True,"version":"0.2.0","legal_sources":len(getall("SELECT id FROM legal_sources")),"active_rules":len(getall("SELECT id FROM audit_rules WHERE active=1")),"ocr":"PaddleOCR optional","llm_configured":bool(os.getenv("YUTUGS_LLM_ENDPOINT") and os.getenv("YUTUGS_LLM_API_KEY") and os.getenv("YUTUGS_LLM_MODEL"))}
+def health():return {"ok":True,"version":"0.2.0","legal_sources":len(getall("SELECT id FROM legal_sources")),"active_rules":len(getall("SELECT id FROM audit_rules WHERE active=1")),"ocr":"PaddleOCR optional","llm_configured":bool(model_profiles()),"ai_models":len(model_profiles())}
 @app.get("/v1/legal-sources")
 def legal_sources(category:Optional[str]=None):
  x=getall("SELECT * FROM legal_sources ORDER BY effective_from DESC")
@@ -140,3 +145,26 @@ async def translate(x:dict):
  if not good: raise HTTPException(502,"所有模型翻译失败："+json.dumps(results,ensure_ascii=False))
  primary=good[0]; c=db(); c.execute("INSERT INTO translation_history VALUES(?,?,?,?,?,?,?)",(str(uuid.uuid4()),datetime.now(timezone.utc).isoformat(),source,primary["translation"],sl,tl,primary["model_id"])); c.commit(); c.close()
  return {"source_text":source,"source_lang":sl,"target_lang":tl,"glossary_hits":terms,"results":results,"translation":primary["translation"],"note":"模型译文须人工校对，尤其是成分、单位、登记信息及警示语。"}
+
+@app.post("/v1/ai-models")
+def save_ai_model(x:dict):
+ for k in ("name","endpoint","model","api_key_env"):
+  if not str(x.get(k,"")).strip():raise HTTPException(400,"缺少字段："+k)
+ endpoint=str(x["endpoint"]).strip()
+ if not endpoint.startswith("https://") and not endpoint.startswith("http://127.0.0.1"):raise HTTPException(400,"模型接口必须使用HTTPS（本机回环地址除外）")
+ mid=str(x.get("id") or "MODEL-"+uuid.uuid4().hex)
+ c=db();c.execute("INSERT INTO ai_model_configs(id,name,provider,endpoint,model,api_key_env,enabled,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,provider=excluded.provider,endpoint=excluded.endpoint,model=excluded.model,api_key_env=excluded.api_key_env,enabled=excluded.enabled",(mid,str(x["name"]),str(x.get("provider","OpenAI-compatible")),endpoint,str(x["model"]),str(x["api_key_env"]),1 if x.get("enabled",True) else 0,datetime.now(timezone.utc).isoformat()));c.commit();c.close()
+ return {"id":mid,"saved":True,"secret_storage":"API Key remains in OS environment variable; only its variable name is stored."}
+@app.delete("/v1/ai-models/{model_id}")
+def delete_ai_model(model_id:str):
+ c=db();cur=c.execute("DELETE FROM ai_model_configs WHERE id=?",(model_id,));c.commit();c.close()
+ if not cur.rowcount:raise HTTPException(404,"未找到可删除的数据库模型配置（环境变量模型不能从此删除）")
+ return {"deleted":True}
+@app.get("/v1/translation/history")
+def translation_history(limit:int=50):
+ return {"items":getall("SELECT * FROM translation_history ORDER BY created_at DESC LIMIT ?",(max(1,min(limit,200)),))}
+@app.delete("/v1/translation/glossary/{entry_id}")
+def delete_glossary(entry_id:str):
+ c=db();cur=c.execute("DELETE FROM translation_glossary WHERE id=?",(entry_id,));c.commit();c.close()
+ if not cur.rowcount:raise HTTPException(404,"词条不存在")
+ return {"deleted":True}
