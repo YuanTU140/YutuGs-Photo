@@ -310,3 +310,74 @@ async def export_cmyk_file(
         "X-YutuGs-Color-Mode": "CMYK",
         "X-YutuGs-DPI": str(dpi),
     })
+
+
+@app.post("/v1/documents/analyze")
+async def analyze_document(artwork: UploadFile = File(...), dpi: float = Form(300)):
+    """Inspect supported artwork and report import limits and plate metadata."""
+    from document_preflight import _open_artwork
+    if not 72 <= dpi <= 2400:
+        raise HTTPException(400, "DPI 必须在 72–2400 之间")
+    data = await artwork.read()
+    if len(data) > 250 * 1024 * 1024:
+        raise HTTPException(413, "文件超过 250 MB")
+    try:
+        image, import_mode, metadata = _open_artwork(data, artwork.filename or "artwork", dpi)
+        return {
+            **metadata,
+            "filename": artwork.filename,
+            "import_mode": import_mode,
+            "source_color_mode": image.mode,
+            "width_px": image.width,
+            "height_px": image.height,
+            "supported_extensions": [".psd", ".ai", ".cdr", ".eps", ".svg", ".jpg", ".jpeg", ".png"],
+            "note": "CDR 当前仅识别并提示转换路径；PSD 当前为合成图读取，不代表图层级无损导入。"
+        }
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(400, f"文件分析失败：{exc}") from exc
+
+
+@app.post("/v1/separations/document")
+async def separate_document(
+    artwork: UploadFile = File(...), output_profile: UploadFile = File(...),
+    intent: str = Form("relative-colorimetric"), black_point_compensation: bool = Form(True),
+    total_ink_limit: float = Form(300), dpi: float = Form(300),
+):
+    """Separate imported raster artwork to CMY plates and report spot/overprint metadata."""
+    from document_preflight import prepare_document
+    data = await artwork.read()
+    profile_data = await output_profile.read()
+    output_icc = open_profile(profile_data, "输出")
+    if output_icc.profile.xcolor_space.strip() != "CMYK":
+        raise HTTPException(400, "输出配置文件必须是 CMYK ICC 配置文件")
+    if not 72 <= dpi <= 2400:
+        raise HTTPException(400, "DPI 必须在 72–2400 之间")
+    try:
+        converted, manifest = prepare_document(
+            data, artwork.filename or "artwork", output_icc, profile_data,
+            intent_value(intent), black_point_compensation, total_ink_limit, dpi,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(400, f"文件分色失败：{exc}") from exc
+    channels = converted.split()
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("composite-cmy-cmyk.tif", cmyk_tiff_bytes(converted, profile_data, dpi))
+        for name, channel in zip(["Cyan", "Magenta", "Yellow", "Black"], channels):
+            plate = io.BytesIO()
+            channel.save(plate, format="TIFF", compression="tiff_lzw", dpi=(dpi, dpi))
+            zf.writestr(f"plates/{name}.tif", plate.getvalue())
+        zf.writestr("separation-report.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        zf.writestr("output-profile.icc", profile_data)
+    return Response(archive.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": 'attachment; filename="yutugs-document-separations.zip"',
+        "X-YutuGs-Process-Plates": "3",
+        "X-YutuGs-Spot-Plates": str(manifest["spot_plate_count"]),
+        "X-YutuGs-Overprint-Objects": str(manifest["overprint_object_count"]),
+        "X-YutuGs-Black-Plate": "blank-for-raster-image",
+        "X-YutuGs-TAC-Max-After": str(manifest["total_ink"]["max_tac_after"]),
+    })
