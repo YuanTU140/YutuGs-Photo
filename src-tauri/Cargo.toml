@@ -1,8 +1,8 @@
 [package]
 name = "yutugs-photo"
 version = "2.0.0-alpha.3"
-description = "YutuGs Photo rebuilt raster and vector editor"
-authors = ["YutuGs Photo"]
+description = "YutuGs-Visual Communication professional visual design editor"
+authors = ["YutuGs-Visual Communication"]
 edition = "2021"
 
 [lib]
