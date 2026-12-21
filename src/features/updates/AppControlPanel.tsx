@@ -3,7 +3,7 @@ type RemotePolicy={enabled?:boolean;message?:string;minimumVersion?:string;updat
 type ReleaseAsset={name?:string;browser_download_url?:string;content_type?:string};
 type Release={tag_name?:string;html_url?:string;name?:string;draft?:boolean;prerelease?:boolean;assets?:ReleaseAsset[]};
 const CURRENT_VERSION='2.0.0-alpha.2';
-const newer=(a:string,b:string)=>{const pa=a.replace(/^v/,'').split(/[.+-]/).map(x=>Number(x)||0),pb=b.replace(/^v/,'').split(/[.+-]/).map(x=>Number(x)||0);for(let i=0;i<Math.max(pa.length,pb.length);i++){if((pa[i]??0)!==(pb[i]??0))return(pa[i]??0)>(pb[i]??0);}return false;};
+const newer=(a:string,b:string)=>{const parse=(v:string)=>{const m=v.replace(/^v/,'').match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?/);return m?{core:[Number(m[1]),Number(m[2]),Number(m[3])],pre:m[4]?.split('.')??null}:null;};const x=parse(a),y=parse(b);if(!x||!y)return false;for(let i=0;i<3;i++){if(x.core[i]!==y.core[i])return x.core[i]>y.core[i];}if(!x.pre&&!y.pre)return false;if(!x.pre)return true;if(!y.pre)return false;for(let i=0;i<Math.max(x.pre.length,y.pre.length);i++){const p=x.pre[i],q=y.pre[i];if(p===undefined)return false;if(q===undefined)return true;if(p===q)continue;const pn=/^\\d+$/.test(p),qn=/^\\d+$/.test(q);if(pn&&qn)return Number(p)>Number(q);if(pn!==qn)return pn;return p>q;}return false;};
 const POLICY_URL='https://raw.githubusercontent.com/YuanTU140/YutuGs-Photo/rust-core-v2-foundation/app-control.json';
 const RELEASE_URL='https://api.github.com/repos/YuanTU140/YutuGs-Photo/releases?per_page=10';
 export default function AppControlPanel(){
