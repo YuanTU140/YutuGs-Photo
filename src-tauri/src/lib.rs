@@ -56,11 +56,16 @@ struct DroppedFile {
 /// Returning None means the user cancelled; callers must not close the app.
 #[tauri::command]
 fn save_document_file(file_name: String, bytes: Vec<u8>) -> Result<Option<String>, String> {
-    let Some(path) = rfd::FileDialog::new()
+    let Some(mut path) = rfd::FileDialog::new()
         .set_title("另存为 YGS 设计文档")
         .set_file_name(&file_name)
         .add_filter("YutuGs 设计文档", &["ygs"])
         .save_file() else { return Ok(None); };
+
+    // Always persist with the native YGS document extension, even if the user edits the filename.
+    if !path.extension().and_then(|value| value.to_str()).is_some_and(|value| value.eq_ignore_ascii_case("ygs")) {
+        path.set_extension("ygs");
+    }
 
     use std::io::Write;
     let mut file = std::fs::OpenOptions::new()
