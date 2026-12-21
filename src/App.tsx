@@ -61,6 +61,7 @@ function makePolylinePath(points:Point[],closed=false):import('./core/model').Ve
 function buildPenPreviewD(nodes:import('./core/model').PathNode[],live?:{anchor:Point;handle:Point|null}):string { if(!nodes.length)return ''; let d=`M ${nodes[0].anchor.x} ${nodes[0].anchor.y}`; for(let i=1;i<nodes.length;i++){const previous=nodes[i-1],current=nodes[i];if(previous.outHandle||current.inHandle){const c1=previous.outHandle??previous.anchor,c2=current.inHandle??current.anchor;d+=` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${current.anchor.x} ${current.anchor.y}`;}else d+=` L ${current.anchor.x} ${current.anchor.y}`;} if(live){const previous=nodes[nodes.length-1];if(previous){const c1=previous.outHandle??previous.anchor,c2=live.handle??live.anchor;if(previous.outHandle||live.handle)d+=` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${live.anchor.x} ${live.anchor.y}`;else d+=` L ${live.anchor.x} ${live.anchor.y}`;}}return d;}
 export default function App() {
   const [history, setHistory] = useReducer(historyReducer, undefined, () => createHistory(createDocument()));
+  const savedDocumentRef = useRef(history.document);
   const allowNativeCloseRef = useRef(false);
   const closeRequestInProgressRef = useRef(false);
   const [viewport, setViewport] = useState(defaultViewport());
@@ -211,6 +212,7 @@ export default function App() {
         bytes,
       });
       // A null path means the user cancelled the native Save As dialog.
+      if (savedPath) savedDocumentRef.current = doc;
       return Boolean(savedPath);
     } catch (error) {
       window.alert(`保存文件失败，应用未退出。请检查保存位置和磁盘空间后重试。\n${error instanceof Error ? error.message : String(error)}`);
@@ -224,7 +226,8 @@ export default function App() {
     try {
       // A fresh blank document has no history and closes immediately. Only a
       // document that has actually been edited requires a successful Save As.
-      if (history.past.length > 0) {
+      const hasUnsavedChanges = history.past.length > 0 && history.document !== savedDocumentRef.current;
+      if (hasUnsavedChanges) {
         const saved = await saveDocumentToSelectedPath();
         if (!saved) {
           closeRequestInProgressRef.current = false;
