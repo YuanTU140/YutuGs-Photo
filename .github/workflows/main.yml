@@ -8,6 +8,7 @@ on:
       - main
       - rust-core-v2-foundation
       - restore-2.0.0-alpha.2-ui-redesign
+      - rename-yutugs-visual-communication
   pull_request:
     branches:
       - main
