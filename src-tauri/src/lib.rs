@@ -52,6 +52,36 @@ struct DroppedFile {
     bytes: Vec<u8>,
 }
 
+/// Show a native Save As dialog and persist the complete YGS document bytes.
+/// Returning None means the user cancelled; callers must not close the app.
+#[tauri::command]
+fn save_document_file(file_name: String, bytes: Vec<u8>) -> Result<Option<String>, String> {
+    let Some(path) = rfd::FileDialog::new()
+        .set_title("另存为 YGS 设计文档")
+        .set_file_name(&file_name)
+        .add_filter("YutuGs 设计文档", &["ygs"])
+        .save_file() else { return Ok(None); };
+
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .open(&path)
+        .map_err(|error| format!("无法创建保存文件：{error}"))?;
+    file.write_all(&bytes)
+        .map_err(|error| format!("写入设计文档失败：{error}"))?;
+    file.sync_all()
+        .map_err(|error| format!("同步设计文档到磁盘失败：{error}"))?;
+    let saved_len = std::fs::metadata(&path)
+        .map_err(|error| format!("验证保存文件失败：{error}"))?
+        .len();
+    if saved_len != bytes.len() as u64 {
+        return Err(format!("文件保存校验失败：预期 {} 字节，实际 {} 字节", bytes.len(), saved_len));
+    }
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 /// Read a file explicitly dropped onto the desktop window.
 #[tauri::command]
 fn read_dropped_file(path: String) -> Result<DroppedFile, String> {
@@ -78,6 +108,7 @@ pub fn run() {
             get_native_engine_info,
             list_installed_fonts,
             save_secondary_print_svg,
+            save_document_file,
             read_dropped_file,
             validate_native_document
         ])
