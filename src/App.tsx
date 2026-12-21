@@ -600,7 +600,7 @@ export default function App() {
         else if (key === 'y') { event.preventDefault(); setHistory({ type: 'redo' }); }
         return;
       }
-      if(event.altKey&&selection.objectIds.length&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){const targets=selection.objectIds.map(id=>doc.objects[id]).filter(o=>Boolean(o&&o.kind==='text'));if(targets.length){event.preventDefault();const delta=(event.key==='ArrowLeft'||event.key==='ArrowUp'?-1:1)*(event.shiftKey?0.1:0.02);for(const target of targets){const g=target.geometry as {letterSpacing?:number};setHistory({type:'command',command:{type:'object.update',id:target.id,patch:{geometry:{...target.geometry,letterSpacing:Math.max(-20,Math.min(200,(g.letterSpacing??0)+delta))}}}});}return;}}
+      if(event.altKey&&selection.objectIds.length&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){const targets=selection.objectIds.map(id=>doc.objects[id]).filter((o):o is Extract<EditorObject,{kind:'text'}>=>Boolean(o&&o.kind==='text'));if(targets.length){event.preventDefault();const delta=(event.key==='ArrowLeft'||event.key==='ArrowUp'?-1:1)*(event.shiftKey?0.1:0.02);for(const target of targets){const g=target.geometry as {letterSpacing?:number};setHistory({type:'command',command:{type:'object.update',id:target.id,patch:{geometry:{...target.geometry,letterSpacing:Math.max(-20,Math.min(200,(g.letterSpacing??0)+delta))}}}});}return;}}
       if (event.altKey) return;
       if (key === '+' || key === '=') { event.preventDefault(); setViewport(value => zoomAt(value, { x: 500, y: 350 }, value.zoom * 1.2)); return; }
       if (key === '-') { event.preventDefault(); setViewport(value => zoomAt(value, { x: 500, y: 350 }, value.zoom / 1.2)); return; }
