@@ -1,6 +1,6 @@
 [package]
 name = "ygs-core"
-version = "2.0.0-alpha.2"
+version = "2.0.0-alpha.3"
 description = "Native Rust document model and editing core for YutuGs-Photo"
 edition = "2021"
 license = "UNLICENSED"

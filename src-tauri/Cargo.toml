@@ -1,27 +1,26 @@
 [package]
 name = "yutugs-photo"
-version = "2.0.0-alpha.2"
-description = "YutuGs Photo rebuilt raster and vector editor"
+version = "2.0.0-alpha.3"
+description = "YutuGs Photo native Rust editor"
 authors = ["YutuGs Photo"]
 edition = "2021"
-
+[[bin]]
+name = "yutugs-photo"
+path = "src/main.rs"
 [lib]
 name = "yutugs_photo_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
-
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-
 [dependencies]
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 font-kit = "0.14"
 rfd = "0.15"
-
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
 [workspace]
 members = ["crates/ygs-core"]
 resolver = "2"
-
 [dependencies.ygs-core]
 path = "crates/ygs-core"
