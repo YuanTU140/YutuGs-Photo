@@ -89,7 +89,7 @@ export default function App() {
   const [findIndex, setFindIndex] = useState(-1);
   const [shortcutBindings, setShortcutBindings] = useState<ShortcutBinding[]>(DEFAULT_SHORTCUTS);
   const [shortcutSettingsOpen, setShortcutSettingsOpen] = useState(false);
-  const [showToolOptions,setShowToolOptions]=useState(false);
+  const [showToolOptions,setShowToolOptions]=useState(true);
   const [preferencesOpen,setPreferencesOpen]=useState(false);
   const [polygonPoints,setPolygonPoints]=useState<Point[]>([]);
   const [shapeDialog,setShapeDialog]=useState<'polygon'|'star'|null>(null);
