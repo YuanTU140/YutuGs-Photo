@@ -375,3 +375,19 @@ body{min-width:1000px;background:var(--studio-bg);color:var(--studio-text);font-
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #9078e8;outline-offset:1px}
 @media(max-width:1360px){.brand{flex-basis:190px;min-width:175px}.topbar nav .menu-trigger{padding-left:5px;padding-right:5px}.left-panel.tool-dock-layout{flex-basis:275px;width:275px}.right-panel{flex-basis:270px;width:270px}}
 @media(max-width:1120px){.brand{flex-basis:165px;min-width:155px}.brand strong{font-size:10px}.topbar nav .menu-trigger{font-size:9px;padding-left:4px;padding-right:4px}.left-panel.tool-dock-layout{flex-basis:250px;width:250px}.right-panel{flex-basis:250px;width:250px}}
+
+
+/* Remove the secondary tool-options inspector: keep the compact primary tool rail. */
+.left-panel.tool-dock-layout{flex:0 0 58px;width:58px;min-width:58px;max-width:58px}
+.tool-dock{flex:1 1 auto;width:58px;min-width:58px}
+.tool-dock-scroll{width:100%}
+.tool-dock-group{grid-template-columns:repeat(2,22px)}
+.dock-utility-group{grid-template-columns:repeat(2,1fr)}
+.window-controls{display:flex;align-items:center;gap:2px;margin-left:auto}
+.window-controls button{width:36px;height:28px;padding:0;border:0;border-radius:3px;background:transparent;color:#d9dce4;font-size:17px;line-height:1}
+.window-controls button:hover{background:#3a3d45}
+.window-controls button.window-close:hover{background:#c42b1c;color:white}
+.topbar .brand[data-tauri-drag-region]{cursor:default}
+.topbar .brand[data-tauri-drag-region]>*{pointer-events:none}
+@media(max-width:1360px){.left-panel.tool-dock-layout{flex-basis:58px;width:58px;min-width:58px;max-width:58px}}
+@media(max-width:1120px){.left-panel.tool-dock-layout{flex-basis:58px;width:58px;min-width:58px;max-width:58px}}
