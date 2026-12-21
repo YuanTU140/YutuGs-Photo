@@ -64,6 +64,7 @@ export default function App() {
   const savedDocumentRef = useRef(history.document);
   const allowNativeCloseRef = useRef(false);
   const closeRequestInProgressRef = useRef(false);
+  const requestApplicationCloseRef = useRef<() => Promise<void>>(async () => {});
   const [viewport, setViewport] = useState(defaultViewport());
   const [activeTool, setActiveTool] = useState('select');
   const [selection, setSelection] = useState<SelectionState>(emptySelection);
@@ -248,15 +249,19 @@ export default function App() {
     }
   };
 
-  // Also intercept the operating-system window close request, not only our
-  // custom title-bar button and File > Exit menu item.
+  // Keep the latest close handler without repeatedly tearing down and
+  // re-registering the native listener on every history/render update.
+  requestApplicationCloseRef.current = requestApplicationClose;
+
+  // Intercept the operating-system close request as well as the custom
+  // title-bar X and File > Exit menu item through the same save/discard flow.
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let disposed = false;
     void getCurrentWindow().onCloseRequested(event => {
       if (allowNativeCloseRef.current) return;
       event.preventDefault();
-      void requestApplicationClose();
+      void requestApplicationCloseRef.current();
     }).then(stopListening => {
       if (disposed) stopListening();
       else unlisten = stopListening;
@@ -267,7 +272,7 @@ export default function App() {
       disposed = true;
       unlisten?.();
     };
-  }, [history, requestApplicationClose]);
+  }, []);
   const handleDroppedFiles = async (files: FileList | File[]) => {
     for (const file of Array.from(files)) await importAnyFile(file);
   };
