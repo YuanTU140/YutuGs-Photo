@@ -62,7 +62,6 @@ function buildPenPreviewD(nodes:import('./core/model').PathNode[],live?:{anchor:
 export default function App() {
   const [history, setHistory] = useReducer(historyReducer, undefined, () => createHistory(createDocument()));
   const savedDocumentRef = useRef(history.document);
-  const allowNativeCloseRef = useRef(false);
   const closeRequestInProgressRef = useRef(false);
   const requestApplicationCloseRef = useRef<() => Promise<void>>(async () => {});
   const [viewport, setViewport] = useState(defaultViewport());
@@ -239,11 +238,11 @@ export default function App() {
         }
         // If the user cancels Save As, discard unsaved edits and continue exiting.
       }
-      // Let the programmatic close pass the native close-request guard below.
-      allowNativeCloseRef.current = true;
-      await getCurrentWindow().close();
+      // Exit the native application process directly. Calling Window.close()
+      // here re-enters onCloseRequested on some Windows/Tauri builds and can
+      // leave the window alive after the user has chosen to discard changes.
+      await invoke('exit_application');
     } catch (error) {
-      allowNativeCloseRef.current = false;
       closeRequestInProgressRef.current = false;
       window.alert(`关闭应用失败：${error instanceof Error ? error.message : String(error)}`);
     }
