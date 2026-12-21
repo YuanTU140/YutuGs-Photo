@@ -61,6 +61,8 @@ function makePolylinePath(points:Point[],closed=false):import('./core/model').Ve
 function buildPenPreviewD(nodes:import('./core/model').PathNode[],live?:{anchor:Point;handle:Point|null}):string { if(!nodes.length)return ''; let d=`M ${nodes[0].anchor.x} ${nodes[0].anchor.y}`; for(let i=1;i<nodes.length;i++){const previous=nodes[i-1],current=nodes[i];if(previous.outHandle||current.inHandle){const c1=previous.outHandle??previous.anchor,c2=current.inHandle??current.anchor;d+=` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${current.anchor.x} ${current.anchor.y}`;}else d+=` L ${current.anchor.x} ${current.anchor.y}`;} if(live){const previous=nodes[nodes.length-1];if(previous){const c1=previous.outHandle??previous.anchor,c2=live.handle??live.anchor;if(previous.outHandle||live.handle)d+=` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${live.anchor.x} ${live.anchor.y}`;else d+=` L ${live.anchor.x} ${live.anchor.y}`;}}return d;}
 export default function App() {
   const [history, setHistory] = useReducer(historyReducer, undefined, () => createHistory(createDocument()));
+  const allowNativeCloseRef = useRef(false);
+  const closeRequestInProgressRef = useRef(false);
   const [viewport, setViewport] = useState(defaultViewport());
   const [activeTool, setActiveTool] = useState('select');
   const [selection, setSelection] = useState<SelectionState>(emptySelection);
@@ -216,18 +218,49 @@ export default function App() {
     }
   };
   const requestApplicationClose = async () => {
-    // A fresh blank document has no history and closes immediately. Only a
-    // document that has actually been edited requires a successful Save As.
-    if (history.past.length > 0) {
-      const saved = await saveDocumentToSelectedPath();
-      if (!saved) return;
-    }
+    // Prevent double clicks from opening multiple native Save As dialogs.
+    if (closeRequestInProgressRef.current) return;
+    closeRequestInProgressRef.current = true;
     try {
+      // A fresh blank document has no history and closes immediately. Only a
+      // document that has actually been edited requires a successful Save As.
+      if (history.past.length > 0) {
+        const saved = await saveDocumentToSelectedPath();
+        if (!saved) {
+          closeRequestInProgressRef.current = false;
+          return; // Cancel means cancel the close request; keep the document open.
+        }
+      }
+      // Let the programmatic close pass the native close-request guard below.
+      allowNativeCloseRef.current = true;
       await getCurrentWindow().close();
-    } catch {
-      window.alert('浏览器预览环境不允许网页自行关闭宿主窗口。请使用桌面安装版的窗口关闭按钮，或关闭浏览器标签页。');
+    } catch (error) {
+      allowNativeCloseRef.current = false;
+      closeRequestInProgressRef.current = false;
+      window.alert(`关闭应用失败：${error instanceof Error ? error.message : String(error)}`);
     }
   };
+
+  // Also intercept the operating-system window close request, not only our
+  // custom title-bar button and File > Exit menu item.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    void getCurrentWindow().onCloseRequested(event => {
+      if (allowNativeCloseRef.current) return;
+      event.preventDefault();
+      void requestApplicationClose();
+    }).then(stopListening => {
+      if (disposed) stopListening();
+      else unlisten = stopListening;
+    }).catch(error => {
+      console.error('无法注册窗口关闭保存保护：', error);
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [history, requestApplicationClose]);
   const handleDroppedFiles = async (files: FileList | File[]) => {
     for (const file of Array.from(files)) await importAnyFile(file);
   };
