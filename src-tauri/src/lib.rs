@@ -1,6 +1,6 @@
 use font_kit::source::{Source, SystemSource};
 use serde::Serialize;
-use tauri::Manager;
+use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Serialize)]
 struct NativeEngineInfo {
@@ -31,6 +31,13 @@ fn list_installed_fonts() -> Result<Vec<String>, String> {
         return Err("操作系统未返回可用字体".into());
     }
     Ok(fonts)
+}
+
+/// Exit the native desktop process after the frontend has completed its save/discard flow.
+/// This intentionally bypasses Window.close() to avoid re-entering onCloseRequested.
+#[tauri::command]
+fn exit_application(app: AppHandle) {
+    app.exit(0);
 }
 
 /// Open the native Save As dialog and write the generated SVG to the selected path.
@@ -111,6 +118,7 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
+            exit_application,
             list_installed_fonts,
             save_secondary_print_svg,
             save_document_file,
