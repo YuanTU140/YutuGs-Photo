@@ -46,6 +46,25 @@ fn save_secondary_print_svg(contents: String) -> Result<Option<String>, String> 
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+#[derive(Debug, Serialize)]
+struct DroppedFile {
+    name: String,
+    bytes: Vec<u8>,
+}
+
+/// Read a file explicitly dropped onto the desktop window.
+#[tauri::command]
+fn read_dropped_file(path: String) -> Result<DroppedFile, String> {
+    let file_path = std::path::PathBuf::from(&path);
+    let name = file_path.file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("dropped-file")
+        .to_string();
+    let bytes = std::fs::read(&file_path)
+        .map_err(|error| format!("读取拖入文件失败：{error}"))?;
+    Ok(DroppedFile { name, bytes })
+}
+
 /// Validate a document using the native Rust document model.
 #[tauri::command]
 fn validate_native_document(document: ygs_core::Document) -> Result<(), String> {
