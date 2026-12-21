@@ -9,9 +9,6 @@ fn install_cjk_font(ctx: &egui::Context) -> bool {
         r"C:\Windows\Fonts\Deng.ttf",
         r"C:\Windows\Fonts\Dengb.ttf",
         r"C:\Windows\Fonts\malgun.ttf",
-        r"C:\Windows\Fonts\meiryo.ttc",
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
     ];
     let Some(bytes) = candidates.iter().find_map(|path| std::fs::read(path).ok()) else { return false; };
     let mut fonts = egui::FontDefinitions::default();
