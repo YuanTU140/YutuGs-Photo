@@ -391,3 +391,5 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .topbar .brand[data-tauri-drag-region]>*{pointer-events:none}
 @media(max-width:1360px){.left-panel.tool-dock-layout{flex-basis:58px;width:58px;min-width:58px;max-width:58px}}
 @media(max-width:1120px){.left-panel.tool-dock-layout{flex-basis:58px;width:58px;min-width:58px;max-width:58px}}
+
+.window-controls{position:relative;z-index:500;pointer-events:auto;display:flex;align-items:center;gap:2px}.window-controls button{position:relative;z-index:501;pointer-events:auto;flex:0 0 36px;cursor:pointer;-webkit-app-region:no-drag}.topbar .window-controls button{pointer-events:auto;-webkit-app-region:no-drag}.topbar{--wails-drag-region:none}
