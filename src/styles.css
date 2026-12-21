@@ -258,3 +258,47 @@ body{min-width:1120px;background:var(--ui-bg);color:var(--ui-text)}
 .color-picker-popover-portal button,.color-picker-popover-portal input{pointer-events:auto;}
 
 .remote-disable-overlay{position:fixed;inset:0;z-index:2147483646;background:#080b12f2;display:flex;align-items:center;justify-content:center;padding:24px}.remote-disable-overlay section{width:min(520px,92vw);background:#202633;border:1px solid #d05b63;border-radius:12px;padding:28px;color:#f4f6fa;box-shadow:0 24px 80px #000a}.remote-disable-overlay h2{margin:0 0 14px}.remote-disable-overlay p{line-height:1.7}.remote-disable-overlay small{display:block;color:#b8c0ce;margin:14px 0}.remote-disable-overlay a{color:#8bb8ff}.app-update-alert{padding:9px 12px;background:#273c5e;border:1px solid #4c79b6;border-radius:6px;color:#d9eaff}
+
+
+/* YutuGs Studio 2.0.0-alpha.3 — Photoshop 2026 / Illustrator 2025 inspired professional workspace */
+:root{color-scheme:dark;--studio-bg:#17191e;--studio-panel:#25272c;--studio-panel2:#2b2e34;--studio-line:#3b3e46;--studio-text:#e7e9ed;--studio-muted:#969ca7;--studio-purple:#8b72e8}
+html,body,#root{width:100%;height:100%;margin:0}
+body{min-width:1000px;background:var(--studio-bg);color:var(--studio-text);font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif}
+.app-shell{height:100dvh;min-height:650px;background:var(--studio-bg);color:var(--studio-text);letter-spacing:.01em}
+.topbar{height:46px;min-height:46px;padding:0 12px;gap:16px;background:#202226;border-bottom:1px solid #101216;box-shadow:0 1px 0 #ffffff08}
+.brand{gap:9px;min-width:190px}.brand-mark{width:27px;height:27px;border-radius:6px;background:linear-gradient(145deg,#9b7bff,#5945ad);box-shadow:0 2px 9px #0007;font-size:15px}
+.brand strong{font-size:13px;font-weight:650;color:#f3f4f6;letter-spacing:.02em}.brand small{display:block;margin-left:2px;color:#7e8490;font-size:8px;letter-spacing:.13em}
+.topbar nav{gap:1px;color:#c5c8ce;font-size:11px}.menu-trigger{padding:7px 8px;border-radius:4px;color:#c7cad1;font-size:11px}.menu-trigger:hover,.menu-trigger.active{background:#3a3d45;color:#fff}
+.menu-dropdown{background:#292c32;border-color:#454951;border-radius:5px;box-shadow:0 16px 38px #000a}.menu-dropdown button{font-size:11px}
+.top-actions{display:flex;align-items:center;gap:5px}.top-actions button,.top-actions .file-open{height:29px;border:1px solid #484c55;background:#30333a;color:#e0e2e7;border-radius:4px;font-size:11px}
+.controlbar{min-height:38px;padding:4px 12px;gap:8px;background:#292b31;border-bottom:1px solid #111318;color:#aeb3bd;font-size:10px}
+.controlbar input,.controlbar select{height:24px;background:#191b20;border:1px solid #484c55;border-radius:3px;color:#e4e6eb}
+.controlbar button{height:26px;padding:4px 8px;border:1px solid #454952;border-radius:4px;background:#34373e;color:#d6d9e0;font-size:10px}
+.workspace{min-height:0;background:#191b20}
+.left-panel.tool-dock-layout{width:292px;min-width:292px;padding:0;display:flex;overflow:hidden;background:#25272c;border-right:1px solid #111318}
+.tool-dock{width:56px;min-width:56px;background:#202227;border-right:1px solid #3b3e45;padding:9px 4px 8px;gap:8px}
+.tool-dock-brand{height:25px;border-color:#3b3e45}.tool-dock-brand span{width:22px;height:22px;border-radius:5px;background:#373a43;color:#c6b7ff;border:1px solid #6554a4}
+.tool-dock-scroll{gap:7px}.tool-dock-group{gap:3px;padding-bottom:7px;border-color:#393c43}
+.dock-tool{width:31px;height:31px;border-radius:4px;color:#c4c7ce}.dock-tool:hover{background:#393c44}
+.dock-tool.active{background:#51418a;border:1px solid #9179e5;color:#fff;box-shadow:inset 0 0 0 1px #b3a3f5}
+.dock-tool-shortcut{font-size:7px;color:#8c919c}.dock-colors{border-color:#3b3e45}.dock-color-front{border-color:#d8dbe2;box-shadow:3px 3px 0 #666}
+.tool-inspector{padding:10px 11px 14px;background:#25272c}.tool-current-name{background:#3c3455;color:#d6caff}
+.tool-inspector .tool-options,.adjustment-controls,.transform-panel,.text-properties{background:#202227;border:1px solid #3b3e45;border-radius:5px}
+.tool-inspector .tool-options label,.text-properties label{color:#b6bac3;font-size:10px}
+.tool-inspector input,.tool-inspector select,.right-panel input,.right-panel select,.right-panel textarea{background:#17191e;border:1px solid #4a4e57;color:#e6e8ed;border-radius:3px}
+.canvas-area{background:#1a1c21}.canvas-toolbar{height:40px;min-height:40px;padding:0 12px;background:#25272d;border-bottom:1px solid #101216;color:#aeb3bd;font-size:10px}
+.canvas-toolbar button{min-width:28px;height:27px;padding:5px 7px;border:1px solid transparent;border-radius:4px;color:#d2d5dc;font-size:10px}
+.canvas-toolbar button:hover{background:#3a3d45;border-color:#4a4e58}
+.canvas-stage{background-color:#202227;background-image:radial-gradient(#34373e .7px,transparent .7px);background-size:16px 16px}
+.stage-grid{background-image:none;opacity:0}.artboard-shadow{box-shadow:0 8px 36px #000b,0 0 0 1px #0008}
+.right-panel{width:292px;min-width:292px;padding:0 12px 14px;background:#25272c;border-left:1px solid #111318}
+.right-panel>.panel-heading{padding:13px 2px 11px;margin-bottom:10px}.right-panel .selection-info{padding:8px 9px 12px;border:1px solid #3b3e45;border-radius:5px;background:#202227;grid-template-columns:1fr 1fr}
+.right-panel .selection-info b,.right-panel .selection-info small{grid-column:1/-1}.right-panel .selection-info span{padding:5px 7px;background:#2a2d33;border-radius:3px;color:#c7cbd3}
+.right-panel .transform-panel{padding:9px}.right-panel .transform-mode-row button,.right-panel .transform-action-grid button{background:#30333a;border-color:#484c56;color:#d5d8df}
+.right-panel .transform-mode-row button.active{background:#4e4080;border-color:#8d77df;color:white}
+.right-panel .text-properties{padding:10px}.right-panel .layer-row{padding:7px 5px;border-color:#393c43}
+.panel-heading{color:#e1e3e8;border-color:#41444b;letter-spacing:.05em}
+.statusbar{height:25px;min-height:25px;padding:0 9px;background:#202226;border-top:1px solid #101216;color:#7f8692;font-size:9px;letter-spacing:.04em}
+.file-open{border:1px solid #484c55;background:#30333a;color:#e1e3e8}.file-open:hover,.top-actions button:hover{background:#41454e;color:#fff}
+.welcome-hint{padding:14px 22px;border:1px solid #454951;border-radius:6px;background:#25272dcc;box-shadow:0 8px 28px #0005;color:#e0e2e8;font-size:12px}
+@media(max-width:1200px){.left-panel.tool-dock-layout{width:260px;min-width:260px}.right-panel{width:260px;min-width:260px}.brand{min-width:150px}.topbar{gap:8px}.topbar nav .menu-trigger{padding-left:5px;padding-right:5px}}
