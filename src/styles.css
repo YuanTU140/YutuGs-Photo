@@ -240,3 +240,14 @@ body{min-width:1120px;background:var(--ui-bg);color:var(--ui-text)}
 .color-picker-fields .color-picker-native input{height:28px;padding:2px}
 .color-picker-cmyk{grid-template-columns:repeat(4,minmax(0,1fr))}
 .color-picker-note{font-size:9px;line-height:1.55;color:#666e7b}
+
+.app-control-trigger{padding:6px 9px;border:1px solid #485365;border-radius:5px;background:#2b303a;color:#dce4ef;font-size:11px;cursor:pointer}
+.app-control-backdrop,.remote-disable-overlay{position:fixed;inset:0;z-index:10000;background:#080b10d9;display:grid;place-items:center;padding:20px}
+.app-control-dialog,.remote-disable-overlay section{width:min(480px,94vw);display:grid;gap:13px;padding:20px;border:1px solid #4b586a;border-radius:10px;background:#242b36;color:#edf2f8;box-shadow:0 24px 90px #000c}
+.app-control-dialog header{display:flex;justify-content:space-between;align-items:center}
+.app-control-dialog header button{border:1px solid #4b586a;border-radius:5px;padding:6px 10px;background:#343d4c;color:#edf2f8;cursor:pointer}
+.app-control-dialog p,.app-control-dialog small,.remote-disable-overlay small{font-size:11px;line-height:1.7;color:#aebacc;margin:0}
+.app-control-dialog a,.remote-disable-overlay a{color:#bba7ff;font-size:12px}
+.app-control-status{display:flex;justify-content:space-between;padding:10px;border:1px solid #3b4657;border-radius:6px;background:#1b222c;font-size:12px}
+.remote-disable-overlay{z-index:20000}
+.remote-disable-overlay h2{font-size:20px;margin:0}
