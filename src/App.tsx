@@ -258,7 +258,6 @@ export default function App() {
     let unlisten: (() => void) | undefined;
     let disposed = false;
     void getCurrentWindow().onCloseRequested(event => {
-      if (allowNativeCloseRef.current) return;
       event.preventDefault();
       void requestApplicationCloseRef.current();
     }).then(stopListening => {
