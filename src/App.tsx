@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { readPsd, writePsd } from 'ag-psd';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
-import { MousePointer2, PenTool, Square, Circle, Hand, ZoomIn, ZoomOut, Layers3, PanelLeft, PanelRight, Undo2, Redo2, Eye, EyeOff, Lock, Unlock, Brush, Eraser, Pipette, PaintBucket, Type, Move, Plus, Crop, CircleDashed, SquareDashed, Hexagon, Blend, MoveHorizontal, Triangle, Star, Wand2, Settings2 } from 'lucide-react';
+import { MousePointer2, PenTool, Square, Circle, Hand, ZoomIn, ZoomOut, Layers3, PanelLeft, PanelRight, Undo2, Redo2, Eye, EyeOff, Lock, Unlock, Brush, Eraser, Pipette, PaintBucket, Type, Move, Plus, Crop, CircleDashed, SquareDashed, Hexagon, Blend, MoveHorizontal, Triangle, Star, Wand2 } from 'lucide-react';
 import PreferencesDialog, { type EditorPreferences } from './features/preferences/PreferencesDialog';
 import { createDocument, createId, identityMatrix } from './core/model';
 import type { EditorObject, Id, Point } from './core/model';
