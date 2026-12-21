@@ -302,3 +302,76 @@ body{min-width:1000px;background:var(--studio-bg);color:var(--studio-text);font-
 .file-open{border:1px solid #484c55;background:#30333a;color:#e1e3e8}.file-open:hover,.top-actions button:hover{background:#41454e;color:#fff}
 .welcome-hint{padding:14px 22px;border:1px solid #454951;border-radius:6px;background:#25272dcc;box-shadow:0 8px 28px #0005;color:#e0e2e8;font-size:12px}
 @media(max-width:1200px){.left-panel.tool-dock-layout{width:260px;min-width:260px}.right-panel{width:260px;min-width:260px}.brand{min-width:150px}.topbar{gap:8px}.topbar nav .menu-trigger{padding-left:5px;padding-right:5px}}
+
+
+/* Final professional workspace pass — compact Adobe-inspired editing environment */
+.app-shell{display:flex;flex-direction:column;overflow:hidden;background:#181a1f}
+.topbar{flex:0 0 48px;min-height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;background:#202227;border-bottom:1px solid #111318}
+.brand{flex:0 0 230px;min-width:210px;display:flex;align-items:center;gap:9px;overflow:hidden}
+.brand strong{font-size:12px;white-space:nowrap;letter-spacing:0;font-weight:650}
+.brand small{font-size:7px;white-space:nowrap;letter-spacing:.16em}
+.brand-mark{flex:0 0 27px}
+.topbar nav{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:0;overflow:visible}
+.menu-wrap{position:relative;flex:0 0 auto}
+.menu-trigger{font-size:10px;padding:7px 7px;white-space:nowrap}
+.top-actions{flex:0 0 auto;margin-left:auto}
+.controlbar{flex:0 0 auto;min-height:42px;display:flex;align-items:center;gap:7px;padding:5px 12px;background:#292c32;border-bottom:1px solid #111318;overflow-x:auto;white-space:nowrap}
+.controlbar>b{font-size:10px;color:#d4d7de;margin-right:3px}
+.controlbar label{display:inline-flex;align-items:center;gap:5px;color:#aeb4bf;font-size:10px}
+.controlbar input{width:62px;padding:2px 5px}
+.controlbar input[type=color]{width:28px;padding:1px}
+.controlbar select{padding:2px 5px}
+.controlbar button{white-space:nowrap}
+.workspace{flex:1 1 auto;min-height:0;display:flex;overflow:hidden;background:#17191e}
+.left-panel.tool-dock-layout{flex:0 0 310px;width:310px;min-width:270px;max-width:360px;display:flex;flex-direction:row;overflow:hidden;background:#25272d;border-right:1px solid #101216}
+.tool-dock{flex:0 0 58px;width:58px;min-width:58px;display:flex;align-items:center;background:#202227;padding:8px 5px;overflow-y:auto}
+.tool-dock-scroll{display:flex;flex-direction:column;align-items:center;gap:7px;overflow-y:auto;scrollbar-width:thin}
+.tool-dock-group{display:grid;grid-template-columns:repeat(2,22px);justify-content:center;gap:3px;width:100%;padding:0 0 7px;margin:0;border-bottom:1px solid #3a3d45}
+.dock-tool{position:relative;width:23px;height:26px;display:flex;align-items:center;justify-content:center;padding:2px;border:1px solid transparent}
+.dock-tool svg{width:16px;height:16px}
+.dock-tool-shortcut{position:absolute;right:1px;bottom:0;font-size:6px;line-height:8px;opacity:.75}
+.dock-colors{position:relative;display:flex;align-items:center;justify-content:center;min-height:49px;margin-top:auto;padding-top:8px}
+.dock-color-front{width:23px;height:23px;box-shadow:4px 4px 0 #747983}
+.dock-utility-group{display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
+.tool-inspector{flex:1 1 auto;min-width:0;max-width:none;display:flex;flex-direction:column;gap:10px;padding:12px 11px;overflow:auto;background:#272a30;scrollbar-color:#50545e #272a30}
+.tool-inspector.visible{display:flex}
+.tool-inspector-heading{position:sticky;top:-12px;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:4px 0 9px;background:#272a30}
+.tool-current-name{padding:3px 7px;border-radius:3px;font-size:9px}
+.tool-options{display:flex;flex-direction:column;gap:9px;padding:10px}
+.tool-options label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tool-options input:not([type=color]),.tool-options select{width:118px;min-width:0}
+.tool-help{margin:2px 0;padding:8px;background:#202329;border-left:2px solid #8270d5;border-radius:0 4px 4px 0;color:#aeb4bf;font-size:10px;line-height:1.65}
+.selection-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.selection-actions button{min-height:29px;background:#34373f;border:1px solid #484c56;color:#d9dce3;border-radius:4px}
+.doc-meta{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid #3d414a;border-radius:5px;background:#202329;font-size:9px}
+.panel-action{min-height:32px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:4px}
+.canvas-area{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;background:#1a1c21}
+.canvas-toolbar{flex:0 0 42px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;background:#292c32;border-bottom:1px solid #111318}
+.canvas-toolbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b5bbc5;font-size:10px}
+.canvas-toolbar>div{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+.canvas-toolbar button{height:27px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:4px 7px;background:#34373f;border:1px solid #484c56;border-radius:4px;color:#d8dbe2;font-size:9px;white-space:nowrap}
+.canvas-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background-color:#1b1d22;background-image:radial-gradient(#34373d .7px,transparent .7px);background-size:18px 18px}
+.artboard-shadow{outline:1px solid #0b0c0f;box-shadow:0 12px 44px #000b,0 0 0 1px #ffffff12}
+.right-panel{flex:0 0 300px;width:300px;min-width:270px;max-width:360px;display:flex;flex-direction:column;gap:9px;overflow:auto;padding:0 11px 14px;background:#25272d;border-left:1px solid #101216;scrollbar-color:#50545e #25272d}
+.right-panel>.panel-heading:first-child{position:sticky;top:0;z-index:3;margin:0 -11px;padding:13px 13px 11px;background:#2b2e34;border-bottom:1px solid #41454d;font-size:11px;letter-spacing:.08em}
+.right-panel .panel-heading{display:flex;align-items:center;justify-content:space-between;padding:8px 0 7px;margin:3px 0 0;border-bottom:1px solid #3c4048;font-size:10px;font-weight:650}
+.right-panel .selection-info,.right-panel .transform-panel,.right-panel .text-properties,.right-panel .adjustment-controls{margin:0 0 2px}
+.right-panel .selection-info{display:grid;gap:6px}
+.right-panel .layer-row{min-height:30px;display:flex;align-items:center;gap:6px;padding:5px 6px;border-bottom:1px solid #373a42;background:#292c32;font-size:10px}
+.right-panel .layer-row.object-row{background:#22252b}
+.right-panel .layer-row.selected{background:#40365f;border-color:#7562b3}
+.right-panel .layer-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.right-panel .layer-row small{margin-left:auto;color:#8e95a1;font-size:8px}
+.right-panel .layer-row button{flex:0 0 auto}
+.right-panel input[type=range]{accent-color:#8b72e8}
+.statusbar{flex:0 0 26px;display:flex;align-items:center;gap:16px;padding:0 10px;background:#202227;border-top:1px solid #101216;color:#89909c;font-size:9px}
+.statusbar>span:first-child{color:#c3c7d0;font-weight:600}
+.statusbar>div{display:flex;gap:4px;margin-left:auto}
+.statusbar button{height:21px;min-width:24px;border:1px solid #454952;border-radius:3px;background:#30333a;color:#c7cbd3}
+.menu-dropdown{z-index:1000;min-width:210px;padding:5px}
+.menu-dropdown button{min-height:31px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:6px 9px}
+.menu-dropdown button:hover:not(:disabled){background:#3b3e47}
+.menu-dropdown button small{color:#858c98;font-size:9px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #9078e8;outline-offset:1px}
+@media(max-width:1360px){.brand{flex-basis:190px;min-width:175px}.topbar nav .menu-trigger{padding-left:5px;padding-right:5px}.left-panel.tool-dock-layout{flex-basis:275px;width:275px}.right-panel{flex-basis:270px;width:270px}}
+@media(max-width:1120px){.brand{flex-basis:165px;min-width:155px}.brand strong{font-size:10px}.topbar nav .menu-trigger{font-size:9px;padding-left:4px;padding-right:4px}.left-panel.tool-dock-layout{flex-basis:250px;width:250px}.right-panel{flex-basis:250px;width:250px}}
