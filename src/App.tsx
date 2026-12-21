@@ -200,11 +200,27 @@ export default function App() {
     anchor.href = url; anchor.download = `${doc.name || '未命名设计'}.ygs`; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const saveDocumentAs = async () => { const suggested = `${doc.name || '未命名设计'}.ygs`; const name = window.prompt('另存为 YGS 文档（文件名）', suggested); if (!name?.trim()) return; const blob = await encodeYgs({...doc,name:name.trim().replace(/\.ygs$/i,'')}); const url=URL.createObjectURL(blob); const anchor=document.createElement('a'); anchor.href=url; anchor.download=/\.ygs$/i.test(name.trim())?name.trim():`${name.trim()}.ygs`; anchor.click(); window.setTimeout(()=>URL.revokeObjectURL(url),1000); };
+  const saveDocumentToSelectedPath = async (): Promise<boolean> => {
+    try {
+      const blob = await encodeYgs(doc);
+      const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
+      const savedPath = await invoke<string | null>('save_document_file', {
+        fileName: `${doc.name || '未命名设计'}.ygs`,
+        bytes,
+      });
+      // A null path means the user cancelled the native Save As dialog.
+      return Boolean(savedPath);
+    } catch (error) {
+      window.alert(`保存文件失败，应用未退出。请检查保存位置和磁盘空间后重试。\n${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  };
   const requestApplicationClose = async () => {
+    // A fresh blank document has no history and closes immediately. Only a
+    // document that has actually been edited requires a successful Save As.
     if (history.past.length > 0) {
-      const choice = window.confirm('当前文档有未保存的编辑内容。点击“确定”先下载保存副本并退出；点击“取消”则放弃本次退出。');
-      if (!choice) return;
-      await saveDocument();
+      const saved = await saveDocumentToSelectedPath();
+      if (!saved) return;
     }
     try {
       await getCurrentWindow().close();
