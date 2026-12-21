@@ -5,10 +5,10 @@ type Release={tag_name?:string;html_url?:string;name?:string;draft?:boolean;prer
 const CURRENT_VERSION='2.0.0-alpha.2';
 const newer=(a:string,b:string)=>{const pa=a.replace(/^v/,'').split(/[.+-]/).map(x=>Number(x)||0),pb=b.replace(/^v/,'').split(/[.+-]/).map(x=>Number(x)||0);for(let i=0;i<Math.max(pa.length,pb.length);i++){if((pa[i]??0)!==(pb[i]??0))return(pa[i]??0)>(pb[i]??0);}return false;};
 const POLICY_URL='https://raw.githubusercontent.com/YuanTU140/YutuGs-Photo/rust-core-v2-foundation/app-control.json';
-const RELEASE_URL='https://api.github.com/repos/YuanTU140/YutuGs-Photo/releases/latest';
+const RELEASE_URL='https://api.github.com/repos/YuanTU140/YutuGs-Photo/releases?per_page=10';
 export default function AppControlPanel({enforcementOnly=false}:{enforcementOnly?:boolean}){
  const [policy,setPolicy]=useState<RemotePolicy|null>(null),[release,setRelease]=useState<Release|null>(null),[error,setError]=useState(''),[open,setOpen]=useState(false),[checking,setChecking]=useState(true);
- useEffect(()=>{let live=true;const check=async()=>{try{const p=await fetch(POLICY_URL+'?t='+Date.now(),{cache:'no-store'});if(!p.ok)throw new Error('远程权限配置暂时不可用');const value=await p.json() as RemotePolicy;if(live)setPolicy(value);}catch(e){if(live)setError(e instanceof Error?e.message:String(e));}try{const r=await fetch(RELEASE_URL,{headers:{Accept:'application/vnd.github+json'}});if(r.ok){const v=await r.json() as Release;if(live)setRelease(v);}}catch{}finally{if(live)setChecking(false);}};void check();const timer=window.setInterval(()=>void check(),60000);return()=>{live=false;window.clearInterval(timer);};},[]);
+ useEffect(()=>{let live=true;const check=async()=>{try{const p=await fetch(POLICY_URL+'?t='+Date.now(),{cache:'no-store'});if(!p.ok)throw new Error('远程权限配置暂时不可用');const value=await p.json() as RemotePolicy;if(live)setPolicy(value);}catch(e){if(live)setError(e instanceof Error?e.message:String(e));}try{const r=await fetch(RELEASE_URL,{headers:{Accept:'application/vnd.github+json'}});if(r.ok){const v=await r.json() as Release[];const candidate=v.find(item=>!item.draft);if(live&&candidate)setRelease(candidate);}}catch{}finally{if(live)setChecking(false);}};void check();const timer=window.setInterval(()=>void check(),60000);return()=>{live=false;window.clearInterval(timer);};},[]);
  const disabled=policy?.enabled===false;
  const updateAvailable=!!release?.tag_name&&newer(release.tag_name,CURRENT_VERSION);
  const installer=release?.assets?.find(a=>a.name?.toLowerCase().endsWith('.exe')&&a.browser_download_url);
