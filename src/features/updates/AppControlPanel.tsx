@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 type RemotePolicy={enabled?:boolean;message?:string;minimumVersion?:string;updatedAt?:string};
 type Release={tag_name?:string;html_url?:string;name?:string;draft?:boolean;prerelease?:boolean};
-const POLICY_URL='https://raw.githubusercontent.com/YuanTU140/YutuGs-Photo/main/app-control.json';
+const POLICY_URL='https://raw.githubusercontent.com/YuanTU140/YutuGs-Photo/rust-core-v2-foundation/app-control.json';
 const RELEASE_URL='https://api.github.com/repos/YuanTU140/YutuGs-Photo/releases/latest';
 export default function AppControlPanel({enforcementOnly=false}:{enforcementOnly?:boolean}){
  const [policy,setPolicy]=useState<RemotePolicy|null>(null),[release,setRelease]=useState<Release|null>(null),[error,setError]=useState(''),[open,setOpen]=useState(false),[checking,setChecking]=useState(true);
