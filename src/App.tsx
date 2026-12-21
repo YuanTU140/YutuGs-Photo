@@ -164,6 +164,23 @@ export default function App() {
   const doc = history.document;
   const artboard = doc.artboards.find(item => item.id === activeArtboardId) ?? doc.artboards[0];
   const stagePoint=(event:{clientX:number;clientY:number},element:HTMLElement)=>pointFromEvent(event,element,viewport,{x:artboard.x,y:artboard.y});
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void getCurrentWindow().onDragDropEvent(async event => {
+      if (event.payload.type !== 'drop') return;
+      for (const path of event.payload.paths) {
+        try {
+          const dropped = await invoke<{ name: string; bytes: number[] }>('read_dropped_file', { path });
+          const extension = dropped.name.split('.').pop()?.toLowerCase() ?? '';
+          const mime = extension === 'svg' ? 'image/svg+xml' : extension === 'png' ? 'image/png' : extension === 'jpg' || extension === 'jpeg' ? 'image/jpeg' : extension === 'pdf' ? 'application/pdf' : 'application/octet-stream';
+          await importAnyFile(new File([new Uint8Array(dropped.bytes)], dropped.name, { type: mime }));
+        } catch (error) {
+          window.alert(`无法读取拖入文件：${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    }).then(stop => { unlisten = stop; }).catch(() => undefined);
+    return () => unlisten?.();
+  }, []);
   // Explicitly focus the in-canvas editor after it has mounted. Relying on
   // autoFocus alone is unreliable when the canvas stage handles pointer input.
   useEffect(()=>{
