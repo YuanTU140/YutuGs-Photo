@@ -78,6 +78,7 @@ pub fn run() {
             get_native_engine_info,
             list_installed_fonts,
             save_secondary_print_svg,
+            read_dropped_file,
             validate_native_document
         ])
         .setup(|app| {
