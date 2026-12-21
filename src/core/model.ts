@@ -24,12 +24,13 @@ export type VectorPath = {
 export type BaseObject = { id: Id; name: string; transform: Matrix; projectiveTransform?: ProjectiveMatrix; opacity: number; visible: boolean; locked: boolean; layerId: Id };
 export type VectorObject = BaseObject & {
   kind: 'path' | 'rect' | 'ellipse' | 'text';
-  geometry: VectorPath | { x: number; y: number; width: number; height: number } | { x: number; y: number; text: string; fontSize: number; fontFamily: string; fontWeight?: string; fontStyle?: string };
+  geometry: VectorPath | { x: number; y: number; width: number; height: number } | { x: number; y: number; text: string; fontSize: number; fontFamily: string; fontWeight?: string; fontStyle?: string; letterSpacing?: number };
   fill: Color | null; stroke: Color | null; strokeWidth: number;
   compositeMode?: 'normal' | 'erase';
   /** Stable spot-ink identifier; the spot plate is exported as a separate vector SVG. */
   spotInkId?: Id | null;
   filter?: { kind: 'gaussian-blur' | 'brightness' | 'hue-rotate'; amount: number } | null;
+  gradient?: { startColor: Color; endColor: Color; angle?: number } | null;
 };
 export type RasterObject = BaseObject & { kind: 'image'; assetId: Id; x: number; y: number; width: number; height: number };
 export type EditorObject = VectorObject | RasterObject;
@@ -59,6 +60,8 @@ export type YgsDocument = {
   magic: 'YGS2'; schemaVersion: 2; appVersion: string; id: Id; name: string;
   units: 'px' | 'mm' | 'cm' | 'in' | 'pt'; resolutionDpi: number; colorMode: 'RGB' | 'CMYK' | 'Grayscale';
   artboards: Artboard[]; layers: Layer[]; objects: Record<Id, EditorObject>; assets: Record<Id, RasterAsset>;
+  /** Original imported source documents retained inside YGS for recovery and future format adapters. */
+  sourceFiles?: Array<{ id: Id; name: string; mimeType: string; dataUrl: string; byteLength: number }>;
   guides?: Guide[];
   spotInks?: SpotInk[];
   documentSetup?: DocumentSetup;
@@ -73,7 +76,7 @@ export function createDocument(name = '未命名设计', width = 1920, height = 
   const artboardId = createId('artboard');
   const layerId = createId('layer');
   return {
-    magic: 'YGS2', schemaVersion: 2, appVersion: '1.1.17-alpha', id: createId('doc'), name,
+    magic: 'YGS2', schemaVersion: 2, appVersion: '2.0.0-alpha.2', id: createId('doc'), name,
     units: 'px', resolutionDpi: 300, colorMode: 'RGB',
     artboards: [{ id: artboardId, name: '画板 1', x: 0, y: 0, width, height, background: '#ffffff', layerIds: [layerId] }],
     layers: [{ id: layerId, name: '图层 1', visible: true, locked: false, opacity: 1, objectIds: [], parentId: null, blendMode: 'normal', kind: 'vector' }],

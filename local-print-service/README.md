@@ -24,6 +24,18 @@ uvicorn app:app --host 127.0.0.1 --port 8766
 - ICC 软打样预览（输出 RGB 预览图）。
 - 总墨量报告及可选保黑 CMY 比例限制。
 
+
+## 多格式文件分析与位图 CMY 分色（新增）
+
+- `POST /v1/documents/analyze`：上传 `artwork` 和可选 `dpi`，返回文件类型、读取模式、色彩模式、像素尺寸，以及可从文件显式元数据读取的专色/叠印数量。
+- `POST /v1/separations/document`：上传 `artwork`、`output_profile`，并传入 `intent`、`black_point_compensation`、`total_ink_limit`、`dpi`；返回分色 ZIP、通道 TIFF、ICC 和 JSON 报告。
+- JPG/JPEG/PNG：可读位图；嵌入 RGB ICC 会参与源色彩转换，CMYK 位图会保留/转换 CMYK 数值。
+- PSD：当前仅读取 Pillow 能读取的合成图，不是图层级 PSD 解析。
+- SVG：可栅格化；专色与叠印只统计显式标记（如 `data-spot-ink`、`overprint`、`fill-overprint`）。
+- AI/EPS：依赖环境另行安装并配置 Ghostscript/PostScript 渲染器；只取得栅格化结果，不保留可编辑矢量对象。
+- CDR：目前尚无原生解析器；界面允许选择文件，但服务会明确报错，需先从 CorelDRAW 导出 PDF/SVG。不能把 CDR 扩展名改名或按普通位图读取来冒充支持。
+- 按当前“位图图像必须 CMY 三色出”的规则，文档导入分色会将 K 版置空，只输出 C/M/Y 三个有效工艺版。该做法会改变部分暗部色彩，必须由印前人员确认是否符合具体印厂工艺。
+
 ## 印前限制（必须知悉）
 
 1. 必须使用印厂/纸张/油墨组合对应的 ICC 输出配置文件；服务不附带或臆造印厂配置文件。

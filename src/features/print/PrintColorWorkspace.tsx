@@ -19,6 +19,8 @@ export default function PrintColorWorkspace({ svg, spotInks, fileName, onClose, 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('请加载印厂提供的 CMYK ICC/ICM 输出配置文件。');
   const [proofPreview, setProofPreview] = useState<string | null>(null);
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [documentReport, setDocumentReport] = useState<Record<string, any> | null>(null);
 
   const checkService = async () => {
     try {
@@ -46,6 +48,45 @@ export default function PrintColorWorkspace({ svg, spotInks, fileName, onClose, 
       if (result.color_space !== 'CMYK') throw new Error(`该配置文件色彩空间为 ${result.color_space}，需要 CMYK 输出配置文件`);
       setProfileInfo(result); onProfileReady?.(result); setMessage(`已载入：${result.description} · ${result.color_space} · SHA-256 ${result.sha256.slice(0, 16)}…`);
     } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+  };
+
+
+  const analyzeDocument = async (file: File | null) => {
+    setDocumentFile(file); setDocumentReport(null);
+    if (!file || !online) return;
+    setBusy(true); setMessage('正在识别 ' + file.name + ' 的色彩模式、专色和叠印信息…');
+    try {
+      const body = new FormData(); body.append('artwork', file); body.append('dpi', String(dpi));
+      const response = await fetch(service.replace(/\/$/, '') + '/v1/documents/analyze', { method: 'POST', body });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail ?? ('文件分析失败：HTTP ' + response.status));
+      setDocumentReport(result);
+      setMessage('文件分析完成：' + result.source_color_mode + ' · ' + result.width_px + '×' + result.height_px + ' px');
+    } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+    finally { setBusy(false); }
+  };
+
+  const exportDocumentSeparations = async () => {
+    if (!documentFile || !profile || !profileInfo || !online) return;
+    onSettingsChange?.({ renderingIntent: intent, blackPointCompensation: bpc, totalInkLimit: tac });
+    setBusy(true); setMessage('正在按 CMY 三色规则处理位图，并统计专色/叠印…');
+    try {
+      const body = new FormData();
+      body.append('artwork', documentFile, documentFile.name);
+      body.append('output_profile', profile, profile.name);
+      body.append('intent', intent); body.append('black_point_compensation', String(bpc));
+      body.append('total_ink_limit', String(tac)); body.append('dpi', String(dpi));
+      const response = await fetch(service.replace(/\/$/, '') + '/v1/separations/document', { method: 'POST', body });
+      if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.detail ?? ('分色失败：HTTP ' + response.status)); }
+      const blob = await response.blob(); const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = url;
+      anchor.download = documentFile.name.replace(/\.[^.]+$/, '') + '-CMY三色分色.zip'; anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      const spots = response.headers.get('X-YutuGs-Spot-Plates') ?? '0';
+      const overprints = response.headers.get('X-YutuGs-Overprint-Objects') ?? '0';
+      setMessage('分色完成：CMY 工艺版 3 个；识别专色版 ' + spots + ' 个；叠印对象 ' + overprints + ' 个。位图 K 版按要求留空。请核对报告。');
+    } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+    finally { setBusy(false); }
   };
 
   const previewSoftProof = async () => {
@@ -111,6 +152,22 @@ export default function PrintColorWorkspace({ svg, spotInks, fileName, onClose, 
   return <div className="print-workspace-backdrop"><section className="print-workspace">
     <header><div><b>CMYK 色彩管理与印刷分色</b><small>LittleCMS · ICC 色彩管理 · 本地印前服务</small></div><button onClick={onClose}>关闭</button></header>
     <div className="print-service-row"><span className={online ? 'service-dot online' : 'service-dot'} />{online ? '本地印前服务已连接' : '本地印前服务未连接'}<input value={service} onChange={e => setService(e.target.value)} aria-label="本地印前服务地址"/><button onClick={() => void checkService()}>检查连接</button></div>
+
+    <div className="print-profile-block">
+      <h3>导入待处理文件</h3>
+      <p>支持选择或拖入 PSD、AI、CDR、EPS、SVG、JPG、JPEG、PNG。系统将报告实际识别结果；专色与叠印只按文件中可读取的显式信息统计。</p>
+      <label className="print-file-picker">打开文件（PSD / AI / CDR / EPS / SVG / JPG / JPEG）
+        <input type="file" accept=".psd,.ai,.cdr,.eps,.svg,.jpg,.jpeg,.png" onChange={e => void analyzeDocument(e.target.files?.[0] ?? null)}/>
+      </label>
+      <div className="print-file-picker" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void analyzeDocument(e.dataTransfer.files?.[0]); }}>将设计文件拖到这里</div>
+      {documentFile && <div className="print-profile-card"><b>{documentFile.name}</b>
+        {documentReport ? <>
+          <span>导入方式：{documentReport.import_mode} · 原始色彩模式：{documentReport.source_color_mode}</span>
+          <span>工艺版：CMY 3 色 · 专色版：{documentReport.spot_ink_count ?? 0} · 叠印对象：{documentReport.overprint_object_count ?? 0}</span>
+          {documentReport.limitations?.map((item: string) => <small key={item}>{item}</small>)}
+        </> : <span>等待分析或检查本地印前服务连接。</span>}
+      </div>}
+    </div>
     <div className="print-profile-block"><h3>输出 ICC 配置文件</h3><p>必须选择与实际印刷设备、纸张和油墨匹配的输出配置文件，例如印厂提供的 FOGRA、GRACoL 或专用 ICC。不要把通用 CMYK 配置当成印厂配置。</p><label className="print-file-picker">选择 CMYK ICC/ICM 文件<input type="file" accept=".icc,.icm,application/vnd.iccprofile" onChange={e => void inspectProfile(e.target.files?.[0] ?? null)}/></label>
       {profileInfo && <div className="print-profile-card"><b>{profileInfo.description}</b><span>色彩空间：{profileInfo.color_space} → {profileInfo.connection_space}</span><span>文件：{profile?.name} · {(profileInfo.bytes / 1024).toFixed(1)} KB</span><code>SHA-256：{profileInfo.sha256}</code></div>}
     </div>
@@ -119,6 +176,6 @@ export default function PrintColorWorkspace({ svg, spotInks, fileName, onClose, 
     <div className="print-output-list"><b>导出内容</b><span>CMYK 工艺四色合成 TIFF（已排除独立标记的专色对象）</span><span>青版 C / 品红版 M / 黄版 Y / 黑版 K（独立灰度 TIFF）</span><span>分色报告 JSON、输出 ICC 配置文件副本</span></div>
     <div className="print-output-list"><b>专色矢量分版</b>{spotInks.length===0?<span>尚未建立专色色板。请先关闭本窗口，在右侧“专色与标色”中添加专色并给对象标色。</span>:spotInks.map(ink=><div key={ink.id} className="print-spot-row"><span style={{display:'inline-block',width:14,height:14,background:ink.color,border:'1px solid #888'}}/><span>{ink.name}</span><button onClick={()=>exportSpotPlate(ink)}>导出该专色 SVG 版</button></div>)}<small>每个专色版保持矢量对象与画板尺寸；未标记对象会从该专色版隐藏。请在制版前检查叠印、陷印和对象完整性。</small></div>
     <div className="print-warning"><b>重要印前限制</b><p>CMYK 四色版当前由 SVG 栅格化后进行 ICC 转换生成；专色版可另行导出独立矢量 SVG。当前仍不生成 PDF/X 原生专色对象、陷印和 RIP 网点参数。TAC 限制采用保黑比例缩减 CMY，不等同于印厂 DeviceLink ICC 的专业黑版生成策略。正式制版前必须核对分色报告并由印厂打样确认。</p></div>
-    <footer><span>{message}</span><div className="print-footer-actions"><button disabled={!online || !profileInfo || busy} onClick={() => void previewSoftProof()}>软打样预览</button><button disabled={!online || !profileInfo || busy} onClick={() => void exportSeparations()}>{busy ? '正在处理…' : '导出 CMYK 四色分色'}</button></div></footer>
+    <footer><span>{message}</span><div className="print-footer-actions"><button disabled={!online || !profileInfo || busy} onClick={() => void previewSoftProof()}>软打样预览</button><button disabled={!online || !profileInfo || busy} onClick={() => void exportSeparations()}>{busy ? '正在处理…' : '导出 CMYK 四色分色'}</button><button disabled={!online || !profileInfo || !documentFile || busy} onClick={() => void exportDocumentSeparations()}>导入文件 CMY 三色分色</button></div></footer>
   </section></div>;
 }

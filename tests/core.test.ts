@@ -360,3 +360,19 @@ describe('layer stack ordering', () => {
     expect(() => dispatch(history, { type: 'layer.reorder', id: document.layers[0].id, artboardId: document.artboards[0].id, toIndex: 1 })).toThrow();
   });
 });
+
+
+describe('embedded source file persistence', () => {
+  it('keeps the original PSD bytes embedded when saving and reopening YGS', async () => {
+    const document = createDocument('PSD source preservation');
+    document.sourceFiles = [{
+      id: 'source_psd_1',
+      name: 'layered-source.psd',
+      mimeType: 'image/vnd.adobe.photoshop',
+      dataUrl: 'data:application/octet-stream;base64,AAECAwQ=',
+      byteLength: 4,
+    }];
+    const reopened = await decodeYgs(await encodeYgs(document));
+    expect(reopened.sourceFiles).toEqual(document.sourceFiles);
+  });
+});

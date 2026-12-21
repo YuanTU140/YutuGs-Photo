@@ -53,7 +53,7 @@ export function getLocalBounds(object: EditorObject): Bounds | null {
   if(object.kind==='image') return boundsFrom([{x:object.x,y:object.y},{x:object.x+object.width,y:object.y+object.height}]);
   const v=object as VectorObject;
   if(v.kind==='rect'||v.kind==='ellipse') { const g=v.geometry as {x:number;y:number;width:number;height:number}; return boundsFrom([{x:g.x,y:g.y},{x:g.x+g.width,y:g.y+g.height}]); }
-  if(v.kind==='text') { const g=v.geometry as {x:number;y:number;text:string;fontSize:number}; return boundsFrom([{x:g.x,y:g.y-g.fontSize},{x:g.x+Math.max(g.fontSize*0.5,g.text.length*g.fontSize*0.6),y:g.y}]); }
+  if(v.kind==='text') { const g=v.geometry as {x:number;y:number;text:string;fontSize:number}; const spacing=(g as {letterSpacing?:number}).letterSpacing??0;return boundsFrom([{x:g.x,y:g.y-g.fontSize},{x:g.x+Math.max(g.fontSize*0.5,g.text.length*(g.fontSize*0.6+spacing)),y:g.y}]); }
   const g=v.geometry as Extract<VectorObject['geometry'], {nodes: unknown[]}>;
   const points=pathPoints(g);
   // Include Bézier extrema so bounds do not depend only on the sampling grid.
@@ -96,7 +96,7 @@ export function hitTestObject(object:EditorObject, point:Point, tolerance=5):boo
   }
   const g=v.geometry as Extract<VectorObject['geometry'],{nodes:unknown[]}>;
   const pts=pathPoints(g,24); for(let i=1;i<pts.length;i++)if(distanceToSegment(local,pts[i-1],pts[i])<=tolerance)return true;
-  if(g.closed&&pts.length>2&&distanceToSegment(local,pts[pts.length-1],pts[0])<=tolerance)return true;
+  if(g.closed&&pts.length>2){if(distanceToSegment(local,pts[pts.length-1],pts[0])<=tolerance)return true;const fill=v.fill??'none';if(fill!=='none'){let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;const crosses=((yi>local.y)!==(yj>local.y))&&(local.x<(xj-xi)*(local.y-yi)/(yj-yi+Number.EPSILON)+xi);if(crosses)inside=!inside;}if(inside)return true;}}
   return false;
 }
 export function hitTest(objects:EditorObject[], point:Point, tolerance=5):EditorObject|null {
