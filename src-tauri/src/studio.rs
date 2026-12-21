@@ -5,12 +5,11 @@ use std::sync::Arc;
 fn install_cjk_font(ctx: &egui::Context) -> bool {
     // Prefer standalone TTF fonts: egui's built-in font parser does not reliably handle TTC collections.
     let candidates = [
-        r"C:\\Windows\\Fonts\\simhei.ttf",
-        r"C:\\Windows\\Fonts\\Deng.ttf",
-        r"C:\\Windows\\Fonts\\Dengb.ttf",
-        r"C:\\Windows\\Fonts\\YuGothR.ttc",
-        r"C:\\Windows\\Fonts\\malgun.ttf",
-        r"C:\\Windows\\Fonts\\msyh.ttf",
+        r"C:\Windows\Fonts\simhei.ttf",
+        r"C:\Windows\Fonts\Deng.ttf",
+        r"C:\Windows\Fonts\Dengb.ttf",
+        r"C:\Windows\Fonts\malgun.ttf",
+        r"C:\Windows\Fonts\meiryo.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
     ];
