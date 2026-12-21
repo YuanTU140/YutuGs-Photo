@@ -251,3 +251,8 @@ body{min-width:1120px;background:var(--ui-bg);color:var(--ui-text)}
 .app-control-status{display:flex;justify-content:space-between;padding:10px;border:1px solid #3b4657;border-radius:6px;background:#1b222c;font-size:12px}
 .remote-disable-overlay{z-index:20000}
 .remote-disable-overlay h2{font-size:20px;margin:0}
+
+/* Color picker is portaled to document.body to escape toolbar/sidebar stacking contexts. */
+.color-picker-control{z-index:auto!important;}
+.color-picker-popover-portal{position:fixed!important;z-index:2147483000!important;isolation:isolate;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;}
+.color-picker-popover-portal button,.color-picker-popover-portal input{pointer-events:auto;}
