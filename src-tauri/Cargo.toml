@@ -1,6 +1,6 @@
 [package]
 name = "yutugs-photo"
-version = "2.0.0-alpha.3"
+version = "2.0.0"
 description = "YutuGs-Visual Communication professional visual design editor"
 authors = ["YutuGs-Visual Communication"]
 edition = "2021"
