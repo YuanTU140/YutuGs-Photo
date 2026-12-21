@@ -14,7 +14,7 @@ function renderObject(object: EditorObject, assets: Record<string, RasterAsset>,
   let shape;
   if(vector.kind==='rect'){const g=vector.geometry as {x:number;y:number;width:number;height:number};shape=<rect x={g.x} y={g.y} width={g.width} height={g.height} {...common}/>;}
   else if(vector.kind==='ellipse'){const g=vector.geometry as {x:number;y:number;width:number;height:number};shape=<ellipse cx={g.x+g.width/2} cy={g.y+g.height/2} rx={g.width/2} ry={g.height/2} {...common}/>;}
-  else if(vector.kind==='text'){const g=vector.geometry as {x:number;y:number;text:string;fontSize:number;fontFamily:string;fontWeight?:string;fontStyle?:string};shape=<text x={g.x} y={g.y} fontSize={g.fontSize} fontFamily={g.fontFamily} fontWeight={g.fontWeight??'400'} fontStyle={g.fontStyle??'normal'} {...common}>{g.text}</text>;}
+  else if(vector.kind==='text'){const g=vector.geometry as {x:number;y:number;text:string;fontSize:number;fontFamily:string;fontWeight?:string;fontStyle?:string;letterSpacing?:number};shape=<text x={g.x} y={g.y} letterSpacing={g.letterSpacing??0} fontSize={g.fontSize} fontFamily={g.fontFamily} fontWeight={g.fontWeight??'400'} fontStyle={g.fontStyle??'normal'} {...common}>{g.text}</text>;}
   else {const g=vector.geometry as any;shape=<path d={pathData(g, object.id)} fillRule={g.fillRule??'nonzero'} {...common}/>;}
   return <g key={object.id} style={projectiveStyle}>{shape}</g>;
 }
