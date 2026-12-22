@@ -1,12 +1,12 @@
-# YutuGs-Photo
+# YutuGs-Visual Communication
 
 **版本：** 2.1.0（正式版）  
-**开发分支：** `rust-core-v2-foundation`  
+**正式发布分支：** `main`  
 **桌面框架：** Tauri 2 + Rust  
 **界面：** React 18 + TypeScript + Vite  
 **目标平台：** Windows 10/11 x64
 
-> YutuGs-Photo 的产品目标是将 Photoshop 风格的像素图像工作流、Illustrator 风格的矢量创作工作流，以及 CorelDRAW 风格的页面排版与印前工作流整合到一个桌面应用中。当前仍处于重构阶段，不代表已达到上述商业软件的完整功能等价。
+> YutuGs-Visual Communication 的产品目标是将 Photoshop 风格的像素图像工作流、Illustrator 风格的矢量创作工作流，以及 CorelDRAW 风格的页面排版与印前工作流整合到一个桌面应用中。当前仍处于重构阶段，不代表已达到上述商业软件的完整功能等价。
 
 ## 项目定位与界面方向
 
@@ -91,7 +91,7 @@
 ## 技术架构
 
 ```text
-YutuGs-Photo
+YutuGs-Visual Communication
 ├── Tauri 2 desktop shell
 ├── React 18 + TypeScript workspace
 ├── Rust workspace
@@ -122,7 +122,7 @@ YutuGs-Photo
 4. 安装 NSIS 并安装前端依赖。
 5. 执行 `npm run typecheck`、`npm test`。
 6. 执行 `npx tauri build --bundles nsis`。
-7. 上传 `YutuGs-Photo-2.1.0-Windows-x64-NSIS` 构建产物。
+7. 上传 `YutuGs-Visual-Communication-2.1.0-Windows-x64-NSIS` 构建产物。
 
 - [GitHub Actions](https://github.com/YuanTU140/YutuGs-Photo/actions)
 - [开发分支](https://github.com/YuanTU140/YutuGs-Photo/tree/rust-core-v2-foundation)
