@@ -427,3 +427,16 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .yutugs-help-dialog footer{display:flex;justify-content:flex-end;margin-top:10px}
 
 .right-panel:not(.expanded):hover .right-panel-content{display:block}
+
+/* Right utility rail: flush to the application edge; each icon opens its own flyout on click. */
+.workspace>.right-panel{position:fixed!important;right:0!important;top:92px!important;bottom:24px!important;z-index:300!important;width:42px!important;min-width:42px!important;max-width:42px!important;height:auto!important;box-sizing:border-box;padding:0!important;margin:0!important;display:flex!important;flex-direction:row!important;background:#1a1e26!important;border-left:1px solid #343844!important;border-right:0!important;box-shadow:-5px 0 18px #0002;transform:none}
+.workspace>.right-panel.expanded{width:42px!important;min-width:42px!important}
+.right-panel-rail{position:absolute;inset:0;width:42px!important;min-width:42px!important;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px!important;background:#1a1e26!important;border:0!important}
+.right-panel-rail button{flex:0 0 34px;width:34px!important;height:34px!important;display:grid;place-items:center;border:1px solid transparent;border-radius:5px;background:transparent;color:#c5ccd8;cursor:pointer}
+.right-panel-rail button:hover,.right-panel-rail button:focus-visible{background:#343b49;border-color:#66748a;color:#fff;outline:none}
+.right-panel.expanded .right-panel-rail button{color:#a9b8d1}
+.right-panel-content{position:fixed!important;right:42px!important;top:92px!important;bottom:24px!important;left:auto!important;width:280px!important;max-width:min(360px,calc(100vw - 60px));display:none!important;overflow:auto!important;padding:12px!important;background:#22252d!important;border:1px solid #454d5b!important;border-right:0!important;box-shadow:-12px 8px 32px #0009!important;z-index:301!important}
+.right-panel.expanded .right-panel-content{display:block!important}
+.right-panel:not(.expanded):hover .right-panel-content{display:none!important}
+.right-panel-content>.right-panel-drag-handle{position:sticky;top:-12px;cursor:grab}
+.right-panel-content .panel-heading{color:#d4dbe7}
