@@ -20,25 +20,12 @@
 
 界面与快捷键是工作流融合设计，不复制 Adobe/Corel 的商标、图标、专有资产或受保护界面。快捷键预设、自定义和完整上下文映射仍在开发中。
 
-## 本次版本变更（2.1.0）
+<!-- AUTO-RELEASE-NOTES:START -->
+## 本次版本变更（自动生成）
 
-### 构建与工程
-
-- 修复印前工作区 `PrintColorWorkspace.tsx` 的正则表达式和换行转义语法问题。
-- 修复 PSD 导入代码写入 `sourceFiles`、但 YGS 文档类型未声明该字段造成的 TypeScript 构建失败。
-- 为 YGS 文档增加可选的原始源文件存储字段；YGS 编码/解码以 JSON 序列化，因此会随文档保存。
-- 统一 package、Tauri、Rust app crate、ygs-core crate 和新建文档版本为 `2.1.0`。
-- Windows CI 使用 Windows x64 runner 安装 Rust stable/MSVC target，运行 Rust workspace 测试、TypeScript 检查、Vitest 和 NSIS 安装包构建。
-
-### PSD 图层导入与导出
-
-- 使用 `ag-psd` 读取 PSD 图层树。
-- 可读取的像素图层作为独立图层/图像对象导入；组层级、名称、可见性、锁定状态、不透明度和混合模式字段会映射到 YGS 图层模型。
-- 原始 PSD 文件作为嵌入源文件保存在 YGS 文档中，便于保留源文件数据。
-- PSD 导出会按 YGS 图层/组结构写出多图层 PSD；每个 YGS 图层的当前画面会栅格化到相应 PSD 图层。
-- 导入端设置 250 MB 文件大小上限、512 MB 解码内存上限、画布尺寸/像素数限制、500 层限制及单层尺寸检查。
-
-**PSD 兼容性边界：** 这不是 Photoshop 全部图层语义的无损往返实现。当前 YGS 模型不能完整表达 PSD 的图层蒙版/矢量蒙版、智能对象链接、文字引擎数据、调整层参数、剪贴组、图层效果、通道、16/32 位精度及所有特殊混合模式。上述内容即使存在于嵌入的原始 PSD 中，也不会自动转化为可编辑 YGS 对象；导出新 PSD 时也不能保证完整保留。PSD 读写依赖 ag-psd 的实际支持范围，必须使用真实样本做 Photoshop 往返验收。
+- 版本：2.1.0
+- 本版本功能与修复记录由 `release-notes.json` 在构建时自动同步。
+<!-- AUTO-RELEASE-NOTES:END -->
 
 ## 当前功能状态
 
