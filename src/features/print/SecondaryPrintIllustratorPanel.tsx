@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { MousePointer2, MousePointer, PenTool, Minus, Square, Spline, Eraser, Scissors, Layers3, Combine, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, Move, RotateCw, ChevronDown, ChevronRight } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { MousePointer2, MousePointer, PenTool, Minus, Square, Spline, Eraser, Layers3, Combine, AlignHorizontalJustifyCenter, Move, RotateCw, ChevronDown, ChevronRight } from 'lucide-react';
 
 type PrintItem = { id:string; text:string; x:number; y:number; size:number; fontFamily:string; bold:boolean; align:'start'|'middle'|'end' };
 type Props = { items:PrintItem[]; selected:string|null; onSelect:(id:string)=>void; onUpdate:(id:string,patch:Partial<PrintItem>)=>void; onAlign:(kind:'left'|'center'|'right'|'top'|'middle'|'bottom'|'distribute-x'|'distribute-y')=>void };
@@ -11,11 +11,10 @@ const groups = [
 ];
 export default function SecondaryPrintIllustratorPanel({items,selected,onSelect,onUpdate,onAlign}:Props){
  const [tool,setTool]=useState('选择工具'),[flyout,setFlyout]=useState<string|null>(null),[open,setOpen]=useState<string[]>(['图层','路径查找器','对齐/分布','变换']);
- const [curve,setCurve]=useState(false);
  const current=items.find(i=>i.id===selected);
  const toggle=(name:string)=>setOpen(v=>v.includes(name)?v.filter(x=>x!==name):[...v,name]);
  const toolButton=(name:string,Icon:any,hasMenu=false)=> <div className="sp-ai-tool-wrap" key={name}><button type="button" title={name} aria-label={name} className={tool===name?'active':''} onClick={()=>{setTool(name);setFlyout(hasMenu?(flyout===name?null:name):null);}}><Icon size={16}/><span>{name}</span>{hasMenu&&<ChevronDown size={11}/>}</button>{hasMenu&&flyout===name&&<div className="sp-ai-flyout">{groups.find(g=>g.label===name)?.children.map(child=><button type="button" key={child} className={tool===child?'active':''} onClick={()=>{setTool(child);setFlyout(null);}}>{child}</button>)}</div>}</div>;
- const panel=(name:string,content:React.ReactNode)=><section className="sp-ai-panel" key={name}><button className="sp-ai-panel-title" onClick={()=>toggle(name)}><b>{open.includes(name)?<ChevronDown size={14}/>:<ChevronRight size={14}/>} {name}</b></button>{open.includes(name)&&<div className="sp-ai-panel-content">{content}</div>}</section>;
+ const panel=(name:string,content:ReactNode)=><section className="sp-ai-panel" key={name}><button className="sp-ai-panel-title" onClick={()=>toggle(name)}><b>{open.includes(name)?<ChevronDown size={14}/>:<ChevronRight size={14}/>} {name}</b></button>{open.includes(name)&&<div className="sp-ai-panel-content">{content}</div>}</section>;
  return <div className="sp-ai-suite">
   <div className="sp-ai-tools-heading">Illustrator 风格工具栏 <small>当前：{tool}</small></div>
   <div className="sp-ai-tools">
