@@ -80,3 +80,5 @@
 .sp-align-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .sp-align-grid button span{font-size:9px}
 .sp-pathfinder-panel small,.sp-align-panel small,.sp-transform-panel small{font-size:9px;line-height:1.45;color:#9ca7b7}
+
+.sp-pen-preview{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:5}
