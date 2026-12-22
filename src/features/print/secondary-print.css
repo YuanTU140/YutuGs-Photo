@@ -53,3 +53,30 @@
 .sp-tool-flyout>button:hover{background:#344156;border-color:#596e8f}
 .sp-tool-flyout>button.active{background:#25477c;border-color:#6d9fff;color:#fff}
 @media(max-width:1100px){.sp-tool-flyout{right:auto;left:0;top:calc(100% + 5px)}}
+
+
+/* Keep tool flyouts above the scrolling inspector instead of clipping them. */
+.sp-tool-flyout{position:fixed!important;right:316px!important;top:34vh!important;z-index:99999!important;width:190px;max-height:min(60vh,420px);box-shadow:0 14px 38px #000c}
+.sp-artboard-tool{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;padding:6px 9px;background:#292e38;border:1px solid #454d5c;border-radius:5px;color:#e7edf7;cursor:pointer}
+.sp-artboard-tool.active{background:#25477c;border-color:#6d9fff;color:#fff}
+.sp-artboard-tool kbd{margin-left:auto;padding:2px 5px;border:1px solid #697386;border-radius:4px;background:#171b24;color:#cbd5e5;font-size:10px}
+.sp-artboard-icon{font-size:20px;line-height:1}
+.sp-artboard-layer{position:absolute;inset:0;z-index:4;pointer-events:none}
+.sp-artboard{position:absolute;box-sizing:border-box;border:1px solid #4b83f4;pointer-events:auto;cursor:move;background:#4b83f408}
+.sp-artboard.selected{border:2px solid #4b83f4;box-shadow:0 0 0 1px #fff8}
+.sp-artboard>b{position:absolute;left:0;top:-19px;background:#4b83f4;color:white;padding:1px 5px;font-size:10px;line-height:16px}
+.sp-artboard-handle{position:absolute;left:50%;bottom:-19px;transform:translateX(-50%);font-size:15px;color:#4b83f4;background:#f7f9ff;border:1px solid #4b83f4;border-radius:3px;line-height:14px;padding:0 3px}
+.sp-pathfinder-panel,.sp-align-panel,.sp-transform-panel{display:grid;gap:7px;margin-top:7px;padding:7px;background:#171a21;border:1px solid #353c48;border-radius:5px}
+.sp-pathfinder-caption{font-size:10px;color:#aebbd0}
+.sp-pathfinder-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.sp-pathfinder-grid button,.sp-align-grid button{min-width:0;height:31px;display:flex;align-items:center;justify-content:center;background:#303541;border:1px solid #4b5261;border-radius:4px;color:#dbe3ef;cursor:pointer}
+.sp-pathfinder-grid button:disabled,.sp-align-grid button:disabled{opacity:.35;cursor:not-allowed}
+.sp-pf-icon{width:17px;height:17px;display:block;position:relative;background:linear-gradient(135deg,#dce5f3 0 48%,#8293ae 49% 100%);border-radius:2px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+.sp-pf-icon.pf-1,.sp-pf-icon.pf-7{clip-path:polygon(0 0,70% 0,70% 30%,100% 30%,100% 100%,0 100%)}
+.sp-pf-icon.pf-2,.sp-pf-icon.pf-8{clip-path:circle(48% at 50% 50%)}
+.sp-pf-icon.pf-3,.sp-pf-icon.pf-9{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.sp-pf-icon.pf-4,.sp-pf-icon.pf-10{background:linear-gradient(90deg,#dce5f3 0 42%,transparent 43% 57%,#8293ae 58%);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+.sp-pf-icon.pf-5,.sp-pf-icon.pf-11{background:repeating-linear-gradient(90deg,#dce5f3 0 3px,#8293ae 3px 6px)}
+.sp-align-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.sp-align-grid button span{font-size:9px}
+.sp-pathfinder-panel small,.sp-align-panel small,.sp-transform-panel small{font-size:9px;line-height:1.45;color:#9ca7b7}
