@@ -12,6 +12,10 @@ function orient(poly:Point[]) { return area(poly)>=0?poly:[...poly].reverse(); }
 function clipConvex(subject:Point[],clip:Point[]) { let out=orient(subject); const c=orient(clip); for(let i=0;i<c.length&&out.length;i++)out=clipHalf(out,c[i],c[(i+1)%c.length],true); return out; }
 function differenceConvex(subject:Point[],clip:Point[]) { let remaining=orient(subject); const c=orient(clip),pieces:Point[][]=[]; for(let i=0;i<c.length&&remaining.length;i++){const outside=clipHalf(remaining,c[i],c[(i+1)%c.length],false);if(outside.length>=3&&Math.abs(area(outside))>EPS)pieces.push(outside);remaining=clipHalf(remaining,c[i],c[(i+1)%c.length],true);} return pieces; }
 function isConvex(poly:Point[]) { let sign=0; for(let i=0;i<poly.length;i++){const v=cross(poly[i],poly[(i+1)%poly.length],poly[(i+2)%poly.length]);if(Math.abs(v)<EPS)continue;const next=Math.sign(v);if(sign&&next!==sign)return false;sign=next;} return true; }
+function inTriangle(p:Point,a:Point,b:Point,c:Point){const x=cross(a,b,p),y=cross(b,c,p),z=cross(c,a,p);return x>=-EPS&&y>=-EPS&&z>=-EPS;}
+function triangulate(raw:Point[]):Point[][]{const poly=orient(clean(raw));if(poly.length<3)return[];if(isConvex(poly))return[poly];const indices=poly.map((_,i)=>i),triangles:Point[][]=[];let guard=indices.length*indices.length;while(indices.length>3&&guard-->0){let ear=-1;for(let k=0;k<indices.length;k++){const prev=indices[(k+indices.length-1)%indices.length],curr=indices[k],next=indices[(k+1)%indices.length],a=poly[prev],b=poly[curr],c=poly[next];if(cross(a,b,c)<=EPS)continue;let contains=false;for(const idx of indices){if(idx===prev||idx===curr||idx===next)continue;if(inTriangle(poly[idx],a,b,c)){contains=true;break;}}if(!contains){ear=k;triangles.push([a,b,c]);break;}}if(ear<0)throw new Error('路径不是简单多边形，无法进行可靠的布尔运算');indices.splice(ear,1);}if(indices.length===3)triangles.push(indices.map(i=>poly[i]));return triangles;}
+function subtractPieces(subjects:Point[][],clips:Point[][]){let pieces=[...subjects];for(const clip of clips){pieces=pieces.flatMap(piece=>differenceConvex(piece,clip));if(!pieces.length)break;}return pieces;}
+
 export function objectPolygon(object:VectorObject):Point[] {
  const g=object.geometry as any;
  if(object.kind==='rect'){const pts=[{x:g.x,y:g.y},{x:g.x+g.width,y:g.y},{x:g.x+g.width,y:g.y+g.height},{x:g.x,y:g.y+g.height}];return clean(pts.map(point=>{const affine=applyMatrix(point,object.transform);return object.projectiveTransform?applyProjective(affine,object.projectiveTransform):affine;}));}
@@ -22,10 +26,12 @@ export function objectPolygon(object:VectorObject):Point[] {
 }
 function toPath(polys:Point[][]):VectorPath { const nodes:VectorPath['nodes']=[],segments:VectorPath['segments']=[];for(const raw of polys){const poly=orient(raw);if(poly.length<3)continue;const start=nodes.length;for(const p of poly)nodes.push({anchor:p,inHandle:null,outHandle:null,kind:'corner'});segments.push({type:'move',to:start});for(let i=1;i<poly.length;i++)segments.push({type:'line',to:start+i});segments.push({type:'line',to:start});}return {nodes,segments,closed:true,fillRule:'nonzero'}; }
 export function booleanPath(a:VectorObject,b:VectorObject,op:'union'|'subtract'|'intersect'|'exclude'|'divide'):VectorPath {
- let pa=objectPolygon(a),pb=objectPolygon(b); if(pa.length<3||pb.length<3||!isConvex(pa)||!isConvex(pb))throw new Error('当前布尔内核支持凸多边形及矩形、椭圆；非凸路径请先分解为凸形状');
- const intersection=clipConvex(pa,pb); if(op==='intersect')return toPath(intersection.length>=3?[intersection]:[]);
- if(op==='subtract')return toPath(differenceConvex(pa,pb));
- if(op==='divide')return toPath([...differenceConvex(pa,pb),...differenceConvex(pb,pa),...(intersection.length>=3?[intersection]:[])]);
- if(op==='union')return toPath([pa,pb]);
- return toPath([...differenceConvex(pa,pb),...differenceConvex(pb,pa)]);
+ const pa=objectPolygon(a),pb=objectPolygon(b);if(pa.length<3||pb.length<3)throw new Error('路径布尔运算需要两个有效的闭合矢量轮廓');
+ const ta=triangulate(pa),tb=triangulate(pb);if(!ta.length||!tb.length)throw new Error('无法解析所选路径的几何轮廓');
+ const intersections=ta.flatMap(x=>tb.map(y=>clipConvex(x,y)).filter(poly=>poly.length>=3&&Math.abs(area(poly))>EPS));
+ if(op==='intersect')return toPath(intersections);
+ if(op==='subtract')return toPath(subtractPieces(ta,tb));
+ if(op==='divide')return toPath([...subtractPieces(ta,tb),...subtractPieces(tb,ta),...intersections]);
+ if(op==='union')return toPath([...ta,...tb]);
+ return toPath([...subtractPieces(ta,tb),...subtractPieces(tb,ta)]);
 }
