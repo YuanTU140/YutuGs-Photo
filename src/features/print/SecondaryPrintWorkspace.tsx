@@ -113,7 +113,7 @@ export default function SecondaryPrintWorkspace({onClose}:{onClose:()=>void}){
  <button title="矩形网格工具" aria-label="矩形网格工具" className={activeTool==='grid'?'active':''} onClick={()=>setActiveTool('grid')}><Grid3X3/></button>
  <button title="极坐标网格工具" aria-label="极坐标网格工具" className={activeTool==='polarGrid'?'active':''} onClick={()=>setActiveTool('polarGrid')}><Circle/></button>
  <button title="矩形工具" aria-label="矩形工具" className={activeTool==='rect'?'active':''} onClick={()=>setActiveTool('rect')}><Square/></button>
- <button title="圆角矩形工具" aria-label="圆角矩形工具" className={activeTool==='roundRect'?'active':''} onClick={()=>setActiveTool('roundRect')}><RectangleHorizontal/></button>
+ <button title="圆角矩形工具" aria-label="圆角矩形工具" className={activeTool==='roundRect'?'active':''} onClick={()=>setActiveTool('roundRect')}><Square/></button>
  <button title="椭圆工具" aria-label="椭圆工具" className={activeTool==='ellipse'?'active':''} onClick={()=>setActiveTool('ellipse')}><Circle/></button>
  <button title="多边形工具" aria-label="多边形工具" className={activeTool==='polygon'?'active':''} onClick={()=>setActiveTool('polygon')}><Slash/></button>
  <button title="星形工具" aria-label="星形工具" className={activeTool==='star'?'active':''} onClick={()=>setActiveTool('star')}><Star/></button>
@@ -125,7 +125,7 @@ export default function SecondaryPrintWorkspace({onClose}:{onClose:()=>void}){
  <div className="sp-tool-hint">当前工具：{({select:'选择工具',direct:'直接选择工具',pen:'钢笔工具',addAnchor:'添加锚点',deleteAnchor:'删除锚点',anchor:'锚点工具',line:'直线段工具',arc:'弧形工具',spiral:'螺旋线工具',grid:'矩形网格工具',polarGrid:'极坐标网格工具',rect:'矩形工具',roundRect:'圆角矩形工具',ellipse:'椭圆工具',polygon:'多边形工具',star:'星形工具',bend:'弯曲工具',eraser:'橡皮擦工具',scissors:'剪刀工具',knife:'美工刀工具'} as Record<string,string>)[activeTool]??activeTool}。绘图工具在画布单击创建对象；选择工具可选中对象，Ctrl/⌘ 点击可多选。</div>
  <section><button className="sp-panel-toggle" onClick={()=>setShowLayers(v=>!v)}><Layers size={14}/> 图层 {showLayers?'▾':'▸'}</button>{showLayers&&<div className="sp-layer-panel">
  <div className="sp-layer-toolbar"><button title="新建图层" onClick={createLayer}><FolderPlus size={14}/>新建</button><button title="将选中对象编组" disabled={selectedIds.length<2} onClick={groupSelected}><Folder size={14}/>群组</button><button title="删除图层" disabled={!selectedLayer} onClick={()=>selectedLayer&&deleteLayer(selectedLayer)}><Trash2 size={14}/>删除</button></div>
- <div className="sp-layer-list">{layers.map((layer,n)=><div key={layer.id} className={selectedLayer===layer.id?'sp-layer-row active':'sp-layer-row'} style={{paddingLeft:layer.parentId?18:5}}>
+ <div className="sp-layer-list">{layers.map((layer)=><div key={layer.id} className={selectedLayer===layer.id?'sp-layer-row active':'sp-layer-row'} style={{paddingLeft:layer.parentId?18:5}}>
  <button className="sp-layer-eye" title={layer.visible?'隐藏图层':'显示图层'} onClick={()=>updateLayer(layer.id,{visible:!layer.visible})}>{layer.visible?<Eye size={13}/>:<EyeOff size={13}/>}</button>
  <button className="sp-layer-lock" title={layer.locked?'解锁图层':'锁定图层'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button>
  <button className="sp-layer-name" title="选择图层" onClick={()=>{setSelectedLayer(layer.id);if(layer.itemId)selectItem(layer.itemId);}}>{layer.isGroup?<Folder size={13}/>:<Layers size={13}/>} {layer.name}</button>
