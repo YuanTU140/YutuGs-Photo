@@ -1,6 +1,6 @@
 # YutuGs-Photo
 
-**版本：** 2.0.0-alpha.2（开发预览版）  
+**版本：** 2.1.0（正式版）  
 **开发分支：** `rust-core-v2-foundation`  
 **桌面框架：** Tauri 2 + Rust  
 **界面：** React 18 + TypeScript + Vite  
@@ -20,14 +20,14 @@
 
 界面与快捷键是工作流融合设计，不复制 Adobe/Corel 的商标、图标、专有资产或受保护界面。快捷键预设、自定义和完整上下文映射仍在开发中。
 
-## 本次版本变更（2.0.0-alpha.2）
+## 本次版本变更（2.1.0）
 
 ### 构建与工程
 
 - 修复印前工作区 `PrintColorWorkspace.tsx` 的正则表达式和换行转义语法问题。
 - 修复 PSD 导入代码写入 `sourceFiles`、但 YGS 文档类型未声明该字段造成的 TypeScript 构建失败。
 - 为 YGS 文档增加可选的原始源文件存储字段；YGS 编码/解码以 JSON 序列化，因此会随文档保存。
-- 统一 package、Tauri、Rust app crate、ygs-core crate 和新建文档版本为 `2.0.0-alpha.2`。
+- 统一 package、Tauri、Rust app crate、ygs-core crate 和新建文档版本为 `2.1.0`。
 - Windows CI 使用 Windows x64 runner 安装 Rust stable/MSVC target，运行 Rust workspace 测试、TypeScript 检查、Vitest 和 NSIS 安装包构建。
 
 ### PSD 图层导入与导出
@@ -122,7 +122,7 @@ YutuGs-Photo
 4. 安装 NSIS 并安装前端依赖。
 5. 执行 `npm run typecheck`、`npm test`。
 6. 执行 `npx tauri build --bundles nsis`。
-7. 上传 `YutuGs-Photo-2.0.0-alpha.2-Windows-x64-NSIS` 构建产物。
+7. 上传 `YutuGs-Photo-2.1.0-Windows-x64-NSIS` 构建产物。
 
 - [GitHub Actions](https://github.com/YuanTU140/YutuGs-Photo/actions)
 - [开发分支](https://github.com/YuanTU140/YutuGs-Photo/tree/rust-core-v2-foundation)
@@ -186,4 +186,4 @@ npm run tauri dev
 
 YutuGs-Photo 为独立开发项目，与 Adobe 或 Corel 公司没有隶属、授权或官方合作关系。Photoshop、Illustrator、CorelDRAW 及相关商标归各自权利人所有。
 
-**当前状态：Rust 文档核心、专业工作区和格式适配器持续重构中。开发预览版及未通过安装验收的构建不应直接用于关键生产任务。**
+**当前状态：Rust 文档核心、专业工作区和格式适配器持续迭代。正式版及未通过安装验收的构建不应直接用于关键生产任务。**
