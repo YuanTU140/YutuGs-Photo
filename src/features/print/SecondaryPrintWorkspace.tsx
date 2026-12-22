@@ -30,6 +30,8 @@ export default function SecondaryPrintWorkspace({onClose}:{onClose:()=>void}){
  const [originalBackground,setOriginalBackground]=useState<string|null>(null);
  const [ink,setInk]=useState('#111111'),[mode,setMode]=useState<'manual'|'auto'>('manual'),[customerText,setCustomerText]=useState('企业名称\n产品名称\n净含量：20kg');
  const [items,setItems]=useState<Item[]>([{id:uid(),text:'企业名称',x:22.5,y:22,size:18,fontFamily:'Microsoft YaHei',bold:true,align:'middle'},{id:uid(),text:'产品名称',x:22.5,y:32,size:15,fontFamily:'Microsoft YaHei',bold:true,align:'middle'},{id:uid(),text:'净含量：20kg',x:22.5,y:42,size:10,fontFamily:'Microsoft YaHei',bold:false,align:'middle'}]);
+ const [activeTool,setActiveTool]=useState<'select'|'direct'|'pen'|'line'|'arc'|'spiral'|'grid'|'polarGrid'|'rect'|'roundRect'|'ellipse'|'polygon'|'star'>('select');
+ const [showLayers,setShowLayers]=useState(true),[showPathfinder,setShowPathfinder]=useState(true),[showAlign,setShowAlign]=useState(true),[showTransform,setShowTransform]=useState(true);
  const [selected,setSelected]=useState<string|null>(null),[minLine,setMinLine]=useState('0.20'),[minFont,setMinFont]=useState('6'),[minGap,setMinGap]=useState('0.30'),[dpi,setDpi]=useState('300');
  const [approved,setApproved]=useState(false),[background,setBackground]=useState<string|null>(null),[backgroundName,setBackgroundName]=useState('未导入包装平面图'),[cells,setCells]=useState<Cell[]>([]);
  const [analysisMessage,setAnalysisMessage]=useState('导入包装平面图后分析原有图形、图像及文字占用区域。'),[dragging,setDragging]=useState<string|null>(null),[exportMessage,setExportMessage]=useState('');
