@@ -71,6 +71,7 @@
 .sp-pathfinder-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .sp-pathfinder-grid button,.sp-align-grid button{min-width:0;height:31px;display:flex;align-items:center;justify-content:center;background:#303541;border:1px solid #4b5261;border-radius:4px;color:#dbe3ef;cursor:pointer}
 .sp-pathfinder-grid button:disabled,.sp-align-grid button:disabled{opacity:.35;cursor:not-allowed}
+.sp-pathfinder-grid button svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;flex:none}.sp-pathfinder-grid button:not(:disabled):hover{background:#3c4658;border-color:#7b9ac8}.sp-pathfinder-grid button:focus-visible{outline:2px solid #65a8ff;outline-offset:1px}
 .sp-pf-icon{width:17px;height:17px;display:block;position:relative;background:linear-gradient(135deg,#dce5f3 0 48%,#8293ae 49% 100%);border-radius:2px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
 .sp-pf-icon.pf-1,.sp-pf-icon.pf-7{clip-path:polygon(0 0,70% 0,70% 30%,100% 30%,100% 100%,0 100%)}
 .sp-pf-icon.pf-2,.sp-pf-icon.pf-8{clip-path:circle(48% at 50% 50%)}
