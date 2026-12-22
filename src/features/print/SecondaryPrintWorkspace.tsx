@@ -37,7 +37,8 @@ export default function SecondaryPrintWorkspace({onClose}:{onClose:()=>void}){
  const [activeTool,setActiveTool]=useState<'select'|'direct'|'pen'|'addAnchor'|'deleteAnchor'|'anchor'|'line'|'arc'|'spiral'|'grid'|'polarGrid'|'rect'|'roundRect'|'ellipse'|'polygon'|'star'|'bend'|'eraser'|'scissors'|'knife'|'artboard'>('select');
  const [openToolMenu,setOpenToolMenu]=useState<string|null>(null);
  const [artboards,setArtboards]=useState<Artboard[]>([{id:'artboard_01',name:'01',x:0,y:0,w:width,h:height}]);
- const [selectedArtboard,setSelectedArtboard]=useState('artboard_01');\n const [penDraft,setPenDraft]=useState<PenPoint[]>([]);
+ const [selectedArtboard,setSelectedArtboard]=useState('artboard_01');
+ const [penDraft,setPenDraft]=useState<PenPoint[]>([]);
  const artboardDrag=useRef<{x:number;y:number;originX:number;originY:number;id:string}|null>(null);
  const vectorDrag=useRef<{x:number;y:number;clientX:number;clientY:number;shift:boolean;alt:boolean}|null>(null);
  const suppressVectorClick=useRef(false);
