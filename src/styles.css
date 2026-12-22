@@ -425,3 +425,5 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .yutugs-help-dialog{width:min(1000px,94vw);max-height:90vh;display:flex;flex-direction:column}
 .yutugs-help-content{min-height:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border:1px solid #414b5b;border-radius:6px;background:#171c24;color:#d7deea;font:11px/1.7 ui-monospace,Consolas,monospace}
 .yutugs-help-dialog footer{display:flex;justify-content:flex-end;margin-top:10px}
+
+.right-panel:not(.expanded):hover .right-panel-content{display:block}
