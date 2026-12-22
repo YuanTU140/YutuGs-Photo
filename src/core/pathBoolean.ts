@@ -21,10 +21,11 @@ export function objectPolygon(object:VectorObject):Point[] {
  return clean(pts.map(point=>{const affine=applyMatrix(point,object.transform);return object.projectiveTransform?applyProjective(affine,object.projectiveTransform):affine;}));
 }
 function toPath(polys:Point[][]):VectorPath { const nodes:VectorPath['nodes']=[],segments:VectorPath['segments']=[];for(const raw of polys){const poly=orient(raw);if(poly.length<3)continue;const start=nodes.length;for(const p of poly)nodes.push({anchor:p,inHandle:null,outHandle:null,kind:'corner'});segments.push({type:'move',to:start});for(let i=1;i<poly.length;i++)segments.push({type:'line',to:start+i});segments.push({type:'line',to:start});}return {nodes,segments,closed:true,fillRule:'nonzero'}; }
-export function booleanPath(a:VectorObject,b:VectorObject,op:'union'|'subtract'|'intersect'|'exclude'):VectorPath {
+export function booleanPath(a:VectorObject,b:VectorObject,op:'union'|'subtract'|'intersect'|'exclude'|'divide'):VectorPath {
  let pa=objectPolygon(a),pb=objectPolygon(b); if(pa.length<3||pb.length<3||!isConvex(pa)||!isConvex(pb))throw new Error('当前布尔内核支持凸多边形及矩形、椭圆；非凸路径请先分解为凸形状');
  const intersection=clipConvex(pa,pb); if(op==='intersect')return toPath(intersection.length>=3?[intersection]:[]);
  if(op==='subtract')return toPath(differenceConvex(pa,pb));
+ if(op==='divide')return toPath([...differenceConvex(pa,pb),...differenceConvex(pb,pa),...(intersection.length>=3?[intersection]:[])]);
  if(op==='union')return toPath([pa,pb]);
  return toPath([...differenceConvex(pa,pb),...differenceConvex(pb,pa)]);
 }
