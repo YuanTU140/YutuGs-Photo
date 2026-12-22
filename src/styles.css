@@ -401,3 +401,27 @@ html[data-yutugs-theme="graywhite"] .app-shell{background:#e4e6e9;color:#252a31}
 html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[data-yutugs-theme="white"] .topbar,html[data-yutugs-theme="white"] .controlbar,html[data-yutugs-theme="white"] .statusbar,html[data-yutugs-theme="white"] .left-panel,html[data-yutugs-theme="white"] .right-panel{background:#fff;color:#20242b;border-color:#d7dbe1}html[data-yutugs-theme="white"] .tool-dock,html[data-yutugs-theme="white"] .menu-dropdown{background:#f6f7f9;color:#20242b}html[data-yutugs-theme="white"] .topbar button,html[data-yutugs-theme="white"] .controlbar button,html[data-yutugs-theme="white"] .statusbar button{color:#20242b}
 
 .menu-submenu{position:relative;width:100%}.menu-submenu-trigger{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;background:transparent;border:0;color:inherit;padding:9px 12px;cursor:pointer}.menu-submenu-trigger:hover{background:#ffffff12}.menu-submenu-dropdown{display:none;position:absolute;left:calc(100% - 2px);top:0;min-width:230px;max-height:min(72vh,620px);overflow:auto;z-index:1005;flex-direction:column;padding:5px;background:#252a34;border:1px solid #454c59;border-radius:6px;box-shadow:0 12px 30px #0008}.menu-submenu:hover>.menu-submenu-dropdown,.menu-submenu:focus-within>.menu-submenu-dropdown{display:flex}.menu-submenu-dropdown>button{display:flex;justify-content:space-between;gap:16px;text-align:left;padding:8px 10px;border:0;border-radius:4px;background:transparent;color:#e8eaf0;cursor:pointer}.menu-submenu-dropdown>button:hover:not(:disabled){background:#ffffff14}.menu-submenu-dropdown>button:disabled{opacity:.42;cursor:not-allowed}.menu-submenu-dropdown small{color:#98a2b3;font-size:10px;white-space:nowrap}
+
+
+/* 2.1.0: detachable dock handles, compact right icon rail and in-app help */
+.tool-dock-brand.dock-drag-handle,.right-panel-drag-handle{cursor:grab;touch-action:none;user-select:none}
+.tool-dock-brand.dock-drag-handle:active,.right-panel-drag-handle:active{cursor:grabbing}
+.tool-dock-brand.dock-drag-handle small,.right-panel-drag-handle small{font-size:8px;color:#8590a1;line-height:10px}
+.tool-dock-brand.dock-drag-handle{height:38px;gap:1px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+.left-panel.tool-dock-layout{will-change:transform}
+.right-panel{position:relative;display:flex;flex-direction:row;gap:0;padding:0;width:250px;min-width:250px;transition:width .16s ease,min-width .16s ease;will-change:transform}
+.right-panel:not(.expanded){width:42px;min-width:42px;padding:0}
+.right-panel-rail{width:42px;min-width:42px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 4px;background:#1a1e26;border-right:1px solid #3b4351}
+.right-panel-rail button{width:32px;height:32px;display:grid;place-items:center;border:1px solid transparent;border-radius:5px;background:transparent;color:#bfc8d6;cursor:pointer}
+.right-panel-rail button:hover{background:#343b49;border-color:#58657a;color:#fff}
+.right-panel-content{display:none;position:absolute;right:42px;top:0;bottom:0;width:250px;overflow:auto;padding:12px;background:#22252d;border:1px solid #343844;box-shadow:0 12px 32px #0009;z-index:90}
+.right-panel.expanded .right-panel-content{display:block}
+.right-panel-drag-handle{position:sticky;top:-12px;z-index:2;display:flex;align-items:center;justify-content:flex-end;gap:6px;height:22px;margin:-12px -12px 4px;padding:0 8px;background:#292f3a;color:#aeb8c8;font-size:9px}
+.right-panel.expanded{width:42px;min-width:42px}
+.layer-panel-footer{position:sticky;bottom:-12px;display:flex;align-items:center;justify-content:space-between;gap:3px;margin:12px -12px -12px;padding:7px 8px;background:#1c2028;border-top:1px solid #424a58;z-index:3}
+.layer-panel-footer button{width:26px;height:27px;display:grid;place-items:center;border:0;border-radius:4px;background:transparent;color:#c2cad6;cursor:pointer}
+.layer-panel-footer button:hover:not(:disabled){background:#3b4351;color:#fff}
+.layer-panel-footer button:disabled{opacity:.28;cursor:not-allowed}
+.yutugs-help-dialog{width:min(1000px,94vw);max-height:90vh;display:flex;flex-direction:column}
+.yutugs-help-content{min-height:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border:1px solid #414b5b;border-radius:6px;background:#171c24;color:#d7deea;font:11px/1.7 ui-monospace,Consolas,monospace}
+.yutugs-help-dialog footer{display:flex;justify-content:flex-end;margin-top:10px}
