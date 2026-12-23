@@ -97,3 +97,13 @@
 .sp-node-handle{fill:#f4b942}
 .sp-artboard.active{touch-action:none}
 .sp-artboard-handle{cursor:nwse-resize;pointer-events:auto}
+
+/* Outside-the-artboard mockup shelf for secondary-print presentation. */
+.sp-preview-transform{position:relative;overflow:visible;flex:0 0 auto;}
+.sp-preview-stage{overflow:auto!important;}
+.sp-mockup-object{position:absolute;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;background:#202630aa;border:1px dashed #7f8da3;border-radius:5px;cursor:grab;touch-action:none;user-select:none;transform-origin:center center;}
+.sp-mockup-object:active{cursor:grabbing;}
+.sp-mockup-object.selected{border:1px solid #69a4ff;box-shadow:0 0 0 2px #397bd655;}
+.sp-mockup-object img{display:block;width:100%;height:calc(100% - 15px);object-fit:contain;pointer-events:none;}
+.sp-mockup-object small{display:block;width:100%;height:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:#e5eaf2;font-size:9px;line-height:14px;}
+.sp-toolbar button:hover:not(:disabled){background:#41495a;border-color:#74829a;}
