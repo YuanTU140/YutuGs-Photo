@@ -30,7 +30,7 @@ async function readEmbeddedDpi(file:File):Promise<{x:number;y:number}|null>{
  if(bytes.length>24&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71){
   for(let p=8;p+12<=bytes.length;){const length=view.getUint32(p);if(p+12+length>bytes.length)break;const type=String.fromCharCode(...bytes.slice(p+4,p+8));if(type==='pHYs'&&length>=9&&view.getUint8(p+16)===1){const x=view.getUint32(p+8)*.0254,y=view.getUint32(p+12)*.0254;if(x>1&&y>1)return{x,y};}p+=12+length;}
  }
- if(bytes.length>4&&bytes[0]===0xff&&bytes[1]===0xd8){let p=2;while(p+4<bytes.length){if(bytes[p]!==0xff){p++;continue;}const marker=bytes[p+1],length=view.getUint16(p+2);if(length<2||p+2+length>bytes.length)break;if(marker===0xe0&&length>=16&&String.fromCharCode(...bytes.slice(p+4,p+9))==='JFIF\\0'){const units=bytes[p+11],x=view.getUint16(p+12),y=view.getUint16(p+14);if(units===1&&x>0&&y>0)return{x,y};if(units===2&&x>0&&y>0)return{x:x*2.54,y:y*2.54};}p+=2+length;}}
+ if(bytes.length>4&&bytes[0]===0xff&&bytes[1]===0xd8){let p=2;while(p+4<bytes.length){if(bytes[p]!==0xff){p++;continue;}const marker=bytes[p+1],length=view.getUint16(p+2);if(length<2||p+2+length>bytes.length)break;if(marker===0xe0&&length>=16&&String.fromCharCode(...bytes.slice(p+4,p+9))==='JFIF\0'){const units=bytes[p+11],x=view.getUint16(p+12),y=view.getUint16(p+14);if(units===1&&x>0&&y>0)return{x,y};if(units===2&&x>0&&y>0)return{x:x*2.54,y:y*2.54};}p+=2+length;}}
  return null;
 }
 async function analyzeArtwork(data:string,w:number,h:number):Promise<Cell[]>{
