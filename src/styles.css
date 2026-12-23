@@ -435,7 +435,7 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .right-panel-rail button{flex:0 0 34px;width:34px!important;height:34px!important;display:grid;place-items:center;border:1px solid transparent;border-radius:5px;background:transparent;color:#c5ccd8;cursor:pointer}
 .right-panel-rail button:hover,.right-panel-rail button:focus-visible{background:#343b49;border-color:#66748a;color:#fff;outline:none}
 .right-panel.expanded .right-panel-rail button{color:#a9b8d1}
-.right-panel-content{position:fixed!important;right:42px!important;top:92px!important;bottom:24px!important;left:auto!important;width:280px!important;max-width:min(360px,calc(100vw - 60px));display:none!important;overflow:auto!important;padding:12px!important;background:#22252d!important;border:1px solid #454d5b!important;border-right:0!important;box-shadow:-12px 8px 32px #0009!important;z-index:301!important}
+.right-panel-content{position:absolute!important;right:42px!important;top:0!important;bottom:0!important;left:auto!important;width:280px!important;max-width:min(360px,calc(100vw - 60px));display:none!important;overflow:auto!important;padding:12px!important;background:#22252d!important;border:1px solid #454d5b!important;border-right:0!important;box-shadow:-12px 8px 32px #0009!important;z-index:301!important}
 .right-panel.expanded .right-panel-content{display:block!important}
 .right-panel:not(.expanded):hover .right-panel-content{display:none!important}
 .right-panel-content>.right-panel-drag-handle{position:sticky;top:-12px;cursor:grab}
