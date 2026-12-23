@@ -24,7 +24,7 @@ export type EditorCommand =
   | { type: 'guide.delete'; id: Id }
   | { type: 'guide.clear' }
   | { type: 'layer.add'; layer: Layer; artboardId: Id }
-  | { type: 'layer.update'; id: Id; patch: Partial<Pick<Layer, 'name'|'visible'|'locked'|'opacity'|'blendMode'>> }
+  | { type: 'layer.update'; id: Id; patch: Partial<Pick<Layer, 'name'|'visible'|'locked'|'opacity'|'blendMode'|'fillOpacity'>> }
   | { type: 'layer.reorder'; id: Id; artboardId: Id; toIndex: number }
   | { type: 'layer.delete'; id: Id }
   | { type: 'artboard.add'; artboard: Artboard; layer: Layer }
