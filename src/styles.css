@@ -429,7 +429,7 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .right-panel:not(.expanded):hover .right-panel-content{display:block}
 
 /* Right utility rail: flush to the application edge; each icon opens its own flyout on click. */
-.workspace>.right-panel{position:fixed!important;right:0!important;top:92px!important;bottom:24px!important;z-index:300!important;width:42px!important;min-width:42px!important;max-width:42px!important;height:auto!important;box-sizing:border-box;padding:0!important;margin:0!important;display:flex!important;flex-direction:row!important;background:#1a1e26!important;border-left:1px solid #343844!important;border-right:0!important;box-shadow:-5px 0 18px #0002;transform:none}
+.workspace>.right-panel{position:fixed!important;right:0!important;top:92px!important;bottom:24px!important;z-index:300!important;width:42px!important;min-width:42px!important;max-width:42px!important;height:auto!important;box-sizing:border-box;padding:0!important;margin:0!important;display:flex!important;flex-direction:row!important;background:#1a1e26!important;border-left:1px solid #343844!important;border-right:0!important;box-shadow:-5px 0 18px #0002;transform:translate(var(--dock-x,0px),var(--dock-y,0px))!important}
 .workspace>.right-panel.expanded{width:42px!important;min-width:42px!important}
 .right-panel-rail{position:absolute;inset:0;width:42px!important;min-width:42px!important;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px!important;background:#1a1e26!important;border:0!important}
 .right-panel-rail button{flex:0 0 34px;width:34px!important;height:34px!important;display:grid;place-items:center;border:1px solid transparent;border-radius:5px;background:transparent;color:#c5ccd8;cursor:pointer}
@@ -453,3 +453,44 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .stage-grid.pixel-grid{background-image:linear-gradient(to right,#65738a33 1px,transparent 1px),linear-gradient(to bottom,#65738a33 1px,transparent 1px);background-size:8px 8px;opacity:.55}
 
 .workspace>.right-panel{overflow:visible!important}
+
+
+/* Photoshop-like rulers, floating left tools and complete layer controls. */
+.canvas-stage{isolation:isolate;position:relative;touch-action:none}
+.artboard-shadow{pointer-events:none!important}
+.left-panel.tool-dock-layout{position:relative;z-index:520;isolation:isolate;flex-shrink:0;overflow:visible!important;will-change:transform}
+.canvas-area{position:relative;z-index:1;min-width:0}
+.tool-dock{position:relative;z-index:521}
+.ruler-corner{position:absolute;z-index:35;left:0;top:0;width:24px;height:24px;background:#20242c;border-right:1px solid #626b78;border-bottom:1px solid #626b78}
+.ruler-horizontal{position:absolute;z-index:34;left:24px;right:0;top:0;height:24px;background:#252a33;border:0;border-bottom:1px solid #596270;color:#d3d8e0;overflow:hidden;cursor:crosshair;pointer-events:auto}
+.ruler-vertical{position:absolute;z-index:34;left:0;top:24px;bottom:0;width:24px;background:#252a33;border:0;border-right:1px solid #596270;color:#d3d8e0;overflow:hidden;cursor:crosshair;pointer-events:auto}
+.ruler-tick{position:absolute;display:block;pointer-events:none}
+.ruler-horizontal .ruler-tick{top:0;height:24px;width:1px;border-left:1px solid #8993a1}
+.ruler-horizontal .ruler-tick i{position:absolute;top:0;left:0;height:5px;border-left:1px solid #8993a1}
+.ruler-horizontal .ruler-tick small{position:absolute;left:3px;top:8px;font:9px/1 ui-monospace,Consolas,monospace;color:#c8ced8;white-space:nowrap}
+.ruler-vertical .ruler-tick{left:0;width:24px;height:1px;border-top:1px solid #8993a1}
+.ruler-vertical .ruler-tick i{position:absolute;left:0;top:0;width:5px;border-top:1px solid #8993a1}
+.ruler-vertical .ruler-tick small{position:absolute;left:7px;top:-4px;font:9px/1 ui-monospace,Consolas,monospace;color:#c8ced8;white-space:nowrap}
+.layer-panel-top{position:sticky;top:-12px;z-index:4;margin:-12px -12px 0;padding:8px 10px 9px;background:#252932;border-bottom:1px solid #424957}
+.layer-panel-top .panel-heading{margin:0 0 7px;padding:2px 0 6px}
+.layer-filter{height:26px;display:flex;align-items:center;gap:5px;padding:0 6px;border:1px solid #596270;border-radius:4px;background:#171b22;color:#aeb8c8}
+.layer-filter input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#edf1f7;font-size:10px}
+.layer-filter button{border:0;background:transparent;color:#aeb8c8;cursor:pointer}
+.layer-blend-row{display:flex;gap:6px;align-items:center;margin-top:7px}
+.layer-blend-row select{flex:1;min-width:0;height:25px;background:#1a1e26;border:1px solid #4b5361;border-radius:4px;color:#dbe0e8;font-size:10px}
+.layer-blend-row label{display:flex;align-items:center;gap:3px;font-size:9px;color:#b9c1cd;white-space:nowrap}
+.layer-blend-row input{width:42px;height:24px;padding:2px;background:#171b22;border:1px solid #4b5361;border-radius:4px;color:#fff;font-size:10px}
+.layer-lock-row{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:9px;color:#aeb8c8}
+.layer-lock-row button{height:22px;min-width:24px;border:1px solid #424b5a;border-radius:3px;background:#303641;color:#d8deea;cursor:pointer}
+.layer-lock-row input{flex:1;min-width:35px;accent-color:#8d75db}
+.layer-list{min-height:40px;overflow:auto}
+.layer-row{min-height:34px;display:flex;align-items:center;gap:5px;padding:4px 5px;border-bottom:1px solid #343a45;font-size:10px;color:#d2d8e2;cursor:pointer}
+.layer-row.active{background:#41405a;outline:1px solid #7665a5}
+.layer-thumb{width:25px;height:25px;flex:0 0 25px;border:1px solid #697383;background:repeating-conic-gradient(#e5e7eb 0% 25%,#fff 0% 50%) 50%/7px 7px;color:#394252;cursor:pointer}
+.layer-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:transparent;color:inherit;text-align:left;font-size:10px;cursor:pointer}
+.layer-panel-footer{position:sticky;bottom:-12px;z-index:5;display:flex;justify-content:space-between;gap:2px;margin:10px -12px -12px;padding:7px 5px;background:#1c2028;border-top:1px solid #424a58}
+.layer-panel-footer button{width:27px;height:27px;border:0;border-radius:4px;background:transparent;color:#c2cad6;cursor:pointer}
+.layer-panel-footer button:hover:not(:disabled){background:#3b4351;color:#fff}
+.layer-panel-footer button:disabled{opacity:.28;cursor:not-allowed}
+/* The right dock must honor its inline translate so it can be dragged, rather than being reset by CSS. */
+.workspace>.right-panel{transform:translate(var(--dock-x,0px),var(--dock-y,0px))!important}
