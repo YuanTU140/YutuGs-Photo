@@ -451,3 +451,5 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .tool-dock-brand.dock-drag-handle{touch-action:none}
 .stage-grid.hidden{display:none!important}
 .stage-grid.pixel-grid{background-image:linear-gradient(to right,#65738a33 1px,transparent 1px),linear-gradient(to bottom,#65738a33 1px,transparent 1px);background-size:8px 8px;opacity:.55}
+
+.workspace>.right-panel{overflow:visible!important}
