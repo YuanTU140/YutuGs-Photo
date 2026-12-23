@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { ArrowLeft, Sparkles, ImagePlus, WandSparkles, Eraser, Expand, ScanFace, Settings2, ShieldCheck, AlertCircle, Download, RefreshCw, Cpu, LoaderCircle } from "lucide-react";
 import { checkLocalAi, DEFAULT_LOCAL_AI_URL, runLocalAi, type LocalAiHealth, type LocalAiTask } from "./localAiClient";
 import "./ai-workspace.css";
@@ -59,7 +60,7 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
   }
 
   return <main className="ai-studio">
-    <header className="ai-topbar"><div className="ai-brand"><span className="ai-brand-mark"><Sparkles size={19}/></span><div><b>YutuGs <span>AI 智能工作台</span></b><small>独立本地 AI 创作与图像编辑工作区</small></div></div>
+    <header className="ai-topbar" data-tauri-drag-region onPointerDown={event=>{if((event.target as HTMLElement).closest("button,input,select,a"))return;void getCurrentWindow().startDragging().catch(()=>undefined);}}><div className="ai-brand"><span className="ai-brand-mark"><Sparkles size={19}/></span><div><b>YutuGs <span>AI 智能工作台</span></b><small>独立本地 AI 创作与图像编辑工作区</small></div></div>
       <div className="ai-top-actions"><span className={`ai-status ${health ? "connected" : ""}`}><i/> {health ? `本地模型服务已连接 · ${health.device.toUpperCase()}` : "本地模型服务未连接"}</span><button className="ai-back" onClick={onBack}><ArrowLeft size={15}/> 返回专业设计工作区</button></div>
     </header>
     <div className="ai-layout"><aside className="ai-sidebar"><div className="ai-section-title">AI 编辑工具</div>
