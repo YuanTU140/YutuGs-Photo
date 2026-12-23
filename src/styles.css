@@ -440,3 +440,14 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .right-panel:not(.expanded):hover .right-panel-content{display:none!important}
 .right-panel-content>.right-panel-drag-handle{position:sticky;top:-12px;cursor:grab}
 .right-panel-content .panel-heading{color:#d4dbe7}
+
+
+/* 2.1.0 workspace interaction fixes: click-only flyouts and draggable dock rails. */
+.right-panel:not(.expanded):hover .right-panel-content{display:none!important}
+.menu-submenu.open>.menu-submenu-dropdown{display:flex}
+.menu-submenu-trigger:focus-visible{outline:1px solid #8d77df;outline-offset:-1px}
+.right-panel-rail-drag-handle{flex:0 0 18px;width:32px;height:18px;display:flex;align-items:center;justify-content:center;margin:0 0 3px;border-radius:4px;color:#8994a5;font-size:12px;line-height:1;cursor:grab;touch-action:none;user-select:none}
+.right-panel-rail-drag-handle:active{cursor:grabbing;background:#343b49}
+.tool-dock-brand.dock-drag-handle{touch-action:none}
+.stage-grid.hidden{display:none!important}
+.stage-grid.pixel-grid{background-image:linear-gradient(to right,#65738a33 1px,transparent 1px),linear-gradient(to bottom,#65738a33 1px,transparent 1px);background-size:8px 8px;opacity:.55}
