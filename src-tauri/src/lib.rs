@@ -199,11 +199,11 @@ pub fn run() {
             });
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
+        .expect("error while building YutuGs-Photo")
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
                 stop_local_services(app_handle);
             }
-        })
-        .expect("error while running YutuGs-Photo");
+        });
 }
