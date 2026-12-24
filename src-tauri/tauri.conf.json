@@ -49,6 +49,10 @@
         "installMode": "currentUser"
       }
     },
-    "resources": []
+    "resources": {
+      "../local-ai-service": "local-ai-service",
+      "../packaging-audit-service": "packaging-audit-service",
+      "../scripts/local-service-bootstrap.ps1": "scripts/local-service-bootstrap.ps1"
+    }
   }
 }
