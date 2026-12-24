@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
 import { ArrowLeft, Sparkles, ImagePlus, WandSparkles, Eraser, Expand, ScanFace, Settings2, ShieldCheck, AlertCircle, Download, RefreshCw, Cpu, LoaderCircle } from "lucide-react";
 import { checkLocalAi, DEFAULT_LOCAL_AI_URL, runLocalAi, type LocalAiHealth, type LocalAiTask } from "./localAiClient";
 import "./ai-workspace.css";
 
 type AiTask = LocalAiTask;
+type BootstrapStatus = { service: string; stage: string; message: string; error?: string; updatedAt?: string };
 const tasks: { id: AiTask; title: string; detail: string; icon: typeof Sparkles }[] = [
   { id: "repair", title: "图像修复", detail: "根据蒙版修复划痕、污损、破损与老照片缺陷", icon: WandSparkles },
   { id: "remove", title: "智能移除", detail: "移除蒙版区域对象并智能补全背景", icon: Eraser },
@@ -23,6 +25,7 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
   const [serviceUrl, setServiceUrl] = useState(DEFAULT_LOCAL_AI_URL);
   const [health, setHealth] = useState<LocalAiHealth | null>(null);
   const [serviceError, setServiceError] = useState("");
+  const [bootstrapStatus, setBootstrapStatus] = useState<BootstrapStatus | null>(null);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [resultUrl, setResultUrl] = useState("");
@@ -48,7 +51,28 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
         : message);
     }
   }
-  useEffect(() => { void refreshHealth(); const timer = window.setInterval(() => void refreshHealth(), 10000); return () => window.clearInterval(timer); }, [serviceUrl]);
+  useEffect(() => {
+    void refreshHealth();
+    const timer = window.setInterval(() => void refreshHealth(), 5000);
+    return () => window.clearInterval(timer);
+  }, [serviceUrl]);
+  useEffect(() => {
+    let active = true;
+    const readStatus = async () => {
+      try {
+        const raw = await invoke<string | null>("get_local_ai_bootstrap_status");
+        if (!active || !raw) return;
+        const parsed = JSON.parse(raw) as BootstrapStatus;
+        setBootstrapStatus(parsed);
+        if (parsed.stage === "failed" && parsed.error) setServiceError(parsed.error);
+      } catch {
+        // Browser preview and older builds may not expose the native status command.
+      }
+    };
+    void readStatus();
+    const timer = window.setInterval(() => void readStatus(), 2000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
   useEffect(() => () => { if (resultUrl) URL.revokeObjectURL(resultUrl); }, [resultUrl]);
 
   async function execute() {
@@ -86,14 +110,13 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
         {(task === "generate" || task === "expand") && <><div className="ai-parameter-row"><label>输出宽度</label><input type="number" min="512" max="2048" step="64" value={width} onChange={e => setWidth(e.target.value)}/></div><div className="ai-parameter-row"><label>输出高度</label><input type="number" min="512" max="2048" step="64" value={height} onChange={e => setHeight(e.target.value)}/></div></>}
         <button className="ai-run" disabled={running || !health} onClick={() => void execute()}>{running ? <LoaderCircle size={17} className="ai-spin"/> : <Sparkles size={17}/>} {running ? `本机推理中 ${progress}%` : `开始 AI ${activeTask.title}`}</button>
         {running && <div className="ai-progress"><span style={{ width: `${progress}%` }}/></div>}
-        {serviceError && <div className="ai-disabled-note"><AlertCircle size={15}/>{serviceError}</div>}
-        {!health && <div className="ai-disabled-note"><AlertCircle size={15}/> 本地 AI 服务正在自动初始化或启动。首次运行需要下载运行环境和依赖，请保持网络连接并稍候；模型权重将在首次生图时下载。</div>}
+        {!health && <div className={`ai-disabled-note ${bootstrapStatus?.stage === "failed" ? "ai-error-note" : ""}`}><AlertCircle size={15}/><span>{bootstrapStatus?.stage === "failed" ? `初始化失败：${bootstrapStatus.error || "未知错误"}。日志：%LOCALAPPDATA%\\YutuGs\\logs\\local-ai-service.log` : bootstrapStatus?.message || serviceError || "正在等待本地 AI 服务启动状态；首次初始化需要下载 Python 环境和运行依赖，请保持网络连接。"}</span></div>}
       </section>
       <section className="ai-card ai-preview-card"><div className="ai-card-title">结果预览</div><div className={`ai-preview ${resultUrl ? "has-result" : ""}`}>{resultUrl ? <img src={resultUrl} alt="AI 处理结果"/> : <><div className="ai-preview-icon"><Sparkles size={34}/></div><b>AI 结果将在这里显示</b><span>执行本地模型任务后显示真实结果</span></>}</div>
         {resultUrl && <div className="ai-result-actions"><a href={resultUrl} download={resultName}><Download size={15}/> 导出 PNG</a>{onApply && <button onClick={() => resultBlob && onApply(resultBlob)}>添加到当前文档为新图层</button>}<button onClick={() => { URL.revokeObjectURL(resultUrl); setResultUrl(""); setResultBlob(null); }}>清除预览</button></div>}
         <div className="ai-result-meta"><Cpu size={14}/> {health ? `运行设备：${health.device} · 已加载模型：${health.loaded_models.length}` : "等待本地模型服务"}</div>
       </section></div>
-      {serviceOpen && <section className="ai-card ai-service-card"><div className="ai-card-title">本地模型服务连接</div><label className="ai-label">服务地址</label><input value={serviceUrl} onChange={e => setServiceUrl(e.target.value)} placeholder="http://127.0.0.1:8765"/><div className="ai-result-actions"><button onClick={() => void refreshHealth()}><RefreshCw size={14}/> 测试连接</button></div><p>默认只连接本机 127.0.0.1。软件会自动准备本地 Python 环境并启动 AI 服务。模型权重在首次执行任务时下载并缓存，图像推理在本地执行。修复、移除和扩展需要黑白蒙版。</p><div className="ai-provider-state">连接状态：<b>{health ? `已连接（${health.device}）` : "未连接"}</b></div>{serviceError && <div className="ai-disabled-note">{serviceError}</div>}</section>}
+      {serviceOpen && <section className="ai-card ai-service-card"><div className="ai-card-title">本地模型服务连接</div><label className="ai-label">服务地址</label><input value={serviceUrl} onChange={e => setServiceUrl(e.target.value)} placeholder="http://127.0.0.1:8765"/><div className="ai-result-actions"><button onClick={() => void refreshHealth()}><RefreshCw size={14}/> 测试连接</button></div><p>默认只连接本机 127.0.0.1。软件会自动准备本地 Python 环境并启动 AI 服务。模型权重在首次执行任务时下载并缓存，图像推理在本地执行。修复、移除和扩展需要黑白蒙版。</p><div className="ai-provider-state">连接状态：<b>{health ? `已连接（${health.device}）` : bootstrapStatus?.stage === "failed" ? "初始化失败" : bootstrapStatus?.message || "正在初始化"}</b></div>{bootstrapStatus?.stage === "failed" && <div className="ai-disabled-note"><AlertCircle size={15}/>{bootstrapStatus.error || serviceError}</div>}</section>}
     </section></div>
     <footer className="ai-footer"><span>YUTUGS PHOTO · 本地 AI</span><span>本地模型服务 · 请确认服务地址可信</span><span>{health ? "服务在线" : "服务离线"}</span></footer>
   </main>;
