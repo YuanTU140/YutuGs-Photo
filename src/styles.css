@@ -501,3 +501,43 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .dock-color-target .color-picker-control{z-index:90}
 .dock-colors-ai>span{bottom:0}
 .controlbar .color-picker-control{flex:0 0 auto}
+
+/* Illustrator-style color controls: stacked swatches, no-color slash, palettes and CMYK sliders */
+.left-panel.tool-dock-layout{flex:0 0 82px;width:82px;min-width:82px;max-width:82px}
+.tool-dock{width:80px;min-width:80px;padding-left:6px;padding-right:6px}
+.tool-dock-group{grid-template-columns:repeat(2,minmax(0,32px));justify-content:center;column-gap:4px}
+.dock-tool{width:32px;height:31px}
+.dock-colors-ai{min-height:88px;flex:0 0 88px;gap:5px;padding:7px 0 12px}
+.dock-color-pair{gap:3px}
+.dock-color-target{width:33px;height:34px;padding:0;border:0;background:transparent;outline-offset:1px}
+.dock-color-target .color-picker-control{width:100%;height:100%;display:grid;place-items:center}
+.color-picker-trigger{position:relative;width:42px;height:36px;padding:0!important;border:1px solid #aeb4bf!important;border-radius:1px!important;background:#f7f7f7!important;box-shadow:2px 2px 0 #17191e;overflow:visible}
+.color-picker-trigger i{position:absolute;left:4px;top:4px;width:30px;height:25px;border:1px solid #3338;border-radius:0}
+.color-picker-trigger b{position:absolute;right:3px;bottom:3px;width:13px;height:13px;border:1px solid #e8e8e8;background:linear-gradient(135deg,#17191e 0 45%,#fff 46% 100%);box-shadow:0 0 0 1px #343a45}
+.color-picker-trigger.is-none i,.color-picker-preview i.is-none{background:repeating-linear-gradient(135deg,#fff 0 5px,#e4e4e4 5px 10px)!important}
+.color-picker-trigger.is-none i:after{content:"";display:block;width:140%;height:2px;background:#e11d48;transform:rotate(-45deg);transform-origin:center;position:relative;left:-5px;top:11px}
+.color-picker-dock .color-picker-trigger{width:35px;height:36px;border:1px solid #d7dce5!important;box-shadow:2px 2px 0 #0c0e12}
+.color-picker-dock .color-picker-trigger i{width:25px;height:26px}
+.color-picker-toolbar .color-picker-trigger{width:39px;height:33px}
+.controlbar .color-picker-control{flex:0 0 auto;display:inline-flex}
+.controlbar .color-picker-trigger{width:42px;height:32px}
+.color-picker-popover-portal{max-height:min(78vh,620px);overflow-y:auto;box-sizing:border-box}
+.color-picker-actions{display:flex;gap:5px;align-items:center}
+.color-picker-actions button,.color-add-custom{border:1px solid #b7bdc7;border-radius:3px;padding:5px 7px;background:#e7e9ed;color:#303641;font-size:10px;cursor:pointer}
+.color-picker-actions .color-none-option{display:flex;align-items:center;gap:4px;font-weight:650}
+.color-none-option span{font-size:19px;color:#dc2626;line-height:12px}
+.color-picker-palette{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:2px;padding:5px;background:#e4e6ea;border:1px solid #c2c7cf}
+.color-picker-palette button,.color-picker-custom-swatches button{height:17px;min-width:0;border:1px solid #7778;border-radius:0;padding:0;cursor:pointer}
+.color-picker-palette button:hover,.color-picker-custom-swatches button:hover{outline:2px solid #4f46e5;outline-offset:1px;z-index:1}
+.color-picker-custom-swatches{display:flex;flex-wrap:wrap;gap:3px;padding:4px;border:1px solid #c2c7cf;background:#eef0f3}
+.color-picker-custom-swatches button{width:20px;height:20px}
+.color-picker-sliders{display:grid;gap:5px}
+.color-picker-sliders label{display:grid;grid-template-columns:15px 1fr 38px;align-items:center;gap:6px;font-size:10px;color:#343945}
+.color-picker-sliders input[type=range]{width:100%;min-width:0;height:14px;accent-color:#5e4b91}
+.color-picker-sliders output{text-align:right;font-variant-numeric:tabular-nums}
+.color-picker-native{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:#343945}
+.color-picker-native input{width:100%;height:28px;padding:2px;border:1px solid #c2c6ce;border-radius:3px;background:white}
+.color-add-custom{width:100%}
+.color-picker-note{font-size:9px;line-height:1.5;color:#666e7b}
+@media(max-width:1360px){.left-panel.tool-dock-layout{flex-basis:82px;width:82px;min-width:82px;max-width:82px}}
+@media(max-width:1120px){.left-panel.tool-dock-layout{flex-basis:82px;width:82px;min-width:82px;max-width:82px}}
