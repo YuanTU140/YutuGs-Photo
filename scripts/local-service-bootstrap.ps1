@@ -44,7 +44,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "创建 Python 虚拟环境失败。" }
   }
   $requirements = Join-Path $serviceRoot "requirements.txt"
-  $hash = (Get-FileHash -Algorithm SHA256 $requirements).Hash
+  $requirementsFiles = @($requirements)
+  if ($ServiceName -eq "packaging-audit-service" -and (Test-Path (Join-Path $serviceRoot "requirements-ocr.txt"))) {
+    $requirementsFiles += Join-Path $serviceRoot "requirements-ocr.txt"
+  }
+  if ($ServiceName -eq "local-ai-service" -and (Test-Path (Join-Path $serviceRoot "requirements-upscale.txt"))) {
+    $requirementsFiles += Join-Path $serviceRoot "requirements-upscale.txt"
+  }
+  $hash = (($requirementsFiles | Get-FileHash -Algorithm SHA256 | ForEach-Object { $_.Hash }) -join "")
   $stamp = Join-Path $serviceRoot ".dependencies-$hash"
   if (!(Test-Path $stamp)) {
     Write-Output "正在安装 $ServiceName 运行依赖，首次安装可能需要较长时间..."
@@ -57,6 +64,16 @@ try {
     }
     & $venvPython -m pip install --disable-pip-version-check -r $requirements
     if ($LASTEXITCODE -ne 0) { throw "安装 $ServiceName 依赖失败。" }
+    if ($ServiceName -eq "packaging-audit-service" -and (Test-Path (Join-Path $serviceRoot "requirements-ocr.txt"))) {
+      Write-Output "正在安装包装审核 OCR 依赖..."
+      & $venvPython -m pip install --disable-pip-version-check -r (Join-Path $serviceRoot "requirements-ocr.txt")
+      if ($LASTEXITCODE -ne 0) { throw "安装包装审核 OCR 依赖失败。" }
+    }
+    if ($ServiceName -eq "local-ai-service" -and (Test-Path (Join-Path $serviceRoot "requirements-upscale.txt"))) {
+      Write-Output "正在安装可选 RealESRGAN 超清放大依赖..."
+      & $venvPython -m pip install --disable-pip-version-check -r (Join-Path $serviceRoot "requirements-upscale.txt")
+      if ($LASTEXITCODE -ne 0) { Write-Warning "RealESRGAN 可选依赖安装失败，其他 AI 功能仍可使用。" }
+    }
     Get-ChildItem -Path $serviceRoot -Filter ".dependencies-*" -File | Remove-Item -Force
     New-Item -ItemType File -Path $stamp -Force | Out-Null
   }
