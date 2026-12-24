@@ -493,3 +493,11 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .layer-panel-footer button:hover:not(:disabled){background:#3b4351;color:#fff}
 .layer-panel-footer button:disabled{opacity:.28;cursor:not-allowed}
 /* The right dock must honor its inline translate so it can be dragged, rather than being reset by CSS. */
+/* Illustrator-style overlapping fill and stroke swatches in the left tool dock */
+.dock-colors-ai{min-height:76px;flex-direction:column;justify-content:flex-end;gap:4px;padding:7px 0 12px}
+.dock-color-pair{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding-top:3px}
+.dock-color-target{width:32px;height:32px;display:grid;place-items:center;border:1px solid #687181;border-radius:4px;background:#171b23;cursor:pointer;box-sizing:border-box}
+.dock-color-target.active{outline:2px solid #a78bfa;outline-offset:2px}
+.dock-color-target .color-picker-control{z-index:90}
+.dock-colors-ai>span{bottom:0}
+.controlbar .color-picker-control{flex:0 0 auto}
