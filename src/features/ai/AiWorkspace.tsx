@@ -40,7 +40,13 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
 
   async function refreshHealth() {
     try { const status = await checkLocalAi(serviceUrl); setHealth(status); setServiceError(""); }
-    catch (error) { setHealth(null); setServiceError(error instanceof Error ? error.message : "无法连接本地 AI 服务"); }
+    catch (error) {
+      setHealth(null);
+      const message = error instanceof Error ? error.message : "无法连接本地 AI 服务";
+      setServiceError(/fetch|network|failed to connect/i.test(message)
+        ? "本地 AI 服务尚未就绪，软件正在后台自动准备 Python 环境和模型依赖。首次初始化需要保持网络连接，请稍候。"
+        : message);
+    }
   }
   useEffect(() => { void refreshHealth(); const timer = window.setInterval(() => void refreshHealth(), 10000); return () => window.clearInterval(timer); }, [serviceUrl]);
   useEffect(() => () => { if (resultUrl) URL.revokeObjectURL(resultUrl); }, [resultUrl]);
