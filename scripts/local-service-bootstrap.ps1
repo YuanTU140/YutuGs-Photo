@@ -14,8 +14,8 @@ $statusFile = Join-Path $statusRoot ($ServiceName + ".json")
 New-Item -ItemType Directory -Force -Path $root,$logRoot,$statusRoot,$serviceRoot | Out-Null
 $log = Join-Path $logRoot ($ServiceName + ".log")
 function Set-ServiceStatus([string]$Stage, [string]$Message, [string]$ErrorMessage = "") {
-  @{ service=$ServiceName; stage=$Stage; message=$Message; error=$ErrorMessage; updatedAt=(Get-Date).ToString("o") } |
-    ConvertTo-Json -Compress | Set-Content -LiteralPath $statusFile -Encoding UTF8
+  $payload = @{ service=$ServiceName; stage=$Stage; message=$Message; error=$ErrorMessage; updatedAt=(Get-Date).ToString("o") } | ConvertTo-Json -Compress
+  [System.IO.File]::WriteAllText($statusFile, $payload, (New-Object System.Text.UTF8Encoding -ArgumentList $false))
   Write-Output $Message
 }
 Start-Transcript -Path $log -Append | Out-Null
