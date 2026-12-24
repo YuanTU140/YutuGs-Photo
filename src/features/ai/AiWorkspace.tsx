@@ -65,8 +65,10 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
         const parsed = JSON.parse(raw) as BootstrapStatus;
         setBootstrapStatus(parsed);
         if (parsed.stage === "failed" && parsed.error) setServiceError(parsed.error);
-      } catch {
-        // Browser preview and older builds may not expose the native status command.
+      } catch (error) {
+        if (!active) return;
+        const message = error instanceof Error ? error.message : String(error);
+        setServiceError(`读取本地 AI 初始化状态失败：${message}`);
       }
     };
     void readStatus();
