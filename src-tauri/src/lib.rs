@@ -8,6 +8,27 @@ use tauri::{AppHandle, Manager};
 #[derive(Default)]
 struct LocalServiceProcesses(Mutex<Vec<u32>>);
 
+fn write_local_service_status(service_name: &str, stage: &str, message: &str, error: &str) -> Result<(), String> {
+    let local_app_data = std::env::var_os("LOCALAPPDATA")
+        .ok_or_else(|| "Windows LOCALAPPDATA 环境变量不可用".to_string())?;
+    let status_dir = PathBuf::from(local_app_data).join("YutuGs").join("status");
+    std::fs::create_dir_all(&status_dir).map_err(|e| format!("创建服务状态目录失败：{e}"))?;
+    let payload = serde_json::json!({
+        "service": service_name,
+        "stage": stage,
+        "message": message,
+        "error": error,
+        "updatedAt": chrono_like_timestamp()
+    });
+    std::fs::write(status_dir.join(format!("{service_name}.json")), payload.to_string())
+        .map_err(|e| format!("写入服务状态失败：{e}"))
+}
+
+fn chrono_like_timestamp() -> String {
+    // Timestamp is diagnostic metadata only; avoid adding a runtime dependency.
+    format!("{:?}", std::time::SystemTime::now())
+}
+
 fn launch_local_service(app: &AppHandle, service_name: &str, port: u16) -> Result<(), String> {
     let address: SocketAddr = format!("127.0.0.1:{port}").parse().map_err(|e| format!("服务地址无效：{e}"))?;
     if TcpStream::connect_timeout(&address, Duration::from_millis(300)).is_ok() {
@@ -22,8 +43,11 @@ fn launch_local_service(app: &AppHandle, service_name: &str, port: u16) -> Resul
     let dev_script = manifest.join("..").join("scripts").join("local-service-bootstrap.ps1");
     let script = if bundled_script.exists() { bundled_script } else { dev_script };
     if !source.join("app.py").exists() || !script.exists() {
-        return Err(format!("缺少 {service_name} 服务资源或自动初始化脚本。"));
+        let error = format!("缺少 {service_name} 服务资源或自动初始化脚本。服务目录：{}；启动脚本：{}", source.display(), script.display());
+        let _ = write_local_service_status(service_name, "failed", "本地服务资源检查失败", &error);
+        return Err(error);
     }
+    write_local_service_status(service_name, "starting", "已启动本地服务初始化程序，正在检查 Python 环境...", "")?;
     let mut command = Command::new("powershell.exe");
     command.args(["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
         .arg(script).arg("-ServiceName").arg(service_name)
@@ -33,7 +57,14 @@ fn launch_local_service(app: &AppHandle, service_name: &str, port: u16) -> Resul
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000);
     }
-    let child = command.spawn().map_err(|e| format!("启动 {service_name} 自动初始化失败：{e}"))?;
+    let child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            let message = format!("启动 {service_name} 自动初始化失败：{error}");
+            let _ = write_local_service_status(service_name, "failed", "无法启动本地初始化进程", &message);
+            return Err(message);
+        }
+    };
     app.state::<LocalServiceProcesses>().0.lock()
         .map_err(|_| "本地服务进程锁已损坏".to_string())?
         .push(child.id());
