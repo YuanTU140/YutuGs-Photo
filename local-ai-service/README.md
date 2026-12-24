@@ -16,13 +16,13 @@ pip install -r requirements.txt
 Copy-Item config.example.json config.json
 ```
 
-RealESRGAN 权重需单独放入 `weights/RealESRGAN_x4plus.pth`。服务不会在缺失权重时假装高清化成功。
+RealESRGAN 依赖由桌面版自动尝试安装；首次执行超清放大时会自动下载权重并缓存。若可选依赖安装失败，其他 AI 功能仍可使用。
 
 ## 启动
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m uvicorn app:app --host 127.0.0.1 --port 8765
+python -m uvicorn app:app --host 127.0.0.1 --port 8766
 ```
 
 检查 `http://127.0.0.1:8766/health`。首次调用各任务时加载模型并下载权重，可能需要较长时间和磁盘空间。
