@@ -86,11 +86,21 @@ async def run_task(task: str, image: Optional[UploadFile] = File(None), mask: Op
             if task == "upscale":
                 global upscaler
                 if upscaler is None:
-                    from basicsr.archs.rrdbnet_arch import RRDBNet
-                    from realesrgan import RealESRGANer
+                    try:
+                        from basicsr.archs.rrdbnet_arch import RRDBNet
+                        from realesrgan import RealESRGANer
+                    except ImportError as exc:
+                        raise HTTPException(503, "RealESRGAN 可选依赖未安装，请查看本地 AI 服务日志。") from exc
                     device, _ = device_dtype()
                     model_path = os.environ.get("YUTUGS_REALESRGAN_WEIGHTS", str(ROOT / "weights" / "RealESRGAN_x4plus.pth"))
-                    if not Path(model_path).exists(): raise HTTPException(503, "缺少 RealESRGAN_x4plus.pth 模型权重，请按 local-ai-service/README.md 安装")
+                    if not Path(model_path).exists():
+                        Path(model_path).parent.mkdir(parents=True, exist_ok=True)
+                        import urllib.request
+                        model_url = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
+                        try:
+                            urllib.request.urlretrieve(model_url, model_path)
+                        except Exception as exc:
+                            raise HTTPException(503, f"下载 RealESRGAN 模型权重失败：{exc}") from exc
                     net = RRDBNet(num_in_ch=3,num_out_ch=3,num_feat=64,num_block=23,num_grow_ch=32,scale=4)
                     upscaler = RealESRGANer(scale=4, model_path=model_path, model=net, tile=0, tile_pad=10, pre_pad=0, half=device=="cuda", device=torch.device(device))
                 arr = np.array(base)[:,:,::-1]
