@@ -15,7 +15,7 @@ Start-Transcript -Path $log -Append | Out-Null
 try {
   $lockPath = Join-Path $root "python-runtime.lock"
   $lock = $null
-  for ($i=0; $i -lt 120 -and $null -eq $lock; $i++) {
+  for ($i=0; $i -lt 600 -and $null -eq $lock; $i++) {
     try { $lock = [System.IO.File]::Open($lockPath,[System.IO.FileMode]::OpenOrCreate,[System.IO.FileAccess]::ReadWrite,[System.IO.FileShare]::None) }
     catch { Start-Sleep -Seconds 2 }
   }
@@ -67,7 +67,7 @@ try {
     if ($ServiceName -eq "packaging-audit-service" -and (Test-Path (Join-Path $serviceRoot "requirements-ocr.txt"))) {
       Write-Output "正在安装包装审核 OCR 依赖..."
       & $venvPython -m pip install --disable-pip-version-check -r (Join-Path $serviceRoot "requirements-ocr.txt")
-      if ($LASTEXITCODE -ne 0) { throw "安装包装审核 OCR 依赖失败。" }
+      if ($LASTEXITCODE -ne 0) { Write-Warning "包装审核 OCR 可选依赖安装失败；API 服务仍会启动，但图像文字识别暂不可用。" }
     }
     if ($ServiceName -eq "local-ai-service" -and (Test-Path (Join-Path $serviceRoot "requirements-upscale.txt"))) {
       Write-Output "正在安装可选 RealESRGAN 超清放大依赖..."
