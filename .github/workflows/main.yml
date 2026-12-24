@@ -65,7 +65,10 @@ jobs:
         shell: pwsh
         run: |
           python --version
-          python -m py_compile packaging-audit-service/app.py
+          python -m py_compile packaging-audit-service/app.py local-ai-service/app.py
+          $null = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+          $script = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "scripts/local-service-bootstrap.ps1"), [ref]$null, [ref]$null)
+          if ($script -is [System.Management.Automation.Language.ErrorStatementAst]) { throw "Local service bootstrap script parse failed." }
 
       - name: Install NSIS
         shell: pwsh
