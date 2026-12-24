@@ -81,13 +81,13 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
         <button className="ai-run" disabled={running || !health} onClick={() => void execute()}>{running ? <LoaderCircle size={17} className="ai-spin"/> : <Sparkles size={17}/>} {running ? `本机推理中 ${progress}%` : `开始 AI ${activeTask.title}`}</button>
         {running && <div className="ai-progress"><span style={{ width: `${progress}%` }}/></div>}
         {serviceError && <div className="ai-disabled-note"><AlertCircle size={15}/>{serviceError}</div>}
-        {!health && <div className="ai-disabled-note"><AlertCircle size={15}/> 本地服务未连接。请先按 local-ai-service/README.md 安装并启动模型服务。</div>}
+        {!health && <div className="ai-disabled-note"><AlertCircle size={15}/> 本地 AI 服务正在自动初始化或启动。首次运行需要下载运行环境和依赖，请保持网络连接并稍候；模型权重将在首次生图时下载。</div>}
       </section>
       <section className="ai-card ai-preview-card"><div className="ai-card-title">结果预览</div><div className={`ai-preview ${resultUrl ? "has-result" : ""}`}>{resultUrl ? <img src={resultUrl} alt="AI 处理结果"/> : <><div className="ai-preview-icon"><Sparkles size={34}/></div><b>AI 结果将在这里显示</b><span>执行本地模型任务后显示真实结果</span></>}</div>
         {resultUrl && <div className="ai-result-actions"><a href={resultUrl} download={resultName}><Download size={15}/> 导出 PNG</a>{onApply && <button onClick={() => resultBlob && onApply(resultBlob)}>添加到当前文档为新图层</button>}<button onClick={() => { URL.revokeObjectURL(resultUrl); setResultUrl(""); setResultBlob(null); }}>清除预览</button></div>}
         <div className="ai-result-meta"><Cpu size={14}/> {health ? `运行设备：${health.device} · 已加载模型：${health.loaded_models.length}` : "等待本地模型服务"}</div>
       </section></div>
-      {serviceOpen && <section className="ai-card ai-service-card"><div className="ai-card-title">本地模型服务连接</div><label className="ai-label">服务地址</label><input value={serviceUrl} onChange={e => setServiceUrl(e.target.value)} placeholder="http://127.0.0.1:8765"/><div className="ai-result-actions"><button onClick={() => void refreshHealth()}><RefreshCw size={14}/> 测试连接</button></div><p>默认只连接本机 127.0.0.1。模型在首次调用时下载并加载；图像推理在本地执行。修复、移除和扩展需要黑白蒙版。</p><div className="ai-provider-state">连接状态：<b>{health ? `已连接（${health.device}）` : "未连接"}</b></div>{serviceError && <div className="ai-disabled-note">{serviceError}</div>}</section>}
+      {serviceOpen && <section className="ai-card ai-service-card"><div className="ai-card-title">本地模型服务连接</div><label className="ai-label">服务地址</label><input value={serviceUrl} onChange={e => setServiceUrl(e.target.value)} placeholder="http://127.0.0.1:8765"/><div className="ai-result-actions"><button onClick={() => void refreshHealth()}><RefreshCw size={14}/> 测试连接</button></div><p>默认只连接本机 127.0.0.1。软件会自动准备本地 Python 环境并启动 AI 服务。模型权重在首次执行任务时下载并缓存，图像推理在本地执行。修复、移除和扩展需要黑白蒙版。</p><div className="ai-provider-state">连接状态：<b>{health ? `已连接（${health.device}）` : "未连接"}</b></div>{serviceError && <div className="ai-disabled-note">{serviceError}</div>}</section>}
     </section></div>
     <footer className="ai-footer"><span>YUTUGS PHOTO · 本地 AI</span><span>本地模型服务 · 请确认服务地址可信</span><span>{health ? "服务在线" : "服务离线"}</span></footer>
   </main>;
