@@ -75,6 +75,23 @@ export default function App() {
   const [showPrintWorkspace, setShowPrintWorkspace] = useState(false);
   const [showSecondaryPrintWorkspace, setShowSecondaryPrintWorkspace] = useState(false);
   const [showPackagingAuditWorkspace, setShowPackagingAuditWorkspace] = useState(false);
+  useEffect(() => {
+    const syncWorkspaceTray = () => {
+      const workspaces = [
+        ...(showPackagingAuditWorkspace ? ["packaging-audit"] : []),
+        ...(showAiWorkspace ? ["ai-workspace"] : []),
+      ];
+      void invoke<boolean>("update_workspace_tray", { workspaces }).catch(() => {
+        // Native tray is available in the installed desktop app, not browser previews.
+      });
+    };
+    syncWorkspaceTray();
+    const timer = window.setInterval(syncWorkspaceTray, 3000);
+    return () => {
+      window.clearInterval(timer);
+      void invoke<boolean>("update_workspace_tray", { workspaces: [] }).catch(() => {});
+    };
+  }, [showPackagingAuditWorkspace, showAiWorkspace]);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [showPackagingDialog, setShowPackagingDialog] = useState(false);
   const [packagingType, setPackagingType] = useState<BagType>('常规编织袋');
