@@ -379,7 +379,7 @@ export default function App() {
     if(activeTool==='shape-builder'&&selection.objectIds.length===2){applyBoolean('union');return;}
     if(activeTool==='width'&&selection.objectIds.length){for(const id of selection.objectIds){const target=doc.objects[id];if(target&&target.kind!=='image')setHistory({type:'command',command:{type:'object.update',id,patch:{strokeWidth:Math.max(0.5,brushSize/2)}}});}return;}
     if(activeTool==='text')return;
-    if(activeTool==='eyedropper'){sampleColorAtPointer(event,point);return;}
+    if(activeTool==='eyedropper'){sampleColorAtPointer(point);return;}
     if(activeTool==='bucket'){const hit=hitTest(objects,point,8/viewport.zoom);const object=hit?doc.objects[hit.id]:null;if(object&&object.kind!=='image')setHistory({type:'command',command:{type:'object.update',id:object.id,patch:{fill:activeColor}}});return;}
     if(activeTool==='pen'){
       if(penNodes.length>=2&&penPoints.length>=2&&Math.hypot(point.x-penPoints[0].x,point.y-penPoints[0].y)<=12/viewport.zoom){finishPenPath(true);return;}
@@ -434,7 +434,7 @@ export default function App() {
     if(current.kind==='crop'){const x=Math.max(0,Math.min(current.start.x,current.current.x)),y=Math.max(0,Math.min(current.start.y,current.current.y)),width=Math.min(artboard.width-x,Math.abs(current.current.x-current.start.x)),height=Math.min(artboard.height-y,Math.abs(current.current.y-current.start.y));if(width>8&&height>8)setCropSelection({x,y,width,height});}
     if(current.kind==='draw'){
       const x=Math.min(current.start.x,current.current.x),y=Math.min(current.start.y,current.current.y),width=Math.abs(current.current.x-current.start.x),height=Math.abs(current.current.y-current.start.y);
-      if(width>2&&height>2){const layer=doc.layers.find(item=>artboard.layerIds.includes(item.id)&&!item.locked&&item.visible);if(layer){let object:EditorObject;if(current.tool==='rect'||current.tool==='ellipse'){object={id:createId(current.tool),name:current.tool==='rect'?'矩形':'椭圆',kind:current.tool,geometry:{x,y,width,height},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:activeColor,strokeWidth:2};}else{const isStar=current.tool==='star',count=current.tool==='triangle'?3:isStar?starPoints:current.tool==='polygon'?polygonSides:10;
+      if(width>2&&height>2){const layer=doc.layers.find(item=>artboard.layerIds.includes(item.id)&&!item.locked&&item.visible);if(layer){let object:EditorObject;if(current.tool==='rect'||current.tool==='ellipse'){object={id:createId(current.tool),name:current.tool==='rect'?'矩形':'椭圆',kind:current.tool,geometry:{x,y,width,height},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:activeStrokeColor,strokeWidth:2};}else{const isStar=current.tool==='star',count=current.tool==='triangle'?3:isStar?starPoints:current.tool==='polygon'?polygonSides:10;
           const outer=isStar?Math.max(1,starOuterRadius):Math.min(width,height)/2;
           const inner=isStar?Math.max(1,Math.min(starInnerRadius,starOuterRadius-0.1)):outer*0.42;
           const pts=Array.from({length:count*(isStar?2:1)},(_,i)=>{const angle=-Math.PI/2+i*Math.PI/(isStar?count:count)* (isStar?1:2);const r=isStar?(i%2===0?outer:inner):outer;return {x:x+width/2+Math.cos(angle)*r,y:y+height/2+Math.sin(angle)*r};});const nodes=pts.map(anchor=>({anchor,inHandle:null,outHandle:null,kind:'corner' as const}));object={id:createId(current.tool),name:current.tool==='triangle'?'三角形':'星形',kind:'path',geometry:{nodes,segments:[{type:'move' as const,to:0},...nodes.slice(1).map((_,i)=>({type:'line' as const,to:i+1})),{type:'line' as const,to:0}],closed:true,fillRule:'nonzero'},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:activeColor,strokeWidth:2};}setHistory({type:'command',command:{type:'object.add',object}});setSelection({objectIds:[object.id],activeObjectId:object.id,artboardId:artboard.id});}}
@@ -655,7 +655,7 @@ export default function App() {
       if(object&&object.kind!=='image')setHistory({type:'command',command:{type:'object.update',id,patch:target==='fill'?{fill:color}:{stroke:color}}});
     }
   };
-  const sampleColorAtPointer=(event:React.PointerEvent<HTMLDivElement>,point:Point)=>{
+  const sampleColorAtPointer=(point:Point)=>{
     const EyeDropperCtor=(window as any).EyeDropper;
     const applySample=(color:string)=>applyColorToSelection(activeColorTarget,color);
     if(EyeDropperCtor){
@@ -930,8 +930,8 @@ export default function App() {
           {shapeFlyoutOpen&&<div className="common-shapes-flyout"><b>常见图形</b>{[{label:'矩形',tool:'rect'},{label:'椭圆',tool:'ellipse'},{label:'三角形',tool:'triangle'},{label:'五边形',tool:'polygon5'},{label:'六边形',tool:'polygon6'},{label:'星形',tool:'star'}].map(item=><button key={item.tool} onClick={()=>{setShapeFlyoutOpen(false);if(item.tool==='star'){setPendingShape('star');setShapeDialog('star');setActiveTool('star');}else if(item.tool==='polygon5'||item.tool==='polygon6'){setPolygonSides(item.tool==='polygon5'?5:6);setPendingShape('polygon');setShapeDialog('polygon');setActiveTool('polygon');}else setActiveTool(item.tool);}}>{item.label}</button>)}</div>}
           <div className="dock-colors dock-colors-ai">
             <div className="dock-color-pair">
-              <button type="button" className={activeColorTarget==='fill'?'dock-color-target active':'dock-color-target'} title="设置填充颜色" onClick={()=>setActiveColorTarget('fill')}><ColorPickerControl variant="dock" title="填充颜色" value={activeColor} onChange={color=>applyColorToSelection('fill',color)}/></button>
-              <button type="button" className={activeColorTarget==='stroke'?'dock-color-target active':'dock-color-target'} title="设置描边颜色" onClick={()=>setActiveColorTarget('stroke')}><ColorPickerControl variant="dock" title="描边颜色" value={activeStrokeColor} onChange={color=>applyColorToSelection('stroke',color)}/></button>
+              <div className={activeColorTarget==='fill'?'dock-color-target active':'dock-color-target'} title="填充颜色" onPointerDown={()=>setActiveColorTarget('fill')}><ColorPickerControl variant="dock" title="填充颜色" value={activeColor} onChange={color=>applyColorToSelection('fill',color)}/></div>
+              <div className={activeColorTarget==='stroke'?'dock-color-target active':'dock-color-target'} title="描边颜色" onPointerDown={()=>setActiveColorTarget('stroke')}><ColorPickerControl variant="dock" title="描边颜色" value={activeStrokeColor} onChange={color=>applyColorToSelection('stroke',color)}/></div>
             </div>
             <button type="button" className="dock-color-reset" title="恢复默认填充和描边颜色" onClick={()=>{setActiveColor('#8d6bea');setActiveStrokeColor('#000000');}}>↺</button>
             <span>填充 / 描边</span>
