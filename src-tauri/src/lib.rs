@@ -256,6 +256,15 @@ pub fn run() {
             validate_native_document
         ])
         .setup(|app| {
+            let app_icon = app.default_window_icon()
+                .cloned()
+                .ok_or("未找到 YutuGs-Visual Communication 软件图标")?;
+            let tray = tauri::tray::TrayIconBuilder::with_id("workspace-network-status")
+                .icon(app_icon)
+                .tooltip("YutuGs-Visual Communication｜工作台未打开")
+                .build(app)?;
+            tray.set_visible(false)?;
+
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(900));
