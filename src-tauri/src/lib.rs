@@ -71,6 +71,24 @@ fn get_native_engine_info() -> NativeEngineInfo {
     }
 }
 
+/// Read the current local AI bootstrap stage written by the PowerShell service launcher.
+#[tauri::command]
+fn get_local_ai_bootstrap_status() -> Result<Option<String>, String> {
+    let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") else {
+        return Err("Windows LOCALAPPDATA 环境变量不可用".into());
+    };
+    let status_path = PathBuf::from(local_app_data)
+        .join("YutuGs")
+        .join("status")
+        .join("local-ai-service.json");
+    if !status_path.exists() {
+        return Ok(None);
+    }
+    std::fs::read_to_string(status_path)
+        .map(Some)
+        .map_err(|error| format!("读取本地 AI 初始化状态失败：{error}"))
+}
+
 /// Enumerate installed font families through the native font discovery library.
 /// This avoids spawning PowerShell, cmd.exe, or a console window on Windows.
 #[tauri::command]
@@ -172,6 +190,7 @@ pub fn run() {
         .manage(LocalServiceProcesses::default())
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
+            get_local_ai_bootstrap_status,
             exit_application,
             list_installed_fonts,
             save_secondary_print_svg,
