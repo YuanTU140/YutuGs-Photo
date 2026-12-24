@@ -1,5 +1,5 @@
 export type LocalAiTask = "repair" | "remove" | "expand" | "generate" | "upscale";
-export const DEFAULT_LOCAL_AI_URL = "http://127.0.0.1:8765";
+export const DEFAULT_LOCAL_AI_URL = "http://127.0.0.1:8766";
 export type LocalAiHealth = { ok: boolean; service: string; device: string; cuda_available: boolean; loaded_models: string[]; operations: LocalAiTask[] };
 
 export async function checkLocalAi(baseUrl = DEFAULT_LOCAL_AI_URL): Promise<LocalAiHealth> {
