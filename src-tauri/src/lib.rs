@@ -89,6 +89,62 @@ fn get_local_ai_bootstrap_status() -> Result<Option<String>, String> {
         .map_err(|error| format!("读取本地 AI 初始化状态失败：{error}"))
 }
 
+
+/// Update the Windows notification-area icon while the packaging audit or AI workspace is open.
+/// The application icon is reused; its grayscale variant indicates a disconnected local service.
+#[tauri::command]
+fn update_workspace_tray(app: AppHandle, workspaces: Vec<String>) -> Result<bool, String> {
+    let mut ports = Vec::new();
+    for workspace in &workspaces {
+        match workspace.as_str() {
+            "packaging-audit" => ports.push(8765_u16),
+            "ai-workspace" => ports.push(8766_u16),
+            _ => return Err(format!("未知工作台：{workspace}")),
+        }
+    }
+
+    let Some(tray) = app.tray_by_id("workspace-network-status") else {
+        return Err("系统任务栏状态图标尚未初始化".into());
+    };
+
+    if ports.is_empty() {
+        tray.set_visible(false).map_err(|error| error.to_string())?;
+        return Ok(false);
+    }
+
+    let online = ports.iter().all(|port| {
+        let address: SocketAddr = format!("127.0.0.1:{port}").parse().expect("valid loopback address");
+        TcpStream::connect_timeout(&address, Duration::from_millis(500)).is_ok()
+    });
+
+    let base_icon = app.default_window_icon()
+        .ok_or_else(|| "未找到 YutuGs-Visual Communication 软件图标".to_string())?;
+    let icon = if online {
+        base_icon.clone()
+    } else {
+        let mut rgba = base_icon.rgba().to_vec();
+        for pixel in rgba.chunks_exact_mut(4) {
+            let gray = ((u16::from(pixel[0]) * 299
+                + u16::from(pixel[1]) * 587
+                + u16::from(pixel[2]) * 114) / 1000) as u8;
+            pixel[0] = gray;
+            pixel[1] = gray;
+            pixel[2] = gray;
+        }
+        tauri::image::Image::new_owned(rgba, base_icon.width(), base_icon.height())
+    };
+
+    tray.set_icon(Some(icon)).map_err(|error| error.to_string())?;
+    let tooltip = if online {
+        "YutuGs-Visual Communication｜本地服务连接正常"
+    } else {
+        "YutuGs-Visual Communication｜本地服务未连接"
+    };
+    tray.set_tooltip(Some(tooltip)).map_err(|error| error.to_string())?;
+    tray.set_visible(true).map_err(|error| error.to_string())?;
+    Ok(online)
+}
+
 /// Enumerate installed font families through the native font discovery library.
 /// This avoids spawning PowerShell, cmd.exe, or a console window on Windows.
 #[tauri::command]
@@ -191,6 +247,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
             get_local_ai_bootstrap_status,
+            update_workspace_tray,
             exit_application,
             list_installed_fonts,
             save_secondary_print_svg,
