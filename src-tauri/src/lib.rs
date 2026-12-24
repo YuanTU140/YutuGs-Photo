@@ -1,6 +1,59 @@
 use font_kit::source::{Source, SystemSource};
 use serde::Serialize;
+use std::{net::{SocketAddr, TcpStream}, path::PathBuf, process::Command, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Manager};
+
+
+/// Process IDs of the managed local API services. They are terminated as a process tree on app exit.
+#[derive(Default)]
+struct LocalServiceProcesses(Mutex<Vec<u32>>);
+
+fn launch_local_service(app: &AppHandle, service_name: &str, port: u16) -> Result<(), String> {
+    let address: SocketAddr = format!("127.0.0.1:{port}").parse().map_err(|e| format!("服务地址无效：{e}"))?;
+    if TcpStream::connect_timeout(&address, Duration::from_millis(300)).is_ok() {
+        return Ok(());
+    }
+    let resource_dir = app.path().resource_dir().map_err(|e| format!("无法定位软件资源目录：{e}"))?;
+    let bundled_source = resource_dir.join(service_name);
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dev_source = manifest.join("..").join(service_name);
+    let source = if bundled_source.join("app.py").exists() { bundled_source } else { dev_source };
+    let bundled_script = resource_dir.join("scripts").join("local-service-bootstrap.ps1");
+    let dev_script = manifest.join("..").join("scripts").join("local-service-bootstrap.ps1");
+    let script = if bundled_script.exists() { bundled_script } else { dev_script };
+    if !source.join("app.py").exists() || !script.exists() {
+        return Err(format!("缺少 {service_name} 服务资源或自动初始化脚本。"));
+    }
+    let mut command = Command::new("powershell.exe");
+    command.args(["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
+        .arg(script).arg("-ServiceName").arg(service_name)
+        .arg("-ServiceSource").arg(source).arg("-Port").arg(port.to_string());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    let child = command.spawn().map_err(|e| format!("启动 {service_name} 自动初始化失败：{e}"))?;
+    app.state::<LocalServiceProcesses>().0.lock()
+        .map_err(|_| "本地服务进程锁已损坏".to_string())?
+        .push(child.id());
+    Ok(())
+}
+
+fn stop_local_services(app: &AppHandle) {
+    if let Ok(mut pids) = app.state::<LocalServiceProcesses>().0.lock() {
+        for pid in pids.drain(..) {
+            let mut command = Command::new("taskkill");
+            command.args(["/PID", &pid.to_string(), "/T", "/F"]);
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                command.creation_flags(0x08000000);
+            }
+            let _ = command.status();
+        }
+    }
+}
 
 #[derive(Debug, Serialize)]
 struct NativeEngineInfo {
@@ -116,6 +169,7 @@ fn validate_native_document(document: ygs_core::Document) -> Result<(), String> 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(LocalServiceProcesses::default())
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
             exit_application,
@@ -136,9 +190,20 @@ pub fn run() {
                 if let Some(splash) = handle.get_webview_window("splash") {
                     let _ = splash.close();
                 }
+                // Launch both local APIs silently. Each bootstrapper provisions Python and dependencies on first run.
+                for (name, port) in [("packaging-audit-service", 8765_u16), ("local-ai-service", 8766_u16)] {
+                    if let Err(error) = launch_local_service(&handle, name, port) {
+                        eprintln!("启动本地服务 {name} 失败：{error}");
+                    }
+                }
             });
             Ok(())
         })
         .run(tauri::generate_context!())
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                stop_local_services(app_handle);
+            }
+        })
         .expect("error while running YutuGs-Photo");
 }
