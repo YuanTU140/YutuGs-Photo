@@ -11,7 +11,7 @@ const cloudProviders = [
   {id:"openai",url:"https://api.openai.com/v1",model:"gpt-image-2.5-sunburst",protocol:"openai" as const},
   {id:"qwen",url:"https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",model:"qwen-image-3.0-pro",protocol:"qwen" as const},
   {id:"siliconflow",url:"https://api.siliconflow.cn/v1",model:"Qwen/Qwen-Image",protocol:"openai" as const},
-  {id:"openrouter",url:"https://openrouter.ai/api/v1",model:"",protocol:"openai" as const},
+  {id:"openrouter",url:"https://openrouter.ai/api/v1",model:"bytedance-seed/seedream-4.5",protocol:"openai" as const},
   {id:"custom",url:"",model:"",protocol:"openai" as const},
 ];
 
@@ -54,7 +54,7 @@ export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack:
   const maskRef = useRef<HTMLInputElement>(null);
   const activeTask = tasks.find((item) => item.id === task)!;
   const needsImage = task !== "generate";
-  const needsMask = task === "repair" || task === "remove";
+  const needsMask = (task === "repair" || task === "remove") && !(deployment === "cloud" && (cloudProtocol === "qwen" || cloudProvider === "openrouter"));
 
   async function refreshHealth() {
     if (deployment !== "local") { setHealth(null); return; }
