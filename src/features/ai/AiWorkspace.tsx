@@ -47,6 +47,7 @@ export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack:
   const needsMask = task === "repair" || task === "remove";
 
   async function refreshHealth() {
+    if (deployment !== "local") { setHealth(null); return; }
     try { const status = await checkLocalAi(serviceUrl); setHealth(status); setServiceError(""); }
     catch (error) {
       setHealth(null);
@@ -62,6 +63,7 @@ export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack:
     return () => window.clearInterval(timer);
   }, [serviceUrl, deployment]);
   useEffect(() => {
+    if (deployment !== "local") return;
     let active = true;
     const readStatus = async () => {
       try {
@@ -79,7 +81,7 @@ export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack:
     void readStatus();
     const timer = window.setInterval(() => void readStatus(), 2000);
     return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [deployment]);
   useEffect(() => () => { if (resultUrl) URL.revokeObjectURL(resultUrl); }, [resultUrl]);
 
   async function execute() {
@@ -87,7 +89,11 @@ export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack:
     if (needsMask && !mask) { setServiceError("此任务需要蒙版图像：白色区域表示需要 AI 重绘的范围，黑色区域表示保留。"); return; }
     setRunning(true); setProgress(0); setServiceError("");
     try {
-      if (!deployment) throw new Error("请先选择 AI 部署方式。");\n      if (deployment === "local") { await invoke("start_local_ai_service"); }\n      const blob = deployment === "local"\n        ? await runLocalAi(task, { image: reference, mask, prompt, negativePrompt, steps: Number(steps), scale: Number(scale), width: Number(width), height: Number(height) }, serviceUrl, setProgress)\n        : await runCloudAi(task, { image: reference, mask, prompt, negativePrompt, steps: Number(steps), scale: Number(scale), width: Number(width), height: Number(height) }, { baseUrl: cloudBaseUrl, model: cloudModel, apiKey: cloudApiKey }, setProgress);
+      if (!deployment) throw new Error("请先选择 AI 部署方式。");
+      if (deployment === "local") { await invoke("start_local_ai_service"); }
+      const blob = deployment === "local"
+        ? await runLocalAi(task, { image: reference, mask, prompt, negativePrompt, steps: Number(steps), scale: Number(scale), width: Number(width), height: Number(height) }, serviceUrl, setProgress)
+        : await runCloudAi(task, { image: reference, mask, prompt, negativePrompt, steps: Number(steps), scale: Number(scale), width: Number(width), height: Number(height) }, { baseUrl: cloudBaseUrl, model: cloudModel, apiKey: cloudApiKey }, setProgress);
       setResultBlob(blob);
       const nextUrl = URL.createObjectURL(blob);
       setResultUrl(old => { if (old) URL.revokeObjectURL(old); return nextUrl; });
