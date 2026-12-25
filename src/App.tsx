@@ -24,6 +24,7 @@ import { encodeYgs, decodeYgs } from './persistence/ygs';
 import AiWorkspace from './features/ai/AiWorkspace';
 import PrintColorWorkspace from './features/print/PrintColorWorkspace';
 import ColorPickerControl from './features/print/ColorPickerControl';
+import GradientFillControl from './features/print/GradientFillControl';
 import type { GradientValue } from './features/print/GradientFillControl';
 
 import AppControlPanel from './features/updates/AppControlPanel';
