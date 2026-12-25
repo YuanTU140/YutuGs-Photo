@@ -649,3 +649,15 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 /* The control bar is horizontally scrollable; render the stroke panel in a body portal
    so its popover cannot be clipped by overflow or covered by the artboard. */
 .stroke-panel-popover{z-index:20000;width:270px;max-width:calc(100vw - 16px);max-height:min(72vh,620px);box-sizing:border-box;pointer-events:auto}
+
+/* Illustrator-inspired document tabs and a dedicated native window drag strip. */
+.window-drag-strip{height:18px;flex:0 0 18px;background:#17191f;border-bottom:1px solid #30333c;cursor:move;user-select:none;-webkit-app-region:drag}
+.topbar{flex:0 0 48px;height:48px;min-height:48px}
+.document-tabbar{height:34px;min-height:34px;display:flex;align-items:stretch;gap:2px;padding:0 8px;background:#292c33;border-bottom:1px solid #454851;overflow:hidden}
+.document-tab{display:flex;align-items:center;gap:9px;max-width:min(420px,42vw);min-width:190px;padding:0 10px!important;border:1px solid #555963!important;border-bottom:0!important;border-radius:4px 4px 0 0!important;background:#353840!important;color:#d9dbe1!important;font-size:11px!important;text-align:left;white-space:nowrap;overflow:hidden}
+.document-tab.active{background:#4a4d55!important;border-color:#858994!important;color:#fff!important}
+.document-tab-name{overflow:hidden;text-overflow:ellipsis;max-width:160px}
+.document-tab-meta{color:#b5bac4;font-size:10px;overflow:hidden;text-overflow:ellipsis}
+.document-tab-close{margin-left:auto;font-size:15px;color:#aeb3bd}
+.document-tab-add{align-self:center;width:28px;height:25px;padding:0!important;border-radius:4px!important;font-size:17px!important}
+.window-drag-strip:hover{background:#20232b}
