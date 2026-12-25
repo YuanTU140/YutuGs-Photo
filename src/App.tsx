@@ -375,6 +375,7 @@ ${error instanceof Error ? error.message : String(error)}`);
     const shouldPan=event.button===1||(spacePressed.current&&(event.button===0||event.button===2))||(activeTool==='hand'&&event.button===0);
     if(shouldPan){event.preventDefault();const next:DragState={kind:'pan',pointerId:event.pointerId,start:screen,current:screen,ids:[],initial:{},bounds:null,additive:false,viewportStart:viewport};dragRef.current=next;setDrag(next);stageRef.current.setPointerCapture(event.pointerId);return;}
     if(event.button===2&&event.altKey&&activeTool==='select'){
+      lastMoveRef.current=null;
       const point=stagePoint(event,stageRef.current),hit=hitTest(objects,point,8/viewport.zoom),source=hit?doc.objects[hit.id]:null;
       if(source&&source.kind!=='image'){outlineCopyDragRef.current={pointerId:event.pointerId,sourceId:source.id};stageRef.current.setPointerCapture(event.pointerId);event.preventDefault();return;}
       return;
@@ -447,7 +448,7 @@ ${error instanceof Error ? error.message : String(error)}`);
   const onPointerUp=(event:React.PointerEvent<HTMLDivElement>)=>{
     const outlineDrag=outlineCopyDragRef.current;
     if(outlineDrag&&outlineDrag.pointerId===event.pointerId){
-      outlineCopyDragRef.current=null;
+      outlineCopyDragRef.current=null;lastMoveRef.current=null;
       if(stageRef.current){const point=stagePoint(event,stageRef.current),hit=hitTest(objects,point,8/viewport.zoom),target=hit?doc.objects[hit.id]:null,source=doc.objects[outlineDrag.sourceId];
         if(target&&source&&target.id!==source.id&&target.kind!=='image'&&source.kind!=='image'){
           const sourceVector=source as import('./core/model').VectorObject;
