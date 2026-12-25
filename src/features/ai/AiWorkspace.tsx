@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
 import { ArrowLeft, Sparkles, ImagePlus, WandSparkles, Eraser, Expand, ScanFace, Settings2, ShieldCheck, AlertCircle, Download, RefreshCw, Cpu, LoaderCircle } from "lucide-react";
-import { checkLocalAi, DEFAULT_LOCAL_AI_URL, runLocalAi, type LocalAiHealth, type LocalAiTask } from "./localAiClient";
+import { checkLocalAi, DEFAULT_LOCAL_AI_URL, runLocalAi, runCloudAi, type LocalAiHealth, type LocalAiTask } from "./localAiClient";
 import "./ai-workspace.css";
 
 type AiTask = LocalAiTask;
@@ -15,8 +15,13 @@ const tasks: { id: AiTask; title: string; detail: string; icon: typeof Sparkles 
   { id: "upscale", title: "超清放大", detail: "使用 RealESRGAN 提升分辨率与细节", icon: ScanFace },
 ];
 
-export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; onApply?: (image: Blob) => void }) {
+export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack: () => void; onApply?: (image: Blob) => void; onModeChange?: (mode: "local" | "cloud") => void }) {
   const [task, setTask] = useState<AiTask>("generate");
+  const [deployment, setDeployment] = useState<"local" | "cloud" | null>(null);
+  const [cloudBaseUrl, setCloudBaseUrl] = useState("https://api.openai.com/v1");
+  const [cloudModel, setCloudModel] = useState("gpt-image-1");
+  const [cloudApiKey, setCloudApiKey] = useState("");
+  const [cloudStatus, setCloudStatus] = useState("");
   const [prompt, setPrompt] = useState("为农业肥料包装设计生成高品质、真实自然的田园背景，预留清晰的文字排版空间");
   const [negativePrompt, setNegativePrompt] = useState("模糊，低质量，文字，水印，畸形");
   const [reference, setReference] = useState<File | null>(null);
@@ -55,7 +60,7 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
     void refreshHealth();
     const timer = window.setInterval(() => void refreshHealth(), 5000);
     return () => window.clearInterval(timer);
-  }, [serviceUrl]);
+  }, [serviceUrl, deployment]);
   useEffect(() => {
     let active = true;
     const readStatus = async () => {
@@ -82,24 +87,24 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
     if (needsMask && !mask) { setServiceError("此任务需要蒙版图像：白色区域表示需要 AI 重绘的范围，黑色区域表示保留。"); return; }
     setRunning(true); setProgress(0); setServiceError("");
     try {
-      const blob = await runLocalAi(task, { image: reference, mask, prompt, negativePrompt, steps: Number(steps), scale: Number(scale), width: Number(width), height: Number(height) }, serviceUrl, setProgress);
+      if (!deployment) throw new Error("请先选择 AI 部署方式。");\n      if (deployment === "local") { await invoke("start_local_ai_service"); }\n      const blob = deployment === "local"\n        ? await runLocalAi(task, { image: reference, mask, prompt, negativePrompt, steps: Number(steps), scale: Number(scale), width: Number(width), height: Number(height) }, serviceUrl, setProgress)\n        : await runCloudAi(task, { image: reference, mask, prompt, negativePrompt, steps: Number(steps), scale: Number(scale), width: Number(width), height: Number(height) }, { baseUrl: cloudBaseUrl, model: cloudModel, apiKey: cloudApiKey }, setProgress);
       setResultBlob(blob);
       const nextUrl = URL.createObjectURL(blob);
       setResultUrl(old => { if (old) URL.revokeObjectURL(old); return nextUrl; });
       setResultName(`yutugs-${task}-${Date.now()}.png`);
     } catch (error) { setServiceError(error instanceof Error ? error.message : "AI 任务执行失败"); }
-    finally { setRunning(false); void refreshHealth(); }
+    finally { setRunning(false); if (deployment === "local") void refreshHealth(); }
   }
 
   return <main className="ai-studio">
-    <header className="ai-topbar" data-tauri-drag-region onPointerDown={event=>{if((event.target as HTMLElement).closest("button,input,select,a"))return;void getCurrentWindow().startDragging().catch(()=>undefined);}}><div className="ai-brand"><span className="ai-brand-mark"><Sparkles size={19}/></span><div><b>YutuGs <span>AI 智能工作台</span></b><small>独立本地 AI 创作与图像编辑工作区</small></div></div>
+    <header className="ai-topbar" data-tauri-drag-region onMouseDown={event=>{if(event.button!==0||(event.target as HTMLElement).closest("button,input,select,a,textarea"))return;void getCurrentWindow().startDragging().catch(()=>undefined);}}><div className="ai-brand"><span className="ai-brand-mark"><Sparkles size={19}/></span><div><b>YutuGs <span>AI 智能工作台</span></b><small>独立本地 AI 创作与图像编辑工作区</small></div></div>
       <div className="ai-top-actions"><span className={`ai-status ${health ? "connected" : ""}`}><i/> {health ? `本地模型服务已连接 · ${health.device.toUpperCase()}` : "本地模型服务未连接"}</span><button className="ai-back" onClick={onBack}><ArrowLeft size={15}/> 返回专业设计工作区</button></div>
     </header>
     <div className="ai-layout"><aside className="ai-sidebar"><div className="ai-section-title">AI 编辑工具</div>
       {tasks.map(({ id, title, detail, icon: Icon }) => <button key={id} className={`ai-task ${task === id ? "selected" : ""}`} onClick={() => { setTask(id); setServiceError(""); }}><span><Icon size={18}/></span><div><b>{title}</b><small>{detail}</small></div></button>)}
       <div className="ai-sidebar-foot"><ShieldCheck size={15}/> 默认本机推理；若修改服务地址，图像会发送到该地址</div>
     </aside>
-    <section className="ai-main"><div className="ai-heading"><div><div className="ai-eyebrow">YUTUGS 本地智能引擎</div><h1>{activeTask.title}</h1><p>{activeTask.detail}。推理由本机模型服务执行。</p></div><button className="ai-settings" onClick={() => setServiceOpen(v => !v)}><Settings2 size={16}/> 本地服务设置</button></div>
+    <section className="ai-main"><div className="ai-heading"><div><div className="ai-eyebrow">YUTUGS AI ENGINE</div><h1>{activeTask.title}</h1><p>{activeTask.detail}。请先手动选择本地部署或网络 API 部署。</p></div><div className="ai-deployment-switch"><button className={deployment === "local" ? "active" : ""} onClick={() => {setDeployment("local");onModeChange?.("local");setServiceError("");setCloudStatus("");}}>本地部署</button><button className={deployment === "cloud" ? "active" : ""} onClick={() => {setDeployment("cloud");onModeChange?.("cloud");setHealth(null);setServiceError("");}}>网络 AI API Key 部署</button><button className="ai-settings" onClick={() => setServiceOpen(v => !v)}><Settings2 size={16}/> 部署设置</button></div></div>
       <div className="ai-work-grid"><section className="ai-card ai-input-card"><div className="ai-card-title">任务参数</div>
         {needsImage && <button className="ai-upload" onClick={() => fileRef.current?.click()}><ImagePlus size={22}/><b>{reference ? reference.name : "选择原始图像"}</b><small>PNG、JPG、WEBP · 默认发送到本机 AI 服务；修改服务地址后将发送到该地址</small></button>}
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => setReference(e.target.files?.[0] || null)}/>
@@ -110,15 +115,15 @@ export default function AiWorkspace({ onBack, onApply }: { onBack: () => void; o
         <div className="ai-parameter-row"><label>推理步数</label><select value={steps} onChange={e => setSteps(e.target.value)}><option value="20">20 · 快速</option><option value="30">30 · 平衡</option><option value="40">40 · 精细</option><option value="50">50 · 高质量</option></select></div>
         {task === "upscale" && <div className="ai-parameter-row"><label>放大倍率</label><select value={scale} onChange={e => setScale(e.target.value)}><option value="2">2 倍</option><option value="4">4 倍</option></select></div>}
         {(task === "generate" || task === "expand") && <><div className="ai-parameter-row"><label>输出宽度</label><input type="number" min="512" max="2048" step="64" value={width} onChange={e => setWidth(e.target.value)}/></div><div className="ai-parameter-row"><label>输出高度</label><input type="number" min="512" max="2048" step="64" value={height} onChange={e => setHeight(e.target.value)}/></div></>}
-        <button className="ai-run" disabled={running || !health} onClick={() => void execute()}>{running ? <LoaderCircle size={17} className="ai-spin"/> : <Sparkles size={17}/>} {running ? `本机推理中 ${progress}%` : `开始 AI ${activeTask.title}`}</button>
+        <button className="ai-run" disabled={running || !deployment || (deployment === "local" && !health) || (deployment === "cloud" && (!cloudApiKey.trim() || !cloudModel.trim() || !cloudBaseUrl.trim()))} onClick={() => void execute()}>{running ? <LoaderCircle size={17} className="ai-spin"/> : <Sparkles size={17}/>} {running ? `${deployment === "cloud" ? "网络 AI" : "本机"}处理中 ${progress}%` : `开始 AI ${activeTask.title}`}</button>
         {running && <div className="ai-progress"><span style={{ width: `${progress}%` }}/></div>}
-        {!health && <div className={`ai-disabled-note ${bootstrapStatus?.stage === "failed" ? "ai-error-note" : ""}`}><AlertCircle size={15}/><span>{bootstrapStatus?.stage === "failed" ? `初始化失败：${bootstrapStatus.error || "未知错误"}。日志：%LOCALAPPDATA%\\YutuGs\\logs\\local-ai-service.log` : bootstrapStatus?.message || serviceError || "正在等待本地 AI 服务启动状态；首次初始化需要下载 Python 环境和运行依赖，请保持网络连接。"}</span></div>}
+        {deployment === null && <div className="ai-disabled-note"><AlertCircle size={15}/><span>请选择部署方式后再执行任务；软件不会自动替你选择。</span></div>}{deployment === "local" && !health && <div className={`ai-disabled-note ${bootstrapStatus?.stage === "failed" ? "ai-error-note" : ""}`}><AlertCircle size={15}/><span>{bootstrapStatus?.stage === "failed" ? `初始化失败：${bootstrapStatus.error || "未知错误"}。日志：%LOCALAPPDATA%\\YutuGs\\logs\\local-ai-service.log` : bootstrapStatus?.message || serviceError || "本地 AI 服务尚未连接。首次启动将准备 Python 环境和模型依赖，请保持网络连接。"}</span></div>}{deployment === "cloud" && <div className="ai-disabled-note"><ShieldCheck size={15}/><span>网络部署：图像与提示词将发送至所配置的第三方 AI 服务。API Key 仅保存在当前工作台内存中，关闭工作台后清除。</span></div>}{serviceError && <div className="ai-disabled-note ai-error-note"><AlertCircle size={15}/><span>{serviceError}</span></div>}
       </section>
       <section className="ai-card ai-preview-card"><div className="ai-card-title">结果预览</div><div className={`ai-preview ${resultUrl ? "has-result" : ""}`}>{resultUrl ? <img src={resultUrl} alt="AI 处理结果"/> : <><div className="ai-preview-icon"><Sparkles size={34}/></div><b>AI 结果将在这里显示</b><span>执行本地模型任务后显示真实结果</span></>}</div>
         {resultUrl && <div className="ai-result-actions"><a href={resultUrl} download={resultName}><Download size={15}/> 导出 PNG</a>{onApply && <button onClick={() => resultBlob && onApply(resultBlob)}>添加到当前文档为新图层</button>}<button onClick={() => { URL.revokeObjectURL(resultUrl); setResultUrl(""); setResultBlob(null); }}>清除预览</button></div>}
-        <div className="ai-result-meta"><Cpu size={14}/> {health ? `运行设备：${health.device} · 已加载模型：${health.loaded_models.length}` : "等待本地模型服务"}</div>
+        <div className="ai-result-meta"><Cpu size={14}/> {deployment === "cloud" ? `网络模型：${cloudModel} · ${cloudStatus || "尚未测试"}` : health ? `运行设备：${health.device} · 已加载模型：${health.loaded_models.length}` : deployment === "local" ? "等待本地模型服务" : "尚未选择部署方式"}</div>
       </section></div>
-      {serviceOpen && <section className="ai-card ai-service-card"><div className="ai-card-title">本地模型服务连接</div><label className="ai-label">服务地址</label><input value={serviceUrl} onChange={e => setServiceUrl(e.target.value)} placeholder="http://127.0.0.1:8765"/><div className="ai-result-actions"><button onClick={() => void refreshHealth()}><RefreshCw size={14}/> 测试连接</button></div><p>默认只连接本机 127.0.0.1。软件会自动准备本地 Python 环境并启动 AI 服务。模型权重在首次执行任务时下载并缓存，图像推理在本地执行。修复、移除和扩展需要黑白蒙版。</p><div className="ai-provider-state">连接状态：<b>{health ? `已连接（${health.device}）` : bootstrapStatus?.stage === "failed" ? "初始化失败" : bootstrapStatus?.message || "正在初始化"}</b></div>{bootstrapStatus?.stage === "failed" && <div className="ai-disabled-note"><AlertCircle size={15}/>{bootstrapStatus.error || serviceError}</div>}</section>}
+      {serviceOpen && <section className="ai-card ai-service-card"><div className="ai-card-title">AI 部署设置</div><div className="ai-deploy-settings"><section><h3>本地部署</h3><label className="ai-label">本地服务地址</label><input value={serviceUrl} onChange={e => setServiceUrl(e.target.value)} placeholder="http://127.0.0.1:8766"/><button onClick={() => {setDeployment("local");onModeChange?.("local");void invoke("start_local_ai_service").then(()=>refreshHealth()).catch(e=>setServiceError(String(e)));}}><RefreshCw size={14}/> 启动并测试本地服务</button><p>模型下载和推理均在本机执行。首次启动会自动准备 Python 环境及依赖。</p><div className="ai-provider-state">状态：<b>{health ? `已连接（${health.device}）` : bootstrapStatus?.message || "尚未连接"}</b></div></section><section><h3>网络 API Key 部署</h3><label className="ai-label">兼容 OpenAI Images API 的基础地址</label><input value={cloudBaseUrl} onChange={e=>setCloudBaseUrl(e.target.value)} placeholder="https://api.openai.com/v1"/><label className="ai-label">图像模型 ID</label><input value={cloudModel} onChange={e=>setCloudModel(e.target.value)} placeholder="gpt-image-1"/><label className="ai-label">API Key（仅当前工作台内存保存）</label><input type="password" autoComplete="off" value={cloudApiKey} onChange={e=>setCloudApiKey(e.target.value)} placeholder="输入服务商提供的 API Key"/><button onClick={async()=>{setDeployment("cloud");onModeChange?.("cloud");setCloudStatus("测试中");try{const base=cloudBaseUrl.replace(/\/$/,"");const response=await fetch(`${base}/models`,{headers:{Authorization:`Bearer ${cloudApiKey}`}});if(!response.ok)throw new Error(`HTTP ${response.status}`);setCloudStatus("API 连接正常");}catch(e){setCloudStatus(`测试失败：${e instanceof Error?e.message:String(e)}`);}}} disabled={!cloudApiKey.trim() || !cloudBaseUrl.trim()}><RefreshCw size={14}/> 测试 API 连接</button><p>需要服务商支持 OpenAI 兼容的 /v1/images/generations 与 /v1/images/edits 接口。不同模型对编辑、蒙版和尺寸参数的支持可能不同。API Key 不会写入配置文件或随项目提交。</p></section></div></section>}
     </section></div>
     <footer className="ai-footer"><span>YUTUGS PHOTO · 本地 AI</span><span>本地模型服务 · 请确认服务地址可信</span><span>{health ? "服务在线" : "服务离线"}</span></footer>
   </main>;
