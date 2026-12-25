@@ -26,6 +26,7 @@ export type VectorObject = BaseObject & {
   kind: 'path' | 'rect' | 'ellipse' | 'text';
   geometry: VectorPath | { x: number; y: number; width: number; height: number } | { x: number; y: number; text: string; fontSize: number; fontFamily: string; fontWeight?: string; fontStyle?: string; letterSpacing?: number };
   fill: Color | null; stroke: Color | null; strokeWidth: number;
+  strokeLinecap?: 'butt' | 'round' | 'square'; strokeLinejoin?: 'miter' | 'round' | 'bevel'; strokeDasharray?: string | null; strokeMiterlimit?: number;
   compositeMode?: 'normal' | 'erase';
   /** Stable spot-ink identifier; the spot plate is exported as a separate vector SVG. */
   spotInkId?: Id | null;
