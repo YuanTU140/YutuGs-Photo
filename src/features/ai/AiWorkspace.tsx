@@ -8,7 +8,7 @@ import "./ai-workspace.css";
 type AiTask = LocalAiTask;
 type BootstrapStatus = { service: string; stage: string; message: string; error?: string; updatedAt?: string };
 const cloudProviders = [
-  {id:"openai",url:"https://api.openai.com/v1",model:"gpt-image-1",protocol:"openai" as const},
+  {id:"openai",url:"https://api.openai.com/v1",model:"gpt-image-2.5-sunburst",protocol:"openai" as const},
   {id:"qwen",url:"https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",model:"qwen-image-3.0-pro",protocol:"qwen" as const},
   {id:"siliconflow",url:"https://api.siliconflow.cn/v1",model:"Qwen/Qwen-Image",protocol:"openai" as const},
   {id:"openrouter",url:"https://openrouter.ai/api/v1",model:"",protocol:"openai" as const},
