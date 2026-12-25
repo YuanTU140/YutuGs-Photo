@@ -170,7 +170,13 @@ async fn request_cloud_ai_image(base_url: String, api_key: String, model: String
     Err("服务未返回图像数据；请确认模型支持 OpenAI 兼容 Images API。".into())
 }
 
-/// Start the local AI service only after the user explicitly selects local deployment.\n#[tauri::command]\nfn start_local_ai_service(app: AppHandle) -> Result<(), String> {\n    launch_local_service(&app, "local-ai-service", 8766)\n}\n\n/// Read the current local AI bootstrap stage written by the PowerShell service launcher.
+/// Start the local AI service only after the user explicitly selects local deployment.
+#[tauri::command]
+fn start_local_ai_service(app: AppHandle) -> Result<(), String> {
+    launch_local_service(&app, "local-ai-service", 8766)
+}
+
+/// Read the current local AI bootstrap stage written by the PowerShell service launcher.
 #[tauri::command]
 fn get_local_ai_bootstrap_status() -> Result<Option<String>, String> {
     let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") else {
@@ -346,7 +352,8 @@ pub fn run() {
         .manage(LocalServiceProcesses::default())
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
-            get_local_ai_bootstrap_status,\n            start_local_ai_service,
+            get_local_ai_bootstrap_status,
+            start_local_ai_service,
             test_cloud_ai_connection,
             request_cloud_ai_image,
             update_workspace_tray,
