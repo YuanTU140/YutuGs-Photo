@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
 import { ArrowLeft, Sparkles, ImagePlus, WandSparkles, Eraser, Expand, ScanFace, Settings2, ShieldCheck, AlertCircle, Download, RefreshCw, Cpu, LoaderCircle } from "lucide-react";
-import { checkLocalAi, DEFAULT_LOCAL_AI_URL, runLocalAi, runCloudAi, type LocalAiHealth, type LocalAiTask } from "./localAiClient";
+import { checkLocalAi, DEFAULT_LOCAL_AI_URL, runLocalAi, type LocalAiHealth, type LocalAiTask } from "./localAiClient";
 import "./ai-workspace.css";
 
 type AiTask = LocalAiTask;
