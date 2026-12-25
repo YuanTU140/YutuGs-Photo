@@ -102,7 +102,7 @@ fn get_native_engine_info() -> NativeEngineInfo {
     }
 }
 
-/// Read the current local AI bootstrap stage written by the PowerShell service launcher.
+/// Start the local AI service only after the user explicitly selects local deployment.\n#[tauri::command]\nfn start_local_ai_service(app: AppHandle) -> Result<(), String> {\n    launch_local_service(&app, "local-ai-service", 8766)\n}\n\n/// Read the current local AI bootstrap stage written by the PowerShell service launcher.
 #[tauri::command]
 fn get_local_ai_bootstrap_status() -> Result<Option<String>, String> {
     let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") else {
@@ -130,6 +130,7 @@ fn update_workspace_tray(app: AppHandle, workspaces: Vec<String>) -> Result<bool
         match workspace.as_str() {
             "packaging-audit" => ports.push(8765_u16),
             "ai-workspace" => ports.push(8766_u16),
+            "ai-workspace-cloud" => {},
             _ => return Err(format!("未知工作台：{workspace}")),
         }
     }
@@ -277,7 +278,7 @@ pub fn run() {
         .manage(LocalServiceProcesses::default())
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
-            get_local_ai_bootstrap_status,
+            get_local_ai_bootstrap_status,\n            start_local_ai_service,
             update_workspace_tray,
             exit_application,
             list_installed_fonts,
@@ -307,7 +308,7 @@ pub fn run() {
                     let _ = splash.close();
                 }
                 // Launch both local APIs silently. Each bootstrapper provisions Python and dependencies on first run.
-                for (name, port) in [("packaging-audit-service", 8765_u16), ("local-ai-service", 8766_u16)] {
+                for (name, port) in [("packaging-audit-service", 8765_u16)] {
                     if let Err(error) = launch_local_service(&handle, name, port) {
                         eprintln!("启动本地服务 {name} 失败：{error}");
                     }
