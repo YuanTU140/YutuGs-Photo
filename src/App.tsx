@@ -370,6 +370,7 @@ ${error instanceof Error ? error.message : String(error)}`);
     setTextEditor({id:object.id,value:'',screenX:screen.x,screenY:screen.y,fontSize,fontFamily,fontWeight,fontStyle,color:activeColor});
   };
   const onPointerDown=(event:React.PointerEvent<HTMLDivElement>)=>{
+    if(event.button===0)lastMoveRef.current=null;
     if(!stageRef.current)return;
     const rect=stageRef.current.getBoundingClientRect(),screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
     const shouldPan=event.button===1||(spacePressed.current&&(event.button===0||event.button===2))||(activeTool==='hand'&&event.button===0);
