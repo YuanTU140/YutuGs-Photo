@@ -395,7 +395,6 @@ ${error instanceof Error ? error.message : String(error)}`);
       const target=selection.objectIds.map(id=>doc.objects[id]).find((o):o is import('./core/model').VectorObject=>Boolean(o&&o.kind==='path'));
       if(target){const geometry=structuredClone(target.geometry as import('./core/model').VectorPath),local=target.projectiveTransform?applyProjective(point,invertProjective(target.projectiveTransform)):point,nodePoint=applyMatrix(local,invertMatrix(target.transform));let best=-1,distance=12/viewport.zoom;geometry.nodes.forEach((node,index)=>{const d=Math.hypot(node.anchor.x-nodePoint.x,node.anchor.y-nodePoint.y);if(d<distance){distance=d;best=index;}});if(best>=0){geometry.nodes[best].inHandle=null;geometry.nodes[best].outHandle=null;geometry.nodes[best].kind='corner';setHistory({type:'command',command:{type:'object.update',id:target.id,patch:{geometry}}});return;}}
     }
-    if(event.button===2){event.preventDefault();return;}
     const additive=event.shiftKey;
     let next:DragState|null=null;
     if(activeTool==='marquee-rect'||activeTool==='marquee-ellipse'){next={kind:'marquee',pointerId:event.pointerId,start:point,current:point,ids:selection.objectIds,initial:{},bounds:null,additive,tool:activeTool};}
@@ -434,7 +433,7 @@ ${error instanceof Error ? error.message : String(error)}`);
       const ids=found.objectIds;
       if(hit&&ids.includes(hit.id)&&!additive){const initial=Object.fromEntries(ids.map(id=>[id,doc.objects[id].transform]));next={kind:event.ctrlKey?'mirror':'move',pointerId:event.pointerId,start:point,current:point,ids,initial,initialProjectives:Object.fromEntries(ids.map(id=>[id,doc.objects[id].projectiveTransform??identityProjective()])),bounds:getSelectionBounds(objects,ids),additive};}
       else if(!hit)next={kind:'marquee',pointerId:event.pointerId,start:point,current:point,ids:selection.objectIds,initial:{},bounds:null,additive};
-    } else if(!next&&(['rect','ellipse','triangle','star'].includes(activeTool))) next={kind:'draw',pointerId:event.pointerId,start:point,current:point,ids:[],initial:{},bounds:null,additive,tool:activeTool};
+    } else if(!next&&(['rect','ellipse','triangle','star','line-segment','arc','spiral','rect-grid','polar-grid'].includes(activeTool))) next={kind:'draw',pointerId:event.pointerId,start:point,current:point,ids:[],initial:{},bounds:null,additive,tool:activeTool};
     if(next){dragRef.current=next;setDrag(next);stageRef.current.setPointerCapture(event.pointerId);}
   };
   const onPointerMove=(event:React.PointerEvent<HTMLDivElement>)=>{
@@ -478,10 +477,63 @@ ${error instanceof Error ? error.message : String(error)}`);
     if(current.kind==='crop'){const x=Math.max(0,Math.min(current.start.x,current.current.x)),y=Math.max(0,Math.min(current.start.y,current.current.y)),width=Math.min(artboard.width-x,Math.abs(current.current.x-current.start.x)),height=Math.min(artboard.height-y,Math.abs(current.current.y-current.start.y));if(width>8&&height>8)setCropSelection({x,y,width,height});}
     if(current.kind==='draw'){
       const x=Math.min(current.start.x,current.current.x),y=Math.min(current.start.y,current.current.y),width=Math.abs(current.current.x-current.start.x),height=Math.abs(current.current.y-current.start.y);
-      if(width>2&&height>2){const layer=doc.layers.find(item=>artboard.layerIds.includes(item.id)&&!item.locked&&item.visible);if(layer){let object:EditorObject;if(current.tool==='rect'||current.tool==='ellipse'){object={id:createId(current.tool),name:current.tool==='rect'?'矩形':'椭圆',kind:current.tool,geometry:{x,y,width,height},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:activeStrokeColor,strokeWidth:2};}else{const isStar=current.tool==='star',count=current.tool==='triangle'?3:isStar?starPoints:current.tool==='polygon'?polygonSides:10;
-          const outer=isStar?Math.max(1,starOuterRadius):Math.min(width,height)/2;
-          const inner=isStar?Math.max(1,Math.min(starInnerRadius,starOuterRadius-0.1)):outer*0.42;
-          const pts=Array.from({length:count*(isStar?2:1)},(_,i)=>{const angle=-Math.PI/2+i*Math.PI/(isStar?count:count)* (isStar?1:2);const r=isStar?(i%2===0?outer:inner):outer;return {x:x+width/2+Math.cos(angle)*r,y:y+height/2+Math.sin(angle)*r};});const nodes=pts.map(anchor=>({anchor,inHandle:null,outHandle:null,kind:'corner' as const}));object={id:createId(current.tool),name:current.tool==='triangle'?'三角形':'星形',kind:'path',geometry:{nodes,segments:[{type:'move' as const,to:0},...nodes.slice(1).map((_,i)=>({type:'line' as const,to:i+1})),{type:'line' as const,to:0}],closed:true,fillRule:'nonzero'},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:activeStrokeColor,strokeWidth:2};}setHistory({type:'command',command:{type:'object.add',object}});setSelection({objectIds:[object.id],activeObjectId:object.id,artboardId:artboard.id});}}
+      const tool=current.tool??'rect';
+      const minSize=tool==='line-segment'?0.5:2;
+      if(Math.hypot(width,height)>minSize){
+        const layer=doc.layers.find(item=>artboard.layerIds.includes(item.id)&&!item.locked&&item.visible);
+        if(layer){
+          let object:EditorObject;
+          if(tool==='rect'||tool==='ellipse'){
+            object={id:createId(tool),name:tool==='rect'?'矩形':'椭圆',kind:tool,geometry:{x,y,width:Math.max(width,1),height:Math.max(height,1)},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:activeStrokeColor,strokeWidth:2};
+          } else {
+            let pts:Point[]=[];
+            let closed=false;
+            let name='矢量路径';
+            if(tool==='line-segment'){pts=[current.start,current.current];name='直线段';}
+            else if(tool==='arc'){
+              const rx=Math.max(1,width/2),ry=Math.max(1,height/2),cx=x+rx,cy=y+ry;
+              pts=Array.from({length:49},(_,i)=>{const a=(-90+i*90/48)*Math.PI/180;return {x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a)};});name='弧形';
+            } else if(tool==='spiral'){
+              const cx=x+width/2,cy=y+height/2,outer=Math.max(1,Math.min(width,height)/2),turns=3.5;
+              pts=Array.from({length:181},(_,i)=>{const t=i/180,a=t*turns*Math.PI*2,r=outer*(1-0.88*t);return {x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r};});name='螺旋线';
+            } else if(tool==='rect-grid'){
+              const rows=5,cols=5;
+              for(let r=0;r<=rows;r++){const yy=y+height*r/rows;pts.push({x,y:yy},{x:x+width,y:yy});}
+              for(let c=0;c<=cols;c++){const xx=x+width*c/cols;pts.push({x:xx,y},{x:xx,y:y+height});}
+              name='矩形网格';
+            } else if(tool==='polar-grid'){
+              const cx=x+width/2,cy=y+height/2,rx=Math.max(1,width/2),ry=Math.max(1,height/2);
+              for(let ring=1;ring<=4;ring++){const scale=ring/4;for(let i=0;i<=96;i++){const a=i/96*Math.PI*2;pts.push({x:cx+Math.cos(a)*rx*scale,y:cy+Math.sin(a)*ry*scale});}}
+              for(let ray=0;ray<16;ray++){const a=ray/16*Math.PI*2;pts.push({x:cx,y:cy},{x:cx+Math.cos(a)*rx,y:cy+Math.sin(a)*ry});}
+              name='极坐标网格';
+            } else {
+              const isStar=tool==='star',count=tool==='triangle'?3:isStar?starPoints:tool==='polygon'?polygonSides:10;
+              const outer=isStar?Math.max(1,starOuterRadius):Math.min(width,height)/2;
+              const inner=isStar?Math.max(1,Math.min(starInnerRadius,starOuterRadius-0.1)):outer*0.42;
+              pts=Array.from({length:count*(isStar?2:1)},(_,i)=>{const angle=-Math.PI/2+i*Math.PI/count*(isStar?1:2),r=isStar?(i%2===0?outer:inner):outer;return {x:x+width/2+Math.cos(angle)*r,y:y+height/2+Math.sin(angle)*r};});
+              closed=true;name=tool==='triangle'?'三角形':isStar?'星形':'多边形';
+            }
+            const nodes=pts.map(anchor=>({anchor,inHandle:null,outHandle:null,kind:'corner' as const}));
+            const segments:import('./core/model').PathSegment[]=[];
+            if(tool==='rect-grid'||tool==='polar-grid'){
+              let cursor=0;
+              if(tool==='rect-grid'){
+                for(let r=0;r<=5;r++){segments.push({type:'move',to:cursor++},{type:'line',to:cursor++});}
+                for(let c=0;c<=5;c++){segments.push({type:'move',to:cursor++},{type:'line',to:cursor++});}
+              } else {
+                for(let ring=0;ring<4;ring++){segments.push({type:'move',to:cursor});for(let i=1;i<=96;i++)segments.push({type:'line',to:cursor+i});cursor+=97;}
+                for(let ray=0;ray<16;ray++){segments.push({type:'move',to:cursor++},{type:'line',to:cursor++});}
+              }
+            } else {
+              segments.push({type:'move',to:0},...nodes.slice(1).map((_,i)=>({type:'line' as const,to:i+1})));
+              if(closed)segments.push({type:'line',to:0});
+            }
+            object={id:createId(tool),name,kind:'path',geometry:{nodes,segments,closed,fillRule:'nonzero'},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:closed?activeColor:null,stroke:activeStrokeColor,strokeWidth:2};
+          }
+          setHistory({type:'command',command:{type:'object.add',object}});
+          setSelection({objectIds:[object.id],activeObjectId:object.id,artboardId:artboard.id});
+        }
+      }
     }
     dragRef.current=null;setDrag(null);setPreviewTransforms({});setPreviewProjectives({});setNodePreview(null);
   };
@@ -991,10 +1043,10 @@ PSD/AI/CDR 原生兼容仍需专用格式解析器。')}],
             ].map((group,index)=><div className="tool-dock-group" key={index}>
               {group.map(item=>{const Icon=item.icon;return <Fragment key={item.key}><button type="button" className={activeTool===item.key?'dock-tool active':'dock-tool'} title={`${item.label} (${item.shortcut})`} aria-label={item.label} aria-pressed={activeTool===item.key} onClick={()=>{setActiveTool(item.key);if(item.key==='polygon'){setPendingShape('polygon');setShapeDialog('polygon');}else if(item.key==='star'){setPendingShape('star');setShapeDialog('star');}else{if(item.key!=='pen'){setPenPoints([]);setPenNodes([]);}}}}>
                 <Icon size={19} strokeWidth={1.8}/><span className="dock-tool-shortcut">{item.shortcut}</span>
-              </button>{item.key==='polygon'&&<button type="button" className="tool-corner-flyout" title="常见图形" aria-label="常见图形" onClick={event=>{event.stopPropagation();setShapeFlyoutOpen(v=>!v);}}>▾</button>}</Fragment>;})}
+              </button>{item.key==='rect'&&<button type="button" className="tool-corner-flyout" title="矩形工具组" aria-label="矩形工具组" onClick={event=>{event.stopPropagation();setShapeFlyoutOpen(v=>!v);}}>▾</button>}{item.key==='polygon'&&<button type="button" className="tool-corner-flyout" title="常见图形" aria-label="常见图形" onClick={event=>{event.stopPropagation();setShapeFlyoutOpen(v=>!v);}}>▾</button>}</Fragment>;})}
             </div>)}
           </div>
-          {shapeFlyoutOpen&&<div className="common-shapes-flyout"><b>常见图形</b>{[{label:'矩形',tool:'rect'},{label:'椭圆',tool:'ellipse'},{label:'三角形',tool:'triangle'},{label:'五边形',tool:'polygon5'},{label:'六边形',tool:'polygon6'},{label:'星形',tool:'star'}].map(item=><button key={item.tool} onClick={()=>{setShapeFlyoutOpen(false);if(item.tool==='star'){setPendingShape('star');setShapeDialog('star');setActiveTool('star');}else if(item.tool==='polygon5'||item.tool==='polygon6'){setPolygonSides(item.tool==='polygon5'?5:6);setPendingShape('polygon');setShapeDialog('polygon');setActiveTool('polygon');}else setActiveTool(item.tool);}}>{item.label}</button>)}</div>}
+          {shapeFlyoutOpen&&<div className="common-shapes-flyout"><b>矩形工具组</b>{[{label:'矩形工具',tool:'rect'},{label:'直线段工具',tool:'line-segment'},{label:'弧形工具',tool:'arc'},{label:'螺旋线工具',tool:'spiral'},{label:'矩形网格工具',tool:'rect-grid'},{label:'极坐标网格工具',tool:'polar-grid'}].map(item=><button key={item.tool} className={activeTool===item.tool?'active':''} onClick={()=>{setShapeFlyoutOpen(false);setActiveTool(item.tool);setPenPoints([]);setPenNodes([]);}}>{item.label}</button>)}</div>}
           <div className="dock-colors dock-colors-ai">
             <div className="dock-color-pair">
               <div className={activeColorTarget==='fill'?'dock-color-target active':'dock-color-target'} title="填充颜色" onPointerDown={()=>setActiveColorTarget('fill')}><ColorPickerControl variant="dock" title="填充颜色" value={activeColor} onChange={color=>applyColorToSelection('fill',color)} onAppearancePickMode={beginAppearancePick} gradient={(selectedObjects[0]&&selectedObjects[0].kind!=='image'?(selectedObjects[0] as import('./core/model').VectorObject).gradient:null)??null} onGradientChange={gradient=>applyGradientToSelection('fill',gradient)}/></div>
