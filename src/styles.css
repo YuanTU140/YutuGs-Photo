@@ -565,3 +565,13 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .gradient-channel-grid>label input[type=range]{grid-column:1/-1;width:100%;min-width:0}
 .gradient-channel-grid>label input[type=number]{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;padding:2px;border:1px solid #c3c8d0;border-radius:3px;background:white;color:#252832;font-size:9px}
 .gradient-color-mode button.selected{background:#565d6b;color:#fff;border-color:#565d6b}
+
+/* Keep the fill/stroke gradient editor inside its existing color popover. */
+.color-picker-gradient-option{margin:6px 0;padding:6px 7px;border:1px solid #c4c9d1;background:#eef0f3;color:#303641;border-radius:3px}
+.color-picker-gradient-option .gradient-control{display:block;width:100%}
+.color-picker-gradient-option .gradient-control>summary{font-size:11px;font-weight:650;cursor:pointer;list-style-position:inside}
+.color-picker-gradient-option .gradient-editor{margin-top:7px}
+/* Property measurements and color values are stacked vertically, never in two columns. */
+.right-panel .selection-info{grid-template-columns:minmax(0,1fr)!important}
+.right-panel .selection-info>span{display:block;min-width:0;width:auto}
+.right-panel .property-unit-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
