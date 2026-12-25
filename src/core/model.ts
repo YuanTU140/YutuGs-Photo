@@ -30,11 +30,11 @@ export type VectorObject = BaseObject & {
   /** Stable spot-ink identifier; the spot plate is exported as a separate vector SVG. */
   spotInkId?: Id | null;
   filter?: { kind: 'gaussian-blur' | 'brightness' | 'hue-rotate'; amount: number } | null;
-  gradient?: { startColor: Color; endColor: Color; angle?: number } | null;
+  gradient?: { startColor: Color; endColor: Color; angle?: number } | null; strokeGradient?: { startColor: Color; endColor: Color; angle?: number } | null;
 };
 export type RasterObject = BaseObject & { kind: 'image'; assetId: Id; x: number; y: number; width: number; height: number };
 export type EditorObject = VectorObject | RasterObject;
-export type Layer = { id: Id; name: string; visible: boolean; locked: boolean; opacity: number; objectIds: Id[]; parentId: Id | null; blendMode: string; kind: 'pixel' | 'vector' | 'adjustment' | 'group' };
+export type Layer = { id: Id; name: string; visible: boolean; locked: boolean; opacity: number; objectIds: Id[]; parentId: Id | null; blendMode: string; fillOpacity?: number; kind: 'pixel' | 'vector' | 'adjustment' | 'group' };
 export type Artboard = { id: Id; name: string; x: number; y: number; width: number; height: number; background: Color | 'transparent'; layerIds: Id[] };
 export type Guide = { id: Id; axis: 'x' | 'y'; position: number; locked?: boolean; visible?: boolean; color?: Color };
 export type RasterAsset = { id: Id; mimeType: string; byteLength: number; contentHash: string; storageKey: string; width: number; height: number; dataUrl?: string };

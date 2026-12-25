@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "YutuGs Studio",
-  "version": "2.0.0-alpha.3",
+  "productName": "YutuGs-Visual Communication",
+  "version": "2.1.0",
   "identifier": "com.yutugs.photo.rebuild",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -13,14 +13,16 @@
     "windows": [
       {
         "label": "main",
-        "title": "YutuGs Studio 2.0",
+        "title": "YutuGs-Visual Communication",
         "width": 1440,
         "height": 900,
         "minWidth": 1100,
         "minHeight": 700,
         "center": true,
         "resizable": true,
-        "visible": true
+        "visible": true,
+        "decorations": false,
+        "titleBarStyle": "Overlay"
       }
     ],
     "security": {
@@ -47,6 +49,10 @@
         "installMode": "currentUser"
       }
     },
-    "resources": []
+    "resources": {
+      "../local-ai-service": "local-ai-service",
+      "../packaging-audit-service": "packaging-audit-service",
+      "../scripts/local-service-bootstrap.ps1": "scripts/local-service-bootstrap.ps1"
+    }
   }
 }

@@ -12,7 +12,7 @@ export type EditorPreferences = {
   grid: boolean;
   gridSpacing: number;
   slices: boolean;
-  theme: 'dark'|'light';
+  theme: 'gray'|'black'|'graywhite'|'white';
   uiScale: number;
   gpu: boolean;
   historyStates: number;
@@ -24,7 +24,7 @@ export type EditorPreferences = {
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   units:'px', nudge:1, smartGuides:true, showAnchors:true, anchorSize:6,
   ligatures:true, fontPreview:true, grid:false, gridSpacing:10, slices:true,
-  theme:'dark', uiScale:100, gpu:true, historyStates:50, autoRecover:true,
+  theme:'black', uiScale:100, gpu:true, historyStates:50, autoRecover:true,
   preserveSvg:true, embedImages:true, richBlack:true
 };
 const sections = [
@@ -47,7 +47,7 @@ export default function PreferencesDialog({open,onClose,onApply}:Props) {
   const check=(key:keyof EditorPreferences,label:string,description?:string)=> <label className="pref-check"><input type="checkbox" checked={Boolean(value[key])} onChange={e=>update(key,e.target.checked as never)}/><span><b>{label}</b>{description&&<small>{description}</small>}</span></label>;
   const number=(key:'nudge'|'anchorSize'|'gridSpacing'|'uiScale'|'historyStates',label:string,min:number,max:number,unit='')=><label className="pref-row"><span>{label}</span><span><input type="number" min={min} max={max} value={value[key]} onChange={e=>update(key,Math.max(min,Math.min(max,Number(e.target.value)||min)) as never)}/>{unit}</span></label>;
   const select=(key:'units'|'theme',label:string,options:{value:string;label:string}[])=><label className="pref-row"><span>{label}</span><select value={value[key]} onChange={e=>update(key,e.target.value as never)}>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
-  return <div className="pref-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><section className="pref-dialog" role="dialog" aria-modal="true" aria-label="首选项"><header className="pref-header"><div><Settings2 size={18}/><b>首选项</b><small>YutuGs-Photo 编辑器设置</small></div><button onClick={onClose} aria-label="关闭"><X size={18}/></button></header><div className="pref-body"><nav className="pref-nav">{sections.map(s=><button key={s.id} className={section===s.id?'active':''} onClick={()=>setSection(s.id)}>{s.label}</button>)}</nav><div className="pref-content"><h2>{sections.find(s=>s.id===section)?.label}</h2>
+  return <div className="pref-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><section className="pref-dialog" role="dialog" aria-modal="true" aria-label="首选项"><header className="pref-header"><div><Settings2 size={18}/><b>首选项</b><small>YutuGs-Visual Communication 编辑器设置</small></div><button onClick={onClose} aria-label="关闭"><X size={18}/></button></header><div className="pref-body"><nav className="pref-nav">{sections.map(s=><button key={s.id} className={section===s.id?'active':''} onClick={()=>setSection(s.id)}>{s.label}</button>)}</nav><div className="pref-content"><h2>{sections.find(s=>s.id===section)?.label}</h2>
     {section==='general'&&<>{number('nudge','键盘微移距离',1,1000,' px')}{check('autoRecover','自动恢复','异常退出后尝试恢复工作文档')}</>}
     {section==='selection'&&<>{check('showAnchors','显示锚点与控制手柄')}{number('anchorSize','锚点显示尺寸',3,16,' px')}</>}
     {section==='type'&&<>{check('fontPreview','字体菜单预览')}{check('ligatures','启用 OpenType 连字')}</>}
@@ -56,7 +56,7 @@ export default function PreferencesDialog({open,onClose,onApply}:Props) {
     {section==='smart'&&check('smartGuides','启用智能参考线','移动对象时显示对齐和间距提示')}
     {section==='slices'&&check('slices','显示切片边界')}
     {section==='ligatures'&&check('ligatures','启用连字替换','使用字体内置的 OpenType ligature 特性')}
-    {section==='ui'&&<>{select('theme','界面主题',[{value:'dark',label:'深色'},{value:'light',label:'浅色'}])}{number('uiScale','界面缩放',80,150,'%')}</>}
+    {section==='ui'&&<>{select('theme','界面主题',[{value:'gray',label:'灰'},{value:'black',label:'黑'},{value:'graywhite',label:'灰白'},{value:'white',label:'白'}])}{number('uiScale','界面缩放',80,150,'%')}</>}
     {section==='performance'&&<>{check('gpu','启用 GPU 加速（可用时）')}{number('historyStates','历史记录状态数',10,500,' 步')}</>}
     {section==='files'&&<>{check('autoRecover','自动恢复文档')}{check('embedImages','将导入图像嵌入 YGS 文档')}</>}
     {section==='clipboard'&&<>{check('preserveSvg','复制时保留 SVG 矢量数据')}{check('embedImages','复制时包含图像数据')}</>}

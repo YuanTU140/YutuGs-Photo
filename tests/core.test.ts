@@ -229,9 +229,11 @@ describe('editable convex vector pathfinder', () => {
     const intersect=booleanPath(a,b,'intersect');expect(pathArea(intersect)).toBeCloseTo(5000);
     const exclude=booleanPath(a,b,'exclude');expect(exclude.segments.filter(segment=>segment.type==='move')).toHaveLength(2);expect(pathArea(exclude)).toBeCloseTo(10000);
   });
-  it('rejects non-convex paths instead of silently generating incorrect geometry',()=>{
+  it('supports simple concave closed paths through triangulated boolean intersection',()=>{
     const a=makeRect('a',0,0,10,10);const b={...makeRect('b',0,0,10,10),kind:'path' as const,geometry:{nodes:[{anchor:{x:0,y:0},inHandle:null,outHandle:null,kind:'corner' as const},{anchor:{x:10,y:0},inHandle:null,outHandle:null,kind:'corner' as const},{anchor:{x:5,y:5},inHandle:null,outHandle:null,kind:'corner' as const},{anchor:{x:10,y:10},inHandle:null,outHandle:null,kind:'corner' as const},{anchor:{x:0,y:10},inHandle:null,outHandle:null,kind:'corner' as const}],segments:[{type:'move' as const,to:0},{type:'line' as const,to:1},{type:'line' as const,to:2},{type:'line' as const,to:3},{type:'line' as const,to:4}],closed:true,fillRule:'nonzero' as const}};
-    expect(()=>booleanPath(a,b,'intersect')).toThrow(/凸/);
+    const intersection=booleanPath(a,b,'intersect');
+    expect(intersection.nodes.length).toBeGreaterThan(3);
+    expect(pathArea(intersection)).toBeCloseTo(75);
   });
 });
 

@@ -5,7 +5,7 @@ import { affineToProjective, multiplyProjective, invertProjective, identityProje
 export type EditorCommand =
   | { type: 'object.add'; object: EditorObject }
   | { type: 'object.delete'; ids: Id[] }
-  | { type: 'object.update'; id: Id; patch: Partial<Pick<import('./model').VectorObject, 'geometry'|'fill'|'stroke'|'strokeWidth'|'opacity'|'name'|'filter'|'compositeMode'|'spotInkId'|'gradient'>> }
+  | { type: 'object.update'; id: Id; patch: Partial<Pick<import('./model').VectorObject, 'geometry'|'fill'|'stroke'|'strokeWidth'|'opacity'|'name'|'filter'|'compositeMode'|'spotInkId'|'gradient'|'strokeGradient'>> }
   | { type: 'object.update.batch'; patches: Array<{ id: Id; patch: Partial<EditorObject> & { spotInkId?: Id | null } }> }
   | { type: 'object.reorder'; id: Id; direction: 'up' | 'down' }
   | { type: 'adjustment.add'; layerId: Id; adjustment: import('./model').Adjustment }
@@ -24,11 +24,12 @@ export type EditorCommand =
   | { type: 'guide.delete'; id: Id }
   | { type: 'guide.clear' }
   | { type: 'layer.add'; layer: Layer; artboardId: Id }
-  | { type: 'layer.update'; id: Id; patch: Partial<Pick<Layer, 'name'|'visible'|'locked'|'opacity'|'blendMode'>> }
+  | { type: 'layer.update'; id: Id; patch: Partial<Pick<Layer, 'name'|'visible'|'locked'|'opacity'|'blendMode'|'fillOpacity'>> }
   | { type: 'layer.reorder'; id: Id; artboardId: Id; toIndex: number }
   | { type: 'layer.delete'; id: Id }
   | { type: 'artboard.add'; artboard: Artboard; layer: Layer }
-  | { type: 'artboard.resize'; id: Id; width: number; height: number };
+  | { type: 'artboard.resize'; id: Id; width: number; height: number }
+  | { type: 'artboard.move'; id: Id; x: number; y: number };
 
 export function reduceDocument(doc: YgsDocument, command: EditorCommand): YgsDocument {
   const next = structuredClone(doc);
@@ -195,6 +196,7 @@ export function reduceDocument(doc: YgsDocument, command: EditorCommand): YgsDoc
       next.layers.push(layer);
       break;
     }
+    case 'artboard.move': { const artboard=next.artboards.find(item=>item.id===command.id); if(!artboard) throw new Error(`Artboard not found: ${command.id}`); if(!Number.isFinite(command.x)||!Number.isFinite(command.y)) throw new Error('Artboard position must be finite'); artboard.x=command.x; artboard.y=command.y; break; }
     case 'artboard.resize': {
       const artboard = next.artboards.find((item) => item.id === command.id);
       if (!artboard) throw new Error(`Artboard not found: ${command.id}`);

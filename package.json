@@ -1,11 +1,11 @@
 {
   "name": "yutugs-photo-rebuild",
   "private": true,
-  "version": "2.0.0-alpha.3",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "npm run check:conflicts && tsc -b && vite build",
+    "build": "node scripts/sync-readme.mjs && npm run check:conflicts && tsc -b && vite build",
     "typecheck": "npm run check:conflicts && tsc -b --pretty false",
     "test": "vitest run",
     "tauri": "tauri",

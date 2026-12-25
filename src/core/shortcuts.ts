@@ -1,4 +1,4 @@
-export type ShortcutAction = 'find' | 'replace' | 'raiseObject' | 'lowerObject' | 'save' | 'undo' | 'undoAlt' | 'redo';
+export type ShortcutAction = 'find' | 'replace' | 'raiseObject' | 'lowerObject' | 'save' | 'undo' | 'redo';
 export type ShortcutBinding = { action: ShortcutAction; label: string; keys: string };
 export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { action: 'find', label: '查找', keys: 'Ctrl+F' },
@@ -7,7 +7,6 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { action: 'lowerObject', label: '对象下移一层', keys: 'Ctrl+PageDown' },
   { action: 'save', label: '保存', keys: 'Ctrl+S' },
   { action: 'undo', label: '撤销', keys: 'Ctrl+Z' },
-  { action: 'undoAlt', label: '撤销 / 返回上一步', keys: 'Alt+Z' },
   { action: 'redo', label: '重做', keys: 'Ctrl+Y' },
 ];
 export function normalizeShortcut(keys: string): string {

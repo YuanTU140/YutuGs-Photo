@@ -1,12 +1,12 @@
-# YutuGs-Photo
+# YutuGs-Visual Communication
 
-**版本：** 2.0.0-alpha.2（开发预览版）  
-**开发分支：** `rust-core-v2-foundation`  
+**版本：** 2.1.0（正式版）  
+**正式发布分支：** `main`  
 **桌面框架：** Tauri 2 + Rust  
 **界面：** React 18 + TypeScript + Vite  
 **目标平台：** Windows 10/11 x64
 
-> YutuGs-Photo 的产品目标是将 Photoshop 风格的像素图像工作流、Illustrator 风格的矢量创作工作流，以及 CorelDRAW 风格的页面排版与印前工作流整合到一个桌面应用中。当前仍处于重构阶段，不代表已达到上述商业软件的完整功能等价。
+> YutuGs-Visual Communication 的产品目标是将 Photoshop 风格的像素图像工作流、Illustrator 风格的矢量创作工作流，以及 CorelDRAW 风格的页面排版与印前工作流整合到一个桌面应用中。当前仍处于重构阶段，不代表已达到上述商业软件的完整功能等价。
 
 ## 项目定位与界面方向
 
@@ -20,25 +20,12 @@
 
 界面与快捷键是工作流融合设计，不复制 Adobe/Corel 的商标、图标、专有资产或受保护界面。快捷键预设、自定义和完整上下文映射仍在开发中。
 
-## 本次版本变更（2.0.0-alpha.2）
+<!-- AUTO-RELEASE-NOTES:START -->
+## 本次版本变更（自动生成）
 
-### 构建与工程
-
-- 修复印前工作区 `PrintColorWorkspace.tsx` 的正则表达式和换行转义语法问题。
-- 修复 PSD 导入代码写入 `sourceFiles`、但 YGS 文档类型未声明该字段造成的 TypeScript 构建失败。
-- 为 YGS 文档增加可选的原始源文件存储字段；YGS 编码/解码以 JSON 序列化，因此会随文档保存。
-- 统一 package、Tauri、Rust app crate、ygs-core crate 和新建文档版本为 `2.0.0-alpha.2`。
-- Windows CI 使用 Windows x64 runner 安装 Rust stable/MSVC target，运行 Rust workspace 测试、TypeScript 检查、Vitest 和 NSIS 安装包构建。
-
-### PSD 图层导入与导出
-
-- 使用 `ag-psd` 读取 PSD 图层树。
-- 可读取的像素图层作为独立图层/图像对象导入；组层级、名称、可见性、锁定状态、不透明度和混合模式字段会映射到 YGS 图层模型。
-- 原始 PSD 文件作为嵌入源文件保存在 YGS 文档中，便于保留源文件数据。
-- PSD 导出会按 YGS 图层/组结构写出多图层 PSD；每个 YGS 图层的当前画面会栅格化到相应 PSD 图层。
-- 导入端设置 250 MB 文件大小上限、512 MB 解码内存上限、画布尺寸/像素数限制、500 层限制及单层尺寸检查。
-
-**PSD 兼容性边界：** 这不是 Photoshop 全部图层语义的无损往返实现。当前 YGS 模型不能完整表达 PSD 的图层蒙版/矢量蒙版、智能对象链接、文字引擎数据、调整层参数、剪贴组、图层效果、通道、16/32 位精度及所有特殊混合模式。上述内容即使存在于嵌入的原始 PSD 中，也不会自动转化为可编辑 YGS 对象；导出新 PSD 时也不能保证完整保留。PSD 读写依赖 ag-psd 的实际支持范围，必须使用真实样本做 Photoshop 往返验收。
+- 版本：2.1.0
+- 本版本功能与修复记录由 `release-notes.json` 在构建时自动同步。
+<!-- AUTO-RELEASE-NOTES:END -->
 
 ## 当前功能状态
 
@@ -91,7 +78,7 @@
 ## 技术架构
 
 ```text
-YutuGs-Photo
+YutuGs-Visual Communication
 ├── Tauri 2 desktop shell
 ├── React 18 + TypeScript workspace
 ├── Rust workspace
@@ -122,7 +109,7 @@ YutuGs-Photo
 4. 安装 NSIS 并安装前端依赖。
 5. 执行 `npm run typecheck`、`npm test`。
 6. 执行 `npx tauri build --bundles nsis`。
-7. 上传 `YutuGs-Photo-2.0.0-alpha.2-Windows-x64-NSIS` 构建产物。
+7. 上传 `YutuGs-Visual-Communication-2.1.0-Windows-x64-NSIS` 构建产物。
 
 - [GitHub Actions](https://github.com/YuanTU140/YutuGs-Photo/actions)
 - [开发分支](https://github.com/YuanTU140/YutuGs-Photo/tree/rust-core-v2-foundation)
@@ -186,4 +173,4 @@ npm run tauri dev
 
 YutuGs-Photo 为独立开发项目，与 Adobe 或 Corel 公司没有隶属、授权或官方合作关系。Photoshop、Illustrator、CorelDRAW 及相关商标归各自权利人所有。
 
-**当前状态：Rust 文档核心、专业工作区和格式适配器持续重构中。开发预览版及未通过安装验收的构建不应直接用于关键生产任务。**
+**当前状态：Rust 文档核心、专业工作区和格式适配器持续迭代。正式版及未通过安装验收的构建不应直接用于关键生产任务。**

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import './print-color.css';
 
 type PrintSettings = { renderingIntent: 'perceptual'|'relative-colorimetric'|'saturation'|'absolute-colorimetric'; blackPointCompensation: boolean; totalInkLimit: number };
@@ -150,7 +151,7 @@ export default function PrintColorWorkspace({ svg, spotInks, fileName, onClose, 
   };
 
   return <div className="print-workspace-backdrop"><section className="print-workspace">
-    <header><div><b>CMYK 色彩管理与印刷分色</b><small>LittleCMS · ICC 色彩管理 · 本地印前服务</small></div><button onClick={onClose}>关闭</button></header>
+    <header data-tauri-drag-region onPointerDown={event=>{if((event.target as HTMLElement).closest("button,input,select,a"))return;void getCurrentWindow().startDragging().catch(()=>undefined);}}><div><b>CMYK 色彩管理与印刷分色</b><small>LittleCMS · ICC 色彩管理 · 本地印前服务</small></div><button onClick={onClose}>关闭</button></header>
     <div className="print-service-row"><span className={online ? 'service-dot online' : 'service-dot'} />{online ? '本地印前服务已连接' : '本地印前服务未连接'}<input value={service} onChange={e => setService(e.target.value)} aria-label="本地印前服务地址"/><button onClick={() => void checkService()}>检查连接</button></div>
 
     <div className="print-profile-block">
