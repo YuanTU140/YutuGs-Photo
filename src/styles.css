@@ -631,3 +631,21 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 
 /* Illustrator-inspired vector stroke controls */
 .controlbar{position:relative}.stroke-panel-trigger{border:1px solid #596477;background:#303846;color:#e5eaf2;border-radius:4px;padding:4px 8px;white-space:nowrap}.stroke-panel-trigger.active{background:#4c3d70;border-color:#9b82db}.stroke-panel-popover{position:absolute;z-index:120;top:calc(100% + 6px);left:58%;width:270px;max-height:min(72vh,620px);overflow:auto;padding:12px;background:#252b35;border:1px solid #586477;border-radius:8px;box-shadow:0 14px 36px #0009;display:flex;flex-direction:column;gap:9px;color:#e5eaf2}.stroke-panel-popover>b{font-size:12px;color:#fff}.stroke-panel-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#c4ccda}.stroke-panel-popover input,.stroke-panel-popover select{min-width:110px;max-width:145px;background:#171c23;border:1px solid #4b5667;border-radius:4px;color:#f1f4f8;padding:4px}.stroke-panel-row{display:flex;gap:10px}.stroke-panel-divider{height:1px;background:#424b59;margin:2px 0}.stroke-panel-popover small{font-size:10px;color:#9ba7b8;line-height:1.4}.stroke-brush-presets{display:flex;gap:5px}.stroke-brush-presets button{flex:1;background:#333c49;border:1px solid #515e70;border-radius:4px;color:#e5eaf2;padding:5px 2px;font-size:10px}.stroke-brush-presets button:hover{background:#4a3b6e;border-color:#9279d0}
+
+
+/* Fix dock tool cell layout and keep flyouts above the artboard. */
+.tool-dock{overflow:visible!important}
+.tool-dock-scroll{overflow-x:visible;overflow-y:auto}
+.tool-dock-group{grid-template-columns:repeat(2,minmax(0,32px));justify-content:center;column-gap:4px;row-gap:3px}
+.dock-tool-cell{position:relative;width:32px;height:31px;min-width:32px;min-height:31px;display:block;overflow:visible}
+.dock-tool-cell>.dock-tool{position:relative;width:32px;height:31px;margin:0;justify-self:stretch}
+.dock-tool-cell>.tool-corner-flyout{position:absolute;z-index:5;right:-2px;top:-2px;width:12px;height:12px;margin:0;padding:0;display:grid;place-items:center;border:1px solid #788397;border-radius:3px;background:#303846;color:#fff;font-size:9px;line-height:9px;cursor:pointer}
+.dock-tool-cell>.tool-corner-flyout:hover{background:#6a55a0;border-color:#b7a2ef}
+.common-shapes-flyout{z-index:10000;min-width:158px;max-width:min(240px,calc(100vw - 100px));max-height:min(70vh,520px);overflow:auto}
+.common-shapes-flyout.rectangle-tools-flyout{left:76px;top:135px}
+.common-shapes-flyout.common-tools-flyout{left:76px;top:84px}
+.common-shapes-flyout button{white-space:nowrap}
+
+/* The control bar is horizontally scrollable; render the stroke panel in a body portal
+   so its popover cannot be clipped by overflow or covered by the artboard. */
+.stroke-panel-popover{z-index:20000;width:270px;max-width:calc(100vw - 16px);max-height:min(72vh,620px);box-sizing:border-box;pointer-events:auto}
