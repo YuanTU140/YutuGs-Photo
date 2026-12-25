@@ -1,13 +1,14 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import GradientFillControl, {type GradientValue} from './GradientFillControl';
 import {createPortal} from 'react-dom';
-type Props={value:string;onChange:(value:string)=>void;title?:string;variant?:'toolbar'|'dock'};
+type Props={value:string;onChange:(value:string)=>void;title?:string;variant?:'toolbar'|'dock';gradient?:GradientValue|null;onGradientChange?:(value:GradientValue|null)=>void};
 const clamp=(n:number,max=100)=>Math.max(0,Math.min(max,Math.round(Number.isFinite(n)?n:0)));
 function rgb(hexValue:string){const h=(hexValue==='none'?'#000000':hexValue).replace('#','').padEnd(6,'0');return [parseInt(h.slice(0,2),16)||0,parseInt(h.slice(2,4),16)||0,parseInt(h.slice(4,6),16)||0];}
 function hex(r:number,g:number,b:number){return '#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('').toUpperCase();}
 function toCmyk(value:string){const [r,g,b]=rgb(value).map(v=>v/255),k=1-Math.max(r,g,b);if(k>=.999)return [0,0,0,100];return [clamp((1-r-k)/(1-k)*100),clamp((1-g-k)/(1-k)*100),clamp((1-b-k)/(1-k)*100),clamp(k*100)];}
 function fromCmyk(c:number,m:number,y:number,k:number){const C=clamp(c)/100,M=clamp(m)/100,Y=clamp(y)/100,K=clamp(k)/100;return hex(255*(1-C)*(1-K),255*(1-M)*(1-K),255*(1-Y)*(1-K));}
 const palette=['#000000','#404040','#808080','#C0C0C0','#FFFFFF','#7F1D1D','#DC2626','#F97316','#F59E0B','#FDE047','#84CC16','#16A34A','#0D9488','#06B6D4','#2563EB','#4F46E5','#7C3AED','#C026D3','#DB2777','#F9A8D4','#78350F','#A16207','#65A30D','#166534','#155E75','#1E40AF','#5B21B6','#9D174D'];
-export default function ColorPickerControl({value,onChange,title='前景色',variant='toolbar'}:Props){
+export default function ColorPickerControl({value,onChange,title='前景色',variant='toolbar',gradient,onGradientChange}:Props){
  const [open,setOpen]=useState(false),[mode,setMode]=useState<'RGB'|'CMYK'>('RGB'),[customColors,setCustomColors]=useState<string[]>([]);
  const triggerRef=useRef<HTMLButtonElement|null>(null),popoverRef=useRef<HTMLDivElement|null>(null);
  const [popupStyle,setPopupStyle]=useState<React.CSSProperties>({});
@@ -20,6 +21,7 @@ export default function ColorPickerControl({value,onChange,title='前景色',var
   {open&&createPortal(<div ref={popoverRef} style={popupStyle} className="color-picker-popover color-picker-popover-portal" role="dialog" aria-label={title+'颜色选择器'} onPointerDown={e=>e.stopPropagation()}>
    <div className="color-picker-preview"><i className={value==='none'?'is-none':''} style={{background:shown}}/><code>{value==='none'?'无颜色':value.toUpperCase()}</code><button type="button" onClick={()=>setOpen(false)}>完成</button></div>
    <div className="color-picker-actions"><button type="button" className="color-none-option" onClick={()=>onChange('none')}><span>／</span> 无颜色</button><button type="button" onClick={()=>onChange('#000000')}>默认黑色</button><button type="button" onClick={()=>onChange('#FFFFFF')}>默认白色</button></div>
+    {onGradientChange&&<div className="color-picker-gradient-option"><GradientFillControl title={title.replace('颜色','')} value={gradient??null} onChange={onGradientChange}/></div>}
    <div className="color-picker-palette" aria-label="标准色板">{palette.map(color=><button key={color} type="button" title={color} style={{background:color}} onClick={()=>onChange(color)}/>)}</div>
    {customColors.length>0&&<div className="color-picker-custom-swatches">{customColors.map(color=><button key={color} title={color} style={{background:color}} onClick={()=>onChange(color)}/>)}</div>}
    <div className="color-picker-modes"><button type="button" className={mode==='RGB'?'active':''} onClick={()=>setMode('RGB')}>RGB 模式</button><button type="button" className={mode==='CMYK'?'active':''} onClick={()=>setMode('CMYK')}>CMYK 印刷模式</button></div>
