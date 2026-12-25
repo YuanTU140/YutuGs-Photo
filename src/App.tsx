@@ -131,8 +131,9 @@ export default function App() {
   const [findIncludeText, setFindIncludeText] = useState(true);
   const [findMatches, setFindMatches] = useState<ReturnType<typeof findInDocument>>([]);
   const [findIndex, setFindIndex] = useState(-1);
-  const [shortcutBindings, setShortcutBindings] = useState<ShortcutBinding[]>(DEFAULT_SHORTCUTS);
+  const [shortcutBindings, setShortcutBindings] = useState<ShortcutBinding[]>(()=>{try{const saved=window.localStorage.getItem('yutugs-shortcut-bindings-v1');if(saved){const parsed=JSON.parse(saved) as ShortcutBinding[];if(Array.isArray(parsed)&&parsed.every(item=>item&&typeof item.action==='string'&&typeof item.keys==='string'&&typeof item.label==='string'))return parsed;}}catch{/* Ignore invalid or unavailable local settings. */}return DEFAULT_SHORTCUTS;});
   const [shortcutSettingsOpen, setShortcutSettingsOpen] = useState(false);
+  useEffect(()=>{try{window.localStorage.setItem('yutugs-shortcut-bindings-v1',JSON.stringify(shortcutBindings));}catch{/* Browser storage may be disabled; shortcuts remain active for this session. */}},[shortcutBindings]);
   const [preferencesOpen,setPreferencesOpen]=useState(false);
   const [polygonPoints,setPolygonPoints]=useState<Point[]>([]);
   const [shapeDialog,setShapeDialog]=useState<'polygon'|'star'|null>(null);
