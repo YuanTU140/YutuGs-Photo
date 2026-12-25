@@ -13,7 +13,6 @@ export default function GradientFillControl({title,value,onChange,onAppearancePi
  const gradient=value??{startColor:'#8d6bea',endColor:'#ffffff',angle:0};
  const [mode,setMode]=useState<'RGB'|'CMYK'>('RGB');
  const [start,end]=[gradient.startColor,gradient.endColor];
- const eyedropper=async(which:'startColor'|'endColor')=>{const EyeDropperCtor=(window as any).EyeDropper;if(!EyeDropperCtor){window.alert('当前系统暂不支持屏幕吸管，请使用颜色选择器。');return;}try{const result=await new EyeDropperCtor().open();onChange({...gradient,[which]:result.sRGBHex});}catch{}};
  const startCmyk=useMemo(()=>toCmyk(start),[start]),endCmyk=useMemo(()=>toCmyk(end),[end]);
  const editCmyk=(which:'startColor'|'endColor',channels:number[])=>onChange({...gradient,[which]:fromCmyk(channels[0],channels[1],channels[2],channels[3])});
  return <details className="gradient-control"><summary>{title}渐变填充</summary><div className="gradient-editor">
