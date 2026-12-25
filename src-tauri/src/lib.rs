@@ -102,6 +102,72 @@ fn get_native_engine_info() -> NativeEngineInfo {
     }
 }
 
+/// Test a user-supplied OpenAI-compatible API endpoint without persisting its key.
+#[tauri::command]
+async fn test_cloud_ai_connection(base_url: String, api_key: String) -> Result<String, String> {
+    let root = base_url.trim().trim_end_matches('/');
+    let url = if root.ends_with("/v1") { format!("{root}/models") } else { format!("{root}/v1/models") };
+    let response = reqwest::Client::new().get(url).bearer_auth(api_key).send().await
+        .map_err(|error| format!("API 连接失败：{error}"))?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let detail = response.text().await.unwrap_or_default();
+        return Err(format!("API 返回 HTTP {status}：{}", detail.chars().take(500).collect::<String>()));
+    }
+    Ok("API 连接正常（模型列表接口可访问）".into())
+}
+
+/// Send image requests through native HTTP to avoid browser CORS restrictions. API keys are not persisted.
+#[tauri::command]
+async fn request_cloud_ai_image(base_url: String, api_key: String, model: String, task: String, prompt: String, negative_prompt: String, width: u32, height: u32, scale: u32, image_bytes: Vec<u8>, image_name: String, mask_bytes: Vec<u8>, mask_name: String) -> Result<Vec<u8>, String> {
+    use reqwest::multipart::{Form, Part};
+    let base = base_url.trim().trim_end_matches('/');
+    let root = if base.ends_with("/v1") { base.to_string() } else { format!("{base}/v1") };
+    let client = reqwest::Client::new();
+    let response = if task == "generate" {
+        client.post(format!("{root}/images/generations")).bearer_auth(&api_key).json(&serde_json::json!({
+            "model": model, "prompt": prompt, "size": format!("{width}x{height}"), "n": 1
+        })).send().await
+    } else {
+        if image_bytes.is_empty() { return Err("网络 AI 图像编辑任务需要原始图像。".into()); }
+        let task_prompt = if prompt.trim().is_empty() {
+            match task.as_str() {
+                "repair" => "Restore the damaged image while preserving its original composition and details.",
+                "remove" => "Remove the masked object and seamlessly reconstruct the background.",
+                "expand" => "Extend the image naturally beyond its current borders.",
+                "upscale" => "Upscale and enhance fine details while preserving the original appearance.",
+                _ => return Err("不支持的网络 AI 任务。".into())
+            }.to_string()
+        } else { prompt.clone() };
+        let final_prompt = if negative_prompt.trim().is_empty() { task_prompt } else { format!("{task_prompt} Avoid: {negative_prompt}") };
+        let image = Part::bytes(image_bytes).file_name(image_name).mime_str("application/octet-stream").map_err(|e| e.to_string())?;
+        let mut form = Form::new().text("model", model).text("prompt", final_prompt).text("size", format!("{width}x{height}")).part("image", image);
+        if !mask_bytes.is_empty() && (task == "repair" || task == "remove") {
+            let mask = Part::bytes(mask_bytes).file_name(mask_name).mime_str("application/octet-stream").map_err(|e| e.to_string())?;
+            form = form.part("mask", mask);
+        }
+        if task == "upscale" { form = form.text("scale", scale.to_string()); }
+        client.post(format!("{root}/images/edits")).bearer_auth(&api_key).multipart(form).send().await
+    }.map_err(|error| format!("网络 AI 请求失败：{error}"))?;
+    let status = response.status();
+    let body = response.bytes().await.map_err(|error| format!("读取网络 AI 响应失败：{error}"))?;
+    if !status.is_success() {
+        let detail = String::from_utf8_lossy(&body);
+        return Err(format!("网络 AI 返回 HTTP {status}：{}", detail.chars().take(800).collect::<String>()));
+    }
+    let payload: serde_json::Value = serde_json::from_slice(&body).map_err(|error| format!("网络 AI 响应不是有效 JSON：{error}"))?;
+    if let Some(encoded) = payload["data"][0]["b64_json"].as_str() {
+        use base64::Engine;
+        return base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|error| format!("解码 AI 图像失败：{error}"));
+    }
+    if let Some(image_url) = payload["data"][0]["url"].as_str() {
+        let image_response = client.get(image_url).send().await.map_err(|error| format!("下载 AI 结果图像失败：{error}"))?;
+        if !image_response.status().is_success() { return Err(format!("下载 AI 结果图像失败：HTTP {}", image_response.status())); }
+        return image_response.bytes().await.map(|bytes| bytes.to_vec()).map_err(|error| format!("读取 AI 结果图像失败：{error}"));
+    }
+    Err("服务未返回图像数据；请确认模型支持 OpenAI 兼容 Images API。".into())
+}
+
 /// Start the local AI service only after the user explicitly selects local deployment.\n#[tauri::command]\nfn start_local_ai_service(app: AppHandle) -> Result<(), String> {\n    launch_local_service(&app, "local-ai-service", 8766)\n}\n\n/// Read the current local AI bootstrap stage written by the PowerShell service launcher.
 #[tauri::command]
 fn get_local_ai_bootstrap_status() -> Result<Option<String>, String> {
@@ -139,7 +205,7 @@ fn update_workspace_tray(app: AppHandle, workspaces: Vec<String>) -> Result<bool
         return Err("系统任务栏状态图标尚未初始化".into());
     };
 
-    if ports.is_empty() {
+    if workspaces.is_empty() {
         tray.set_visible(false).map_err(|error| error.to_string())?;
         return Ok(false);
     }
@@ -279,6 +345,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
             get_local_ai_bootstrap_status,\n            start_local_ai_service,
+            test_cloud_ai_connection,
+            request_cloud_ai_image,
             update_workspace_tray,
             exit_application,
             list_installed_fonts,
