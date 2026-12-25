@@ -140,10 +140,12 @@ async fn request_cloud_ai_image(base_url: String, api_key: String, model: String
             }.to_string()
         } else { prompt.clone() };
         let final_prompt = if negative_prompt.trim().is_empty() { task_prompt } else { format!("{task_prompt} Avoid: {negative_prompt}") };
-        let image = Part::bytes(image_bytes).file_name(image_name).mime_str("application/octet-stream").map_err(|e| e.to_string())?;
+        let image_mime = if image_name.to_ascii_lowercase().ends_with(".png") { "image/png" } else if image_name.to_ascii_lowercase().ends_with(".webp") { "image/webp" } else { "image/jpeg" };
+        let image = Part::bytes(image_bytes).file_name(image_name).mime_str(image_mime).map_err(|e| e.to_string())?;
         let mut form = Form::new().text("model", model).text("prompt", final_prompt).text("size", format!("{width}x{height}")).part("image", image);
         if !mask_bytes.is_empty() && (task == "repair" || task == "remove") {
-            let mask = Part::bytes(mask_bytes).file_name(mask_name).mime_str("application/octet-stream").map_err(|e| e.to_string())?;
+            let mask_mime = if mask_name.to_ascii_lowercase().ends_with(".png") { "image/png" } else if mask_name.to_ascii_lowercase().ends_with(".webp") { "image/webp" } else { "image/jpeg" };
+            let mask = Part::bytes(mask_bytes).file_name(mask_name).mime_str(mask_mime).map_err(|e| e.to_string())?;
             form = form.part("mask", mask);
         }
         if task == "upscale" { form = form.text("scale", scale.to_string()); }
