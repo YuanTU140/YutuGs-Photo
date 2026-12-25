@@ -7,6 +7,14 @@ import "./ai-workspace.css";
 
 type AiTask = LocalAiTask;
 type BootstrapStatus = { service: string; stage: string; message: string; error?: string; updatedAt?: string };
+const cloudProviders = [
+  {id:"openai",url:"https://api.openai.com/v1",model:"gpt-image-1",protocol:"openai" as const},
+  {id:"qwen",url:"https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",model:"qwen-image-3.0-pro",protocol:"qwen" as const},
+  {id:"siliconflow",url:"https://api.siliconflow.cn/v1",model:"Qwen/Qwen-Image",protocol:"openai" as const},
+  {id:"openrouter",url:"https://openrouter.ai/api/v1",model:"",protocol:"openai" as const},
+  {id:"custom",url:"",model:"",protocol:"openai" as const},
+];
+
 const tasks: { id: AiTask; title: string; detail: string; icon: typeof Sparkles }[] = [
   { id: "repair", title: "图像修复", detail: "根据蒙版修复划痕、污损、破损与老照片缺陷", icon: WandSparkles },
   { id: "remove", title: "智能移除", detail: "移除蒙版区域对象并智能补全背景", icon: Eraser },
@@ -18,6 +26,8 @@ const tasks: { id: AiTask; title: string; detail: string; icon: typeof Sparkles 
 export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack: () => void; onApply?: (image: Blob) => void; onModeChange?: (mode: "local" | "cloud") => void }) {
   const [task, setTask] = useState<AiTask>("generate");
   const [deployment, setDeployment] = useState<"local" | "cloud" | null>(null);
+  const [cloudProvider, setCloudProvider] = useState("openai");
+  const [cloudProtocol, setCloudProtocol] = useState<"openai" | "qwen">("openai");
   const [cloudBaseUrl, setCloudBaseUrl] = useState("https://api.openai.com/v1");
   const [cloudModel, setCloudModel] = useState("gpt-image-1");
   const [cloudApiKey, setCloudApiKey] = useState("");
@@ -102,7 +112,7 @@ export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack:
         blob = await runLocalAi(task, { image: reference, mask, prompt, negativePrompt, steps: Number(steps), scale: Number(scale), width: Number(width), height: Number(height) }, serviceUrl, setProgress);
       } else {
         const bytes = await invoke<number[]>("request_cloud_ai_image", {
-          baseUrl: cloudBaseUrl, apiKey: cloudApiKey, model: cloudModel, task, prompt, negativePrompt,
+          baseUrl: cloudBaseUrl, apiKey: cloudApiKey, model: cloudModel, provider: cloudProtocol, task, prompt, negativePrompt,
           width: Number(width), height: Number(height), scale: Number(scale),
           imageBytes: reference ? Array.from(new Uint8Array(await reference.arrayBuffer())) : [],
           imageName: reference?.name || "input.png",
@@ -147,7 +157,7 @@ export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack:
         {resultUrl && <div className="ai-result-actions"><a href={resultUrl} download={resultName}><Download size={15}/> 导出 PNG</a>{onApply && <button onClick={() => resultBlob && onApply(resultBlob)}>添加到当前文档为新图层</button>}<button onClick={() => { URL.revokeObjectURL(resultUrl); setResultUrl(""); setResultBlob(null); }}>清除预览</button></div>}
         <div className="ai-result-meta"><Cpu size={14}/> {deployment === "cloud" ? `网络模型：${cloudModel} · ${cloudStatus || "尚未测试"}` : health ? `运行设备：${health.device} · 已加载模型：${health.loaded_models.length}` : deployment === "local" ? "等待本地模型服务" : "尚未选择部署方式"}</div>
       </section></div>
-      {serviceOpen && <section className="ai-card ai-service-card"><div className="ai-card-title">AI 部署设置</div><div className="ai-deploy-settings"><section><h3>本地部署</h3><label className="ai-label">本地服务地址</label><input value={serviceUrl} onChange={e => setServiceUrl(e.target.value)} placeholder="http://127.0.0.1:8766"/><button onClick={() => {setDeployment("local");onModeChange?.("local");void invoke("start_local_ai_service").then(()=>refreshHealth()).catch(e=>setServiceError(String(e)));}}><RefreshCw size={14}/> 启动并测试本地服务</button><p>模型下载和推理均在本机执行。首次启动会自动准备 Python 环境及依赖。</p><div className="ai-provider-state">状态：<b>{health ? `已连接（${health.device}）` : bootstrapStatus?.message || "尚未连接"}</b></div></section><section><h3>网络 API Key 部署</h3><label className="ai-label">兼容 OpenAI Images API 的基础地址</label><input value={cloudBaseUrl} onChange={e=>setCloudBaseUrl(e.target.value)} placeholder="https://api.openai.com/v1"/><label className="ai-label">图像模型 ID</label><input value={cloudModel} onChange={e=>setCloudModel(e.target.value)} placeholder="gpt-image-1"/><label className="ai-label">API Key（仅当前工作台内存保存）</label><input type="password" autoComplete="off" value={cloudApiKey} onChange={e=>setCloudApiKey(e.target.value)} placeholder="输入服务商提供的 API Key"/><button onClick={async()=>{setDeployment("cloud");onModeChange?.("cloud");setCloudStatus("测试中");try{const response=await invoke<string>("test_cloud_ai_connection",{baseUrl:cloudBaseUrl,apiKey:cloudApiKey});setCloudStatus(response || "API 连接正常");}catch(e){setCloudStatus(`测试失败：${e instanceof Error?e.message:String(e)}`);}}} disabled={!cloudApiKey.trim() || !cloudBaseUrl.trim()}><RefreshCw size={14}/> 测试 API 连接</button><p>需要服务商支持 OpenAI 兼容的 /v1/images/generations 与 /v1/images/edits 接口。不同模型对编辑、蒙版和尺寸参数的支持可能不同。API Key 不会写入配置文件或随项目提交。</p></section></div></section>}
+      {serviceOpen && <section className="ai-card ai-service-card"><div className="ai-card-title">AI 部署设置</div><div className="ai-deploy-settings"><section><h3>本地部署</h3><label className="ai-label">本地服务地址</label><input value={serviceUrl} onChange={e => setServiceUrl(e.target.value)} placeholder="http://127.0.0.1:8766"/><button onClick={() => {setDeployment("local");onModeChange?.("local");void invoke("start_local_ai_service").then(()=>refreshHealth()).catch(e=>setServiceError(String(e)));}}><RefreshCw size={14}/> 启动并测试本地服务</button><p>模型下载和推理均在本机执行。首次启动会自动准备 Python 环境及依赖。</p><div className="ai-provider-state">状态：<b>{health ? `已连接（${health.device}）` : bootstrapStatus?.message || "尚未连接"}</b></div></section><section><h3>网络 API Key 部署</h3><label className="ai-label">模型服务商</label><select value={cloudProvider} onChange={e=>{const id=e.target.value;setCloudProvider(id);const preset=cloudProviders.find(item=>item.id===id);if(preset){setCloudBaseUrl(preset.url);setCloudModel(preset.model);setCloudProtocol(preset.protocol);setCloudStatus("");}}}><option value="openai">OpenAI（国际）</option><option value="qwen">阿里云百炼 · 通义万相（国内）</option><option value="siliconflow">硅基流动 SiliconFlow（国内）</option><option value="openrouter">OpenRouter（国际聚合）</option><option value="custom">自定义 OpenAI 兼容服务</option></select><label className="ai-label">API 基础地址（可修改）</label><input value={cloudBaseUrl} onChange={e=>setCloudBaseUrl(e.target.value)} placeholder="https://api.openai.com/v1"/><label className="ai-label">图像模型 ID</label><input value={cloudModel} onChange={e=>setCloudModel(e.target.value)} placeholder="gpt-image-1"/><label className="ai-label">API Key（仅当前工作台内存保存）</label><input type="password" autoComplete="off" value={cloudApiKey} onChange={e=>setCloudApiKey(e.target.value)} placeholder="输入服务商提供的 API Key"/><button onClick={async()=>{setDeployment("cloud");onModeChange?.("cloud");setCloudStatus("测试中");try{const response=await invoke<string>("test_cloud_ai_connection",{baseUrl:cloudBaseUrl,apiKey:cloudApiKey});setCloudStatus(response || "API 连接正常");}catch(e){setCloudStatus(`测试失败：${e instanceof Error?e.message:String(e)}`);}}} disabled={!cloudApiKey.trim() || !cloudBaseUrl.trim()}><RefreshCw size={14}/> 测试 API 连接</button><p>支持 OpenAI Images 兼容接口的服务可直接接入。通义万相使用专用图像生成协议；当前兼容接口不支持蒙版和 /images/edits。文本聊天模型不能直接执行图像生成，必须选择服务商提供的图像模型。API Key 仅保存在当前工作台内存，不写入配置文件或 EXE。</p></section></div></section>}
     </section></div>
     <footer className="ai-footer"><span>YUTUGS PHOTO · 本地 AI</span><span>本地模型服务 · 请确认服务地址可信</span><span>{health ? "服务在线" : "服务离线"}</span></footer>
   </main>;
