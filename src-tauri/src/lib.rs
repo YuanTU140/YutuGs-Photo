@@ -119,12 +119,25 @@ async fn test_cloud_ai_connection(base_url: String, api_key: String) -> Result<S
 
 /// Send image requests through native HTTP to avoid browser CORS restrictions. API keys are not persisted.
 #[tauri::command]
-async fn request_cloud_ai_image(base_url: String, api_key: String, model: String, task: String, prompt: String, negative_prompt: String, width: u32, height: u32, scale: u32, image_bytes: Vec<u8>, image_name: String, mask_bytes: Vec<u8>, mask_name: String) -> Result<Vec<u8>, String> {
+async fn request_cloud_ai_image(base_url: String, api_key: String, model: String, provider: String, task: String, prompt: String, negative_prompt: String, width: u32, height: u32, scale: u32, image_bytes: Vec<u8>, image_name: String, mask_bytes: Vec<u8>, mask_name: String) -> Result<Vec<u8>, String> {
     use reqwest::multipart::{Form, Part};
     let base = base_url.trim().trim_end_matches('/');
     let root = if base.ends_with("/v1") { base.to_string() } else { format!("{base}/v1") };
     let client = reqwest::Client::new();
-    let response = if task == "generate" {
+    let response = if provider == "qwen" {
+        if !mask_bytes.is_empty() {
+            return Err("通义万相 OpenAI 兼容图像接口当前不支持蒙版；请移除蒙版后使用图生图，或切换支持蒙版的服务商。".into());
+        }
+        let prompt_text = if negative_prompt.trim().is_empty() { prompt.clone() } else { format!("{prompt}。避免出现：{negative_prompt}") };
+        let mut body = serde_json::json!({"model":model,"prompt":prompt_text,"size":format!("{width}x{height}"),"n":1,"response_format":"b64_json"});
+        if !image_bytes.is_empty() {
+            use base64::Engine;
+            let mime = if image_name.to_ascii_lowercase().ends_with(".png") { "image/png" } else if image_name.to_ascii_lowercase().ends_with(".webp") { "image/webp" } else { "image/jpeg" };
+            let encoded = base64::engine::general_purpose::STANDARD.encode(&image_bytes);
+            body["image"] = serde_json::Value::String(format!("data:{mime};base64,{encoded}"));
+        }
+        client.post(format!("{root}/images/generations")).bearer_auth(&api_key).json(&body).send().await
+    } else if task == "generate" {
         client.post(format!("{root}/images/generations")).bearer_auth(&api_key).json(&serde_json::json!({
             "model": model, "prompt": prompt, "size": format!("{width}x{height}"), "n": 1
         })).send().await
