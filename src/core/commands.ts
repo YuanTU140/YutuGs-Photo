@@ -5,7 +5,7 @@ import { affineToProjective, multiplyProjective, invertProjective, identityProje
 export type EditorCommand =
   | { type: 'object.add'; object: EditorObject }
   | { type: 'object.delete'; ids: Id[] }
-  | { type: 'object.update'; id: Id; patch: Partial<Pick<import('./model').VectorObject, 'geometry'|'fill'|'stroke'|'strokeWidth'|'opacity'|'name'|'filter'|'compositeMode'|'spotInkId'|'gradient'|'strokeGradient'>> }
+  | { type: 'object.update'; id: Id; patch: Partial<Pick<import('./model').VectorObject, 'geometry'|'fill'|'stroke'|'strokeWidth'|'strokeLinecap'|'strokeLinejoin'|'strokeDasharray'|'strokeMiterlimit'|'opacity'|'name'|'filter'|'compositeMode'|'spotInkId'|'gradient'|'strokeGradient'>> }
   | { type: 'object.update.batch'; patches: Array<{ id: Id; patch: Partial<EditorObject> & { spotInkId?: Id | null } }> }
   | { type: 'object.reorder'; id: Id; direction: 'up' | 'down' }
   | { type: 'adjustment.add'; layerId: Id; adjustment: import('./model').Adjustment }
