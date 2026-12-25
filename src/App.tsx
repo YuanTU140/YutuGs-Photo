@@ -24,7 +24,7 @@ import { encodeYgs, decodeYgs } from './persistence/ygs';
 import AiWorkspace from './features/ai/AiWorkspace';
 import PrintColorWorkspace from './features/print/PrintColorWorkspace';
 import ColorPickerControl from './features/print/ColorPickerControl';
-import GradientFillControl, { type GradientValue } from './features/print/GradientFillControl';
+
 import AppControlPanel from './features/updates/AppControlPanel';
 import ExportDialog from './features/export/ExportDialog';
 import SecondaryPrintWorkspace from './features/print/SecondaryPrintWorkspace';
@@ -946,10 +946,10 @@ PSD/AI/CDR 原生兼容仍需专用格式解析器。')}],
           {shapeFlyoutOpen&&<div className="common-shapes-flyout"><b>常见图形</b>{[{label:'矩形',tool:'rect'},{label:'椭圆',tool:'ellipse'},{label:'三角形',tool:'triangle'},{label:'五边形',tool:'polygon5'},{label:'六边形',tool:'polygon6'},{label:'星形',tool:'star'}].map(item=><button key={item.tool} onClick={()=>{setShapeFlyoutOpen(false);if(item.tool==='star'){setPendingShape('star');setShapeDialog('star');setActiveTool('star');}else if(item.tool==='polygon5'||item.tool==='polygon6'){setPolygonSides(item.tool==='polygon5'?5:6);setPendingShape('polygon');setShapeDialog('polygon');setActiveTool('polygon');}else setActiveTool(item.tool);}}>{item.label}</button>)}</div>}
           <div className="dock-colors dock-colors-ai">
             <div className="dock-color-pair">
-              <div className={activeColorTarget==='fill'?'dock-color-target active':'dock-color-target'} title="填充颜色" onPointerDown={()=>setActiveColorTarget('fill')}><ColorPickerControl variant="dock" title="填充颜色" value={activeColor} onChange={color=>applyColorToSelection('fill',color)}/></div>
-              <div className={activeColorTarget==='stroke'?'dock-color-target active':'dock-color-target'} title="描边颜色" onPointerDown={()=>setActiveColorTarget('stroke')}><ColorPickerControl variant="dock" title="描边颜色" value={activeStrokeColor} onChange={color=>applyColorToSelection('stroke',color)}/></div>
+              <div className={activeColorTarget==='fill'?'dock-color-target active':'dock-color-target'} title="填充颜色" onPointerDown={()=>setActiveColorTarget('fill')}><ColorPickerControl variant="dock" title="填充颜色" value={activeColor} onChange={color=>applyColorToSelection('fill',color)} gradient={(selectedObjects[0]&&selectedObjects[0].kind!=='image'?(selectedObjects[0] as import('./core/model').VectorObject).gradient:null)??null} onGradientChange={gradient=>applyGradientToSelection('fill',gradient)}/></div>
+              <div className={activeColorTarget==='stroke'?'dock-color-target active':'dock-color-target'} title="描边颜色" onPointerDown={()=>setActiveColorTarget('stroke')}><ColorPickerControl variant="dock" title="描边颜色" value={activeStrokeColor} onChange={color=>applyColorToSelection('stroke',color)} gradient={(selectedObjects[0]&&selectedObjects[0].kind!=='image'?(selectedObjects[0] as import('./core/model').VectorObject).strokeGradient:null)??null} onGradientChange={gradient=>applyGradientToSelection('stroke',gradient)}/></div>
             </div>
-            <div className="dock-gradient-controls"><GradientFillControl title="填充" value={(selectedObjects[0]&&selectedObjects[0].kind!=='image'?(selectedObjects[0] as import('./core/model').VectorObject).gradient:null)??null} onChange={gradient=>applyGradientToSelection('fill',gradient)}/><GradientFillControl title="描边" value={(selectedObjects[0]&&selectedObjects[0].kind!=='image'?(selectedObjects[0] as import('./core/model').VectorObject).strokeGradient:null)??null} onChange={gradient=>applyGradientToSelection('stroke',gradient)}/></div>
+            
             <button type="button" className="dock-color-reset" title="恢复默认填充和描边颜色" onClick={()=>{setActiveColor('#8d6bea');setActiveStrokeColor('#000000');}}>↺</button>
             <span>填充 / 描边</span>
           </div>
