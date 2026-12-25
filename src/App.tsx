@@ -71,7 +71,7 @@ export default function App() {
   const [rightOpen, setRightOpen] = useState(true);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [activeArtboardId, setActiveArtboardId] = useState<Id | null>(null);
-  const [showAiWorkspace, setShowAiWorkspace] = useState(false);
+  const [showAiWorkspace, setShowAiWorkspace] = useState(false);\n  const [aiDeploymentMode, setAiDeploymentMode] = useState<'local'|'cloud'|null>(null);
   const [showPrintWorkspace, setShowPrintWorkspace] = useState(false);
   const [showSecondaryPrintWorkspace, setShowSecondaryPrintWorkspace] = useState(false);
   const [showPackagingAuditWorkspace, setShowPackagingAuditWorkspace] = useState(false);
@@ -79,7 +79,7 @@ export default function App() {
     const syncWorkspaceTray = () => {
       const workspaces = [
         ...(showPackagingAuditWorkspace ? ["packaging-audit"] : []),
-        ...(showAiWorkspace ? ["ai-workspace"] : []),
+        ...(showAiWorkspace ? [aiDeploymentMode === "cloud" ? "ai-workspace-cloud" : "ai-workspace"] : []),
       ];
       void invoke<boolean>("update_workspace_tray", { workspaces }).catch(() => {
         // Native tray is available in the installed desktop app, not browser previews.
@@ -91,7 +91,7 @@ export default function App() {
       window.clearInterval(timer);
       void invoke<boolean>("update_workspace_tray", { workspaces: [] }).catch(() => {});
     };
-  }, [showPackagingAuditWorkspace, showAiWorkspace]);
+  }, [showPackagingAuditWorkspace, showAiWorkspace, aiDeploymentMode]);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [showPackagingDialog, setShowPackagingDialog] = useState(false);
   const [packagingType, setPackagingType] = useState<BagType>('常规编织袋');
@@ -966,7 +966,7 @@ export default function App() {
     {showPackagingAuditWorkspace && <div className="workspace-overlay"><PackagingAuditWorkspace onClose={()=>setShowPackagingAuditWorkspace(false)}/></div>}
     {showPrintWorkspace && <PrintColorWorkspace svg={buildSvg()} spotInks={doc.spotInks??[]} fileName={doc.name || 'YutuGs-Visual Communication'} onClose={()=>setShowPrintWorkspace(false)} initialSettings={doc.colorManagement ? {renderingIntent:doc.colorManagement.renderingIntent,blackPointCompensation:doc.colorManagement.blackPointCompensation,totalInkLimit:doc.colorManagement.totalInkLimit} : undefined} onProfileReady={profile=>setHistory({type:'command',command:{type:'document.colorManagement.update',patch:{outputCmykProfile:{name:profile.description,sha256:profile.sha256}}}})} onSettingsChange={settings=>setHistory({type:'command',command:{type:'document.colorManagement.update',patch:settings}})}/> }
     {preferencesOpen&&<PreferencesDialog open={preferencesOpen} onClose={()=>setPreferencesOpen(false)} onApply={(prefs:EditorPreferences)=>{setSnapGuides(prefs.smartGuides);if(doc.units!==prefs.units)setHistory({type:'replace',document:{...doc,units:prefs.units}});document.documentElement.dataset.yutugsTheme=prefs.theme;document.documentElement.style.setProperty('--yutugs-ui-scale',String(prefs.uiScale/100));}}/>}
-    {showAiWorkspace && <div className="workspace-overlay"><AiWorkspace onBack={()=>setShowAiWorkspace(false)} onApply={blob=>void addAiImageAsLayer(blob)}/></div>}
+    {showAiWorkspace && <div className="workspace-overlay"><AiWorkspace onBack={()=>setShowAiWorkspace(false)} onModeChange={setAiDeploymentMode} onApply={blob=>void addAiImageAsLayer(blob)}/></div>}
     {showNewDocDialog&&<div className="modal-backdrop"><section className="new-document-dialog new-document-dialog-expanded"><header><div><b>新建文档</b><small>按用途选择预设，再配置完整文档参数</small></div><button onClick={()=>setShowNewDocDialog(false)}>×</button></header>
       <div className="new-doc-tabs"><button className={newDocMode==='photo'?'active':''} onClick={()=>{setNewDocMode('photo');setNewDocCategory('Photo');setNewDocColor('RGB');setNewDocUnits('px');setNewDocWidth(1920);setNewDocHeight(1080);setNewDocDpi(300);setNewDocOrientation('landscape');setNewDocArtboards(1);setNewDocBitDepth(8);setNewDocProfile('sRGB IEC61966-2.1');}}>图像文档设置</button><button className={newDocMode==='illustration'?'active':''} onClick={()=>{setNewDocMode('illustration');setNewDocCategory('Print');setNewDocColor('CMYK');setNewDocUnits('mm');setNewDocWidth(210);setNewDocHeight(297);setNewDocDpi(300);setNewDocOrientation('portrait');setNewDocArtboards(1);setNewDocBitDepth(8);setNewDocProfile('请按印厂 ICC 配置');}}>矢量 / 画板文档设置</button></div>
       <div className="new-doc-category-row">{(newDocMode==='photo'?['Photo','Print','Art & Illustration','Web','Mobile','Film & Video']:['Print','Web','Mobile','Film & Video','Art & Illustration']).map(category=><button key={category} className={newDocCategory===category?'active':''} onClick={()=>{const c=category as typeof newDocCategory;setNewDocCategory(c);if(c==='Print'){setNewDocColor('CMYK');setNewDocUnits('mm');setNewDocWidth(210);setNewDocHeight(297);setNewDocDpi(300);setNewDocOrientation('portrait');setNewDocProfile('请按印厂 ICC 配置');}else if(c==='Web'){setNewDocColor('RGB');setNewDocUnits('px');setNewDocWidth(1920);setNewDocHeight(1080);setNewDocDpi(72);setNewDocOrientation('landscape');setNewDocProfile('sRGB IEC61966-2.1');}else if(c==='Mobile'){setNewDocColor('RGB');setNewDocUnits('px');setNewDocWidth(1170);setNewDocHeight(2532);setNewDocDpi(72);setNewDocOrientation('portrait');setNewDocProfile('sRGB IEC61966-2.1');}else if(c==='Film & Video'){setNewDocColor('RGB');setNewDocUnits('px');setNewDocWidth(1920);setNewDocHeight(1080);setNewDocDpi(72);setNewDocOrientation('landscape');setNewDocProfile('Rec.709 / sRGB');}else if(c==='Photo'){setNewDocColor('RGB');setNewDocUnits('px');setNewDocWidth(6000);setNewDocHeight(4000);setNewDocDpi(300);setNewDocOrientation('landscape');setNewDocProfile('sRGB IEC61966-2.1');}else{setNewDocColor('RGB');setNewDocUnits('px');setNewDocWidth(3000);setNewDocHeight(3000);setNewDocDpi(300);setNewDocOrientation('landscape');setNewDocProfile('sRGB IEC61966-2.1');}}}>{{Photo:'照片',Print:'印刷', 'Art & Illustration':'艺术与插画',Web:'网页',Mobile:'移动设备','Film & Video':'影视视频'}[category]}</button>)}</div>
