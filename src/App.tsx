@@ -760,7 +760,7 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
     for(const id of selection.objectIds){const object=doc.objects[id];if(object&&object.kind!=='image')setHistory({type:'command',command:{type:'object.update',id,patch}});}
   };
   const applyVariableWidthProfile=(profile:'uniform'|'taper-start'|'taper-end'|'taper-both'|'pressure')=>{
-    const targets=selection.objectIds.map(id=>doc.objects[id]).filter((object):object is import('./core/model').VectorObject=>Boolean(object&&object.kind==='path'));
+    const targets=selection.objectIds.map(id=>doc.objects[id]).filter((object):object is Extract<import('./core/model').VectorObject,{kind:'path'}>=>Boolean(object&&object.kind==='path'));
     if(!targets.length){window.alert('变量宽度配置文件需要先选择一条矢量路径。');return;}
     for(const object of targets){
       const geometry=object.geometry as import('./core/model').VectorPath;if(geometry.closed||geometry.segments.filter(segment=>segment.type==='move').length!==1){window.alert('变量宽度配置文件目前适用于单条开放式矢量路径；请先选择钢笔或直线段绘制的开放路径。');continue;}const points:Point[]=[];
