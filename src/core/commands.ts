@@ -197,7 +197,6 @@ export function reduceDocument(doc: YgsDocument, command: EditorCommand): YgsDoc
       break;
     }
     case 'artboard.move': { const artboard=next.artboards.find(item=>item.id===command.id); if(!artboard) throw new Error(`Artboard not found: ${command.id}`); if(!Number.isFinite(command.x)||!Number.isFinite(command.y)) throw new Error('Artboard position must be finite'); artboard.x=command.x; artboard.y=command.y; break; }
-    case 'artboard.move': { const artboard=next.artboards.find(item=>item.id===command.id); if(!artboard) throw new Error(`Artboard not found: ${command.id}`); if(!Number.isFinite(command.x)||!Number.isFinite(command.y)) throw new Error('Artboard position must be finite'); artboard.x=command.x; artboard.y=command.y; break; }
     case 'artboard.resize': {
       const artboard = next.artboards.find((item) => item.id === command.id);
       if (!artboard) throw new Error(`Artboard not found: ${command.id}`);
