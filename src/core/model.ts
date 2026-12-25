@@ -30,7 +30,7 @@ export type VectorObject = BaseObject & {
   /** Stable spot-ink identifier; the spot plate is exported as a separate vector SVG. */
   spotInkId?: Id | null;
   filter?: { kind: 'gaussian-blur' | 'brightness' | 'hue-rotate'; amount: number } | null;
-  gradient?: { startColor: Color; endColor: Color; angle?: number } | null;
+  gradient?: { startColor: Color; endColor: Color; angle?: number } | null; strokeGradient?: { startColor: Color; endColor: Color; angle?: number } | null;
 };
 export type RasterObject = BaseObject & { kind: 'image'; assetId: Id; x: number; y: number; width: number; height: number };
 export type EditorObject = VectorObject | RasterObject;
