@@ -599,7 +599,7 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
     setGuideOrientation(axis==='x'?'vertical':'horizontal');setGuidePosition(String(Math.round((axis==='x'?artboard.width:artboard.height)/2)));setGuideUnit('px');setNewGuideOpen(true);
   };
   const confirmNewGuide=()=>{if(guidesLocked){window.alert('参考线已锁定，请先取消锁定。');return;}const value=Number(guidePosition.trim());if(!Number.isFinite(value)){window.alert('请输入有效的参考线位置。');return;}const extent=guideOrientation==='vertical'?artboard.width:artboard.height;const dpi=Number.isFinite(doc.resolutionDpi)&&doc.resolutionDpi>0?doc.resolutionDpi:300;const px=guideUnit==='px'?value:guideUnit==='mm'?value*dpi/25.4:guideUnit==='cm'?value*dpi/2.54:guideUnit==='in'?value*dpi:guideUnit==='pt'?value*dpi/72:extent*value/100;if(px<0||px>extent){window.alert('参考线位置超出当前画板范围。');return;}setHistory({type:'command',command:{type:'guide.add',guide:{id:createId('guide'),axis:guideOrientation==='vertical'?'x':'y',position:px,color:guideColor}}});setShowGuides(true);setNewGuideOpen(false);};
-  const beginAppearancePick=()=>{setAppearanceSource(null);setActiveTool('appearance-eyedropper');};
+  const beginAppearancePick=()=>{setFillEditorOpen(false);setAppearanceSource(null);setActiveTool('appearance-eyedropper');};
   const addGuideLayout = () => {
     if (guidesLocked) { window.alert('参考线已锁定，请先取消锁定。'); return; }
     const raw = window.prompt('输入参考线数量（水平和垂直各自创建），例如 3', '3');
