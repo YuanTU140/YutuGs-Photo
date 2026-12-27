@@ -231,6 +231,7 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
     let mut command = ' ';
     let mut current = Point::default();
     let mut subpath_start = None::<usize>;
+    let mut current_node = None::<usize>;
     let mut previous_cubic = None::<Point>;
     let mut previous_quad = None::<Point>;
     let mut previous_command = ' ';
@@ -253,6 +254,7 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
                 }
             }
             current = path.nodes[start].anchor;
+            current_node = Some(start);
             path.closed = true;
             previous_command = command;
             previous_cubic = None; previous_quad = None;
@@ -268,6 +270,7 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
                     let ix = add_node(&mut path, p);
                     path.segments.push(PathSegment::Move { to: ix });
                     subpath_start = Some(ix);
+                    current_node = Some(ix);
                     command = if relative { 'l' } else { 'L' };
                 } else if upper == 'T' {
                     let control = if matches!(previous_command.to_ascii_uppercase(), 'Q'|'T') {
@@ -275,10 +278,12 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
                     } else { current };
                     let ix = add_node(&mut path, p);
                     path.segments.push(PathSegment::Quadratic { control, to: ix });
+                    current_node = Some(ix);
                     previous_quad = Some(control);
                 } else {
                     let ix = add_node(&mut path, p);
                     path.segments.push(PathSegment::Line { to: ix });
+                    current_node = Some(ix);
                 }
                 current = p;
                 if upper != 'T' { previous_quad = None; }
@@ -289,24 +294,24 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
                 let p = if upper == 'H' { Point{x:if relative {current.x+v}else{v},y:current.y} }
                     else { Point{x:current.x,y:if relative {current.y+v}else{v}} };
                 let ix = add_node(&mut path,p); path.segments.push(PathSegment::Line{to:ix});
-                current=p; previous_cubic=None; previous_quad=None;
+                current_node=Some(ix); current=p; previous_cubic=None; previous_quad=None;
             }
             'C' => {
                 let x1=read(&mut i)?;let y1=read(&mut i)?;let x2=read(&mut i)?;let y2=read(&mut i)?;let x=read(&mut i)?;let y=read(&mut i)?;
                 let base=current; let p1=if relative{Point{x:base.x+x1,y:base.y+y1}}else{Point{x:x1,y:y1}};
                 let p2=if relative{Point{x:base.x+x2,y:base.y+y2}}else{Point{x:x2,y:y2}};
                 let p=if relative{Point{x:base.x+x,y:base.y+y}}else{Point{x,y}};
-                let from=path.nodes.len().checked_sub(1)?;path.nodes[from].out_handle=Some(p1);
+                let from=current_node?;path.nodes[from].out_handle=Some(p1);
                 let to=add_node(&mut path,p);path.nodes[to].in_handle=Some(p2);
                 path.nodes[from].kind=NodeKind::Smooth;path.nodes[to].kind=NodeKind::Smooth;
-                path.segments.push(PathSegment::Cubic{from,to});current=p;previous_cubic=Some(p2);previous_quad=None;
+                path.segments.push(PathSegment::Cubic{from,to});current_node=Some(to);current=p;previous_cubic=Some(p2);previous_quad=None;
             }
             'S' => {
                 let x2=read(&mut i)?;let y2=read(&mut i)?;let x=read(&mut i)?;let y=read(&mut i)?;
                 let base=current;let p1=if matches!(previous_command.to_ascii_uppercase(),'C'|'S'){let q=previous_cubic.unwrap_or(base);Point{x:2.0*base.x-q.x,y:2.0*base.y-q.y}}else{base};
                 let p2=if relative{Point{x:base.x+x2,y:base.y+y2}}else{Point{x:x2,y:y2}};
                 let p=if relative{Point{x:base.x+x,y:base.y+y}}else{Point{x,y}};
-                let from=path.nodes.len().checked_sub(1)?;path.nodes[from].out_handle=Some(p1);
+                let from=current_node?;path.nodes[from].out_handle=Some(p1);
                 let to=add_node(&mut path,p);path.nodes[to].in_handle=Some(p2);
                 path.nodes[from].kind=NodeKind::Smooth;path.nodes[to].kind=NodeKind::Smooth;
                 path.segments.push(PathSegment::Cubic{from,to});current=p;previous_cubic=Some(p2);previous_quad=None;
@@ -323,8 +328,8 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
                 let large=read(&mut i)?;let sweep=read(&mut i)?;let x=read(&mut i)?;let y=read(&mut i)?;
                 if !matches!(large,0.0|1.0)||!matches!(sweep,0.0|1.0) { return None; }
                 let end=if relative{Point{x:current.x+x,y:current.y+y}}else{Point{x,y}};
-                append_svg_arc(&mut path,current,end,rx.abs(),ry.abs(),rotation,large==1.0,sweep==1.0)?;
-                current=end;previous_cubic=path.nodes.last().and_then(|n|n.in_handle);previous_quad=None;
+                append_svg_arc(&mut path,current_node?,current,end,rx.abs(),ry.abs(),rotation,large==1.0,sweep==1.0)?;
+                current_node=Some(path.nodes.len()-1);current=end;previous_cubic=path.nodes.last().and_then(|n|n.in_handle);previous_quad=None;
             }
             _ => return None,
         }
@@ -354,7 +359,7 @@ fn tokenize_path(data: &str) -> Vec<String> {
     out
 }
 
-fn append_svg_arc(path:&mut NativePath,start:Point,end:Point,mut rx:f64,mut ry:f64,rotation:f64,large:bool,sweep:bool)->Option<()> {
+fn append_svg_arc(path:&mut NativePath,mut from:usize,start:Point,end:Point,mut rx:f64,mut ry:f64,rotation:f64,large:bool,sweep:bool)->Option<()> {
     if (start.x-end.x).abs()<1e-12&&(start.y-end.y).abs()<1e-12{return Some(());}
     if rx<1e-12||ry<1e-12 { let to=path.nodes.len();path.nodes.push(PathNode{anchor:end,in_handle:None,out_handle:None,kind:NodeKind::Corner});path.segments.push(PathSegment::Line{to});return Some(()); }
     let phi=rotation.to_radians();let (cp,sp)=(phi.cos(),phi.sin());
@@ -374,7 +379,6 @@ fn append_svg_arc(path:&mut NativePath,start:Point,end:Point,mut rx:f64,mut ry:f
     let count=(delta.abs()/(std::f64::consts::FRAC_PI_2)).ceil().max(1.0) as usize;let step=delta/count as f64;
     let point=|a:f64|Point{x:cx+rx*cp*a.cos()-ry*sp*a.sin(),y:cy+rx*sp*a.cos()+ry*cp*a.sin()};
     let deriv=|a:f64|Point{x:-rx*cp*a.sin()-ry*sp*a.cos(),y:-rx*sp*a.sin()+ry*cp*a.cos()};
-    let mut from=path.nodes.len().checked_sub(1)?;
     for index in 0..count {
         let next=theta+step;let alpha=4.0/3.0*(step/4.0).tan();
         let p0=if index==0{start}else{point(theta)};let p3=if index+1==count{end}else{point(next)};
@@ -395,4 +399,38 @@ fn parse_points(data:&str,closed:bool,fill_rule:&str)->Option<NativePath>{
     for i in 0..nodes.len(){segments.push(if i==0{PathSegment::Move{to:i}}else{PathSegment::Line{to:i}});}
     if closed{segments.push(PathSegment::Line{to:0});}
     Some(NativePath{nodes,segments,closed,fill_rule:if fill_rule.eq_ignore_ascii_case("evenodd"){FillRule::Evenodd}else{FillRule::Nonzero}})
+}
+
+
+#[cfg(test)]
+mod editable_path_tests {
+    use super::*;
+
+    #[test]
+    fn parses_absolute_relative_curves_and_multiple_subpaths() {
+        let path = parse_path_data("M0 0 C10 0 10 10 20 10 s10 10 20 0 M50 50 q5 10 10 0 t10 0 z", "evenodd").unwrap();
+        assert_eq!(path.fill_rule, FillRule::Evenodd);
+        assert_eq!(path.nodes.len(), 7);
+        assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Cubic { .. })));
+        assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Quadratic { .. })));
+        assert!(path.closed);
+        assert_eq!(path.segments.iter().filter(|segment| matches!(segment, PathSegment::Move { .. })).count(), 2);
+    }
+
+    #[test]
+    fn converts_svg_arc_to_cubic_bezier_segments() {
+        let path = parse_path_data("M0 0 A20 20 0 0 1 40 0", "nonzero").unwrap();
+        assert!(path.segments.iter().filter(|segment| matches!(segment, PathSegment::Cubic { .. })).count() >= 2);
+        assert_eq!(path.nodes.first().unwrap().anchor, Point { x: 0.0, y: 0.0 });
+        assert!((path.nodes.last().unwrap().anchor.x - 40.0).abs() < 1e-8);
+    }
+
+    #[test]
+    fn imports_polyline_and_polygon_as_native_paths() {
+        let report = import_svg(r#"<svg width="100" height="100"><polyline points="0,0 10,0 10,10"/><polygon points="20,20 30,20 30,30"/></svg>"#, ImportOptions::default()).unwrap();
+        assert_eq!(report.imported_objects, 2);
+        let NativeObjectKind::Path { path } = &report.document.objects[1].geometry else { panic!("expected path"); };
+        assert!(path.closed);
+        assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Line { to: 0 })));
+    }
 }
