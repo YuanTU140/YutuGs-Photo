@@ -82,11 +82,11 @@ fn parse_length(value:&str)->Option<f64>{
     let (raw,factor)=units.iter().find_map(|(unit,factor)|value.strip_suffix(unit).map(|raw|(raw,*factor))).unwrap_or((value,1.0));
     let number=raw.trim().parse::<f64>().ok()?;
     let result=number*factor;
-    (result.is_finite()&&result>0.0).then_some(result)
+    result.is_finite().then_some(result)
 }
 
 fn dimensions(root: Node<'_, '_>) -> Option<(f64, f64)> {
-    let parse = |s: Option<&str>| -> Option<f64> { parse_length(s?) };
+    let parse = |s: Option<&str>| -> Option<f64> { parse_length(s?).filter(|value|*value>0.0) };
     if let (Some(w), Some(h)) = (parse(root.attribute("width")), parse(root.attribute("height"))) {
         return Some((w, h));
     }
