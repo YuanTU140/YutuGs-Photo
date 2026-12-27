@@ -2,7 +2,7 @@
 use crate::{
     Artboard, ColorSpace, Document, GraphicObjectKind, LayerKind, NativeArtboard,
     NativeAsset, NativeAssetKind, NativeDocumentV3, NativeLayer, NativeObject,
-    NativeObjectKind, Stroke, Transform, BlendMode, Fill, ColorValue, Point,
+    NativeObjectKind, Stroke, Transform, BlendMode, Fill, ColorValue, Point, NativeLayerKind,
 };
 use std::collections::HashMap;
 
@@ -40,6 +40,8 @@ pub fn migrate_legacy_document(source: &Document) -> Result<MigrationResult, Str
         locked: layer.locked,
         opacity: layer.opacity,
         blend_mode: BlendMode::Normal,
+        kind: match layer.kind { LayerKind::Raster => NativeLayerKind::Raster, LayerKind::Vector => NativeLayerKind::Vector, LayerKind::Text => NativeLayerKind::Text, LayerKind::Adjustment => NativeLayerKind::Adjustment, LayerKind::Group => NativeLayerKind::Group },
+        fill_opacity: None,
     }).collect();
 
     let artboards: Vec<NativeArtboard> = source.artboards.iter().map(|board| NativeArtboard {
