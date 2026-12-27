@@ -673,3 +673,25 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .document-tab-close:hover{background:#a33b43;color:#fff}
 .document-tab-add{align-self:center;width:28px;height:25px;padding:0;border:0;border-radius:4px;background:transparent;color:#cbd0d9;font-size:17px;cursor:pointer}
 .document-tab-add:hover{background:#414550}
+
+/* YGS3 editor controls: unit-aware transform and guide management panels */
+.canvas-workspace-label{padding:0 8px;color:#aeb8c7;font-size:11px;white-space:nowrap}
+.transform-panel,.guides-panel{display:flex;flex-direction:column;gap:11px;padding:10px 2px;color:#dce3ed}
+.transform-panel-target{display:flex;align-items:center;justify-content:space-between;padding:7px 8px;border:1px solid #3e4857;border-radius:6px;background:#1b2028}
+.transform-panel-target small{color:#98a4b5;font-size:10px}
+.transform-panel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.transform-panel-grid label{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:5px;color:#b9c4d2;font-size:11px}
+.transform-panel-grid input,.guide-row input{width:100%;min-width:0;height:29px;padding:4px 6px;border:1px solid #485466;border-radius:4px;background:#171c23;color:#f0f3f8;font-variant-numeric:tabular-nums}
+.transform-panel-actions,.guides-panel-actions,.guides-panel-footer{display:flex;flex-wrap:wrap;gap:6px}
+.transform-panel-actions button,.guides-panel-actions button,.guides-panel-footer button{min-height:28px;padding:5px 8px;border:1px solid #485466;border-radius:4px;background:#2b323e;color:#dce3ed;font-size:10px;cursor:pointer}
+.transform-panel-actions button:hover,.guides-panel-actions button:hover,.guides-panel-footer button:hover{background:#3b4554;border-color:#74849a}
+.transform-panel-actions button:disabled,.guides-panel-footer button:disabled{opacity:.4;cursor:not-allowed}
+.transform-panel>small{color:#8e9bad;font-size:10px;line-height:1.6}
+.guide-row{display:grid;grid-template-columns:28px minmax(0,1fr) 30px 30px;align-items:center;gap:6px;padding:6px;border:1px solid #3a4350;border-radius:5px;background:#1b2028}
+.guide-row.selected{border-color:#8870c5;background:#302943}
+.guide-row label{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:5px;color:#c5cfdd;font-size:10px}
+.guide-row button{height:27px;border:1px solid #485466;border-radius:4px;background:#2c3440;color:#dce3ed;cursor:pointer}
+.guide-row button:hover{background:#465164}
+.guide-row .guide-direction{font-size:15px}
+.guide-row button:last-child{font-size:17px}
+.guides-panel .empty-state{padding:18px 8px;text-align:center;color:#8793a4;font-size:11px}
