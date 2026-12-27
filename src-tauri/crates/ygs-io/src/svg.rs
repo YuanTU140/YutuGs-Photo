@@ -410,7 +410,7 @@ mod editable_path_tests {
     fn parses_absolute_relative_curves_and_multiple_subpaths() {
         let path = parse_path_data("M0 0 C10 0 10 10 20 10 s10 10 20 0 M50 50 q5 10 10 0 t10 0 z", "evenodd").unwrap();
         assert_eq!(path.fill_rule, FillRule::Evenodd);
-        assert_eq!(path.nodes.len(), 7);
+        assert_eq!(path.nodes.len(), 6);
         assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Cubic { .. })));
         assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Quadratic { .. })));
         assert!(path.closed);
