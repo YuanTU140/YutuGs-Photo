@@ -66,7 +66,7 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
     let document = NativeDocumentV3 {
         magic: "YGS3".into(), schema_version: 3, id: doc_id,
         name: options.document_name.unwrap_or_else(|| "Imported SVG".into()),
-        color_space: "srgb".into(),
+        color_space: "srgb".into(), units: "px".into(), resolution_dpi: 96.0,
         artboards: vec![NativeArtboard { id: "svg-artboard".into(), name: "SVG Artboard".into(),
             x: 0.0, y: 0.0, width, height, layer_ids: vec![layer_id] , background: None }],
         layers: vec![layer], objects, assets: vec![], guides: vec![],
