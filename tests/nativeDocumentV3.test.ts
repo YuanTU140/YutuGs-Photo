@@ -107,13 +107,13 @@ describe('YGS3 native document schema compatibility', () => {
     const audit = auditYgs2DocumentForV3Migration(document);
     expect(audit.canBecomeCanonical).toBe(false);
     expect(audit.blockers).toEqual(expect.arrayContaining([
-      expect.stringContaining('图层类型'),
-      expect.stringContaining('图层填充不透明度'),
       expect.stringContaining('透视变换'),
       expect.stringContaining('参考线'),
       expect.stringContaining('专色表'),
       expect.stringContaining('色彩管理配置'),
     ]));
+    expect(audit.blockers.some(item => item.includes('图层类型'))).toBe(false);
+    expect(audit.blockers.some(item => item.includes('图层填充不透明度'))).toBe(false);
     expect(audit.blockers.some(item => item.includes('对象名称'))).toBe(false);
     expect(audit.blockers.some(item => item.includes('渐变扩展属性'))).toBe(false);
     expect(audit.blockers.some(item => item.includes('描边端点'))).toBe(false);
