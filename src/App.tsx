@@ -39,6 +39,7 @@ import { snapPointToGuides } from './core/guides';
 import { DEFAULT_SHORTCUTS, eventToShortcut, findShortcutConflicts, type ShortcutBinding } from './core/shortcuts';
 import { canvasBlob, compositeCanvas, encodeRasterEps, encodeRasterPdf, renderSvgCanvas } from './io/portableFormats';
 import { getNativeEngineInfo } from './nativeBridge';
+import { ygs2ToNativeDocumentV3 } from './core/nativeDocumentV3';
 
 type HistoryAction = { type: 'undo' } | { type: 'redo' } | { type: 'command'; command: EditorCommand } | { type: 'replace'; document: ReturnType<typeof createDocument> } | { type: 'restore'; state: HistoryState };
 function historyReducer(state: HistoryState, action: HistoryAction) {
@@ -229,6 +230,16 @@ export default function App() {
   const outlineCopyDragRef=useRef<{pointerId:number;sourceId:Id}|null>(null);
   const spacePressed=useRef(false);
   const doc = history.document;
+  // Keep the Rust YGS3 schema on the live editor path while YGS2 remains the
+  // compatibility-facing React command model during this staged migration.
+  useEffect(() => {
+    let cancelled = false;
+    const nativeDocument = ygs2ToNativeDocumentV3(doc);
+    void invoke<void>('validate_native_document_v3', { document: nativeDocument })
+      .then(() => { if (!cancelled) setNativeEngineLabel('Rust YGS3 原生文档校验已连接'); })
+      .catch(error => { if (!cancelled) setNativeEngineLabel(`Rust YGS3 校验异常：${error instanceof Error ? error.message : String(error)}`); });
+    return () => { cancelled = true; };
+  }, [doc]);
   useEffect(()=>{setDocumentTabs(current=>current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab));},[activeDocumentTabId,history,viewport,activeArtboardId,selection]);
   const switchDocumentTab=(id:string)=>{if(id===activeDocumentTabId)return;setDocumentTabs(current=>current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab));const target=documentTabs.find(tab=>tab.id===id);if(!target)return;setActiveDocumentTabId(id);setHistory({type:'restore',state:target.history});setViewport(target.viewport);setActiveArtboardId(target.activeArtboardId);setSelection(target.selection);setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);};
   const addDocumentTab=(document:ReturnType<typeof createDocument>)=>{const nextTab={id:createId('tab'),history:createHistory(document),viewport:defaultViewport(),activeArtboardId:document.artboards[0]?.id??null,selection:emptySelection()};setDocumentTabs(current=>[...current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab),nextTab]);setActiveDocumentTabId(nextTab.id);setHistory({type:'restore',state:nextTab.history});setViewport(nextTab.viewport);setActiveArtboardId(nextTab.activeArtboardId);setSelection(emptySelection());setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);};
