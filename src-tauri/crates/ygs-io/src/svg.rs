@@ -197,7 +197,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         let id = format!("svg-object-{next_id}");
         let name = child.attribute("id").map(str::to_string).unwrap_or_else(|| format!("{tag} {next_id}"));
         let style_opacity = style.get("opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
-        let opacity = (inherited_opacity * style_opacity).clamp(0.0,1.0);
+        let opacity = (parent_opacity * style_opacity).clamp(0.0,1.0);
         objects.push(NativeObject { id:id.clone(), name, layer_id:layer_id.into(), transform:Transform{matrix:Matrix(matrix),opacity},
             geometry, fill, stroke, clip_path:clip_ref.map(|object_id|ClipPath{object_id,inverted:false}), mask:mask_ref.map(|(object_id,luminance)|Mask{object_id,luminance}), blend_mode:BlendMode::Normal, visible:true, locked:false });
         object_ids.push(id);
