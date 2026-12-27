@@ -1,5 +1,5 @@
 use crate::{
-    NativeDocumentV3, NativeObjectKind, PathNode, Transform, Fill,
+    NativeDocumentV3, NativeObject, NativeObjectKind, PathNode, Transform, Fill, Stroke,
 };
 use std::fmt;
 
@@ -11,6 +11,10 @@ pub enum EditCommandV3 {
     SetObjectLocked { object_id: String, locked: bool },
     SetObjectTransform { object_id: String, transform: Transform },
     SetObjectFill { object_id: String, fill: Option<Fill> },
+    SetObjectStroke { object_id: String, stroke: Stroke },
+    SetTextContent { object_id: String, text: String },
+    InsertObject { object: NativeObject, layer_index: usize },
+    DeleteObject { object_id: String },
     SetPathNode { object_id: String, node_index: usize, node: PathNode },
     SetLayerVisibility { layer_id: String, visible: bool },
     SetLayerOpacity { layer_id: String, opacity: f64 },
@@ -73,6 +77,56 @@ impl EditorSessionV3 {
                 let object = next.objects.iter_mut().find(|item| item.id == object_id)
                     .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
                 object.fill = fill;
+            }
+            EditCommandV3::SetObjectStroke { object_id, stroke } => {
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                object.stroke = stroke;
+            }
+            EditCommandV3::SetTextContent { object_id, text } => {
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                let NativeObjectKind::Text { data } = &mut object.geometry else {
+                    return Err(EditErrorV3(format!("对象不是可编辑文字：{object_id}")));
+                };
+                data.text = text;
+            }
+            EditCommandV3::InsertObject { object, layer_index } => {
+                let object_id = object.id.clone();
+                let layer_id = object.layer_id.clone();
+                if next.objects.iter().any(|item| item.id == object_id)
+                    || next.layers.iter().any(|item| item.id == object_id)
+                    || next.artboards.iter().any(|item| item.id == object_id)
+                    || next.assets.iter().any(|item| item.id == object_id)
+                    || next.id == object_id {
+                    return Err(EditErrorV3(format!("对象 ID 已存在：{object_id}")));
+                }
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("目标图层不存在：{layer_id}")))?;
+                if layer_index > layer.object_ids.len() {
+                    return Err(EditErrorV3("对象插入位置越界".into()));
+                }
+                layer.object_ids.insert(layer_index, object_id);
+                next.objects.push(object);
+            }
+            EditCommandV3::DeleteObject { object_id } => {
+                let exists = next.objects.iter().any(|item| item.id == object_id);
+                if !exists { return Err(EditErrorV3(format!("对象不存在：{object_id}"))); }
+                let referenced = next.objects.iter().any(|item| {
+                    item.id != object_id
+                        && (item.clip_path.as_ref().is_some_and(|clip| clip.object_id == object_id)
+                            || item.mask.as_ref().is_some_and(|mask| mask.object_id == object_id)
+                            || matches!(&item.geometry, NativeObjectKind::Group { data } if data.child_ids.iter().any(|id| id == &object_id)))
+                });
+                if referenced {
+                    return Err(EditErrorV3(format!("对象仍被裁剪、蒙版或分组引用，不能删除：{object_id}")));
+                }
+                let object = next.objects.iter().find(|item| item.id == object_id).unwrap();
+                let layer_id = object.layer_id.clone();
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("所属图层不存在：{layer_id}")))?;
+                layer.object_ids.retain(|id| id != &object_id);
+                next.objects.retain(|item| item.id != object_id);
             }
             EditCommandV3::SetPathNode { object_id, node_index, node } => {
                 let object = next.objects.iter_mut().find(|item| item.id == object_id)
