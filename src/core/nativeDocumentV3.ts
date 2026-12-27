@@ -100,6 +100,7 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
   if (doc.documentSetup) blockers.add('新建文档/印前设置仍只保存在 YGS2 兼容快照');
   if (doc.packaging) blockers.add('包装尺寸与工艺参数仍只保存在 YGS2 兼容快照');
   if (doc.spotInks?.length) blockers.add('专色表尚未纳入 YGS3 原生文档模型');
+  if ((doc.guides ?? []).some(guide => guide.color && !colorValueToV3(guide.color))) blockers.add('参考线颜色包含尚未映射的颜色格式');
   if (doc.sourceFiles?.length) blockers.add('原始源文件附件尚未纳入 YGS3 原生资源模型');
   if (Object.values(doc.adjustments).some(items => items.length > 0)) blockers.add('调整图层参数尚未纳入 YGS3 原生文档模型');
   for (const artboard of doc.artboards) {
