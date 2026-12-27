@@ -1,4 +1,5 @@
 import { createDocument, createId, identityMatrix, type EditorObject, type PathNode, type PathSegment, type VectorObject, type VectorPath } from '../core/model';
+import { ygs2ToNativeDocumentV3, type NativeDocumentV3Json } from '../core/nativeDocumentV3';
 
 const number = (value: string | null, fallback = 0) => {
   const parsed = value === null ? NaN : Number.parseFloat(value);
@@ -93,4 +94,10 @@ export function importSvgText(source: string, filename: string) {
   Array.from(root.children).forEach(visit);
   if (viewBox.length === 4 && (viewBox[0] !== 0 || viewBox[1] !== 0)) warnings.push('SVG viewBox 起点偏移暂未转换。');
   return { document: doc, warnings };
+}
+
+/** Transitional SVG entry point: uses the stable SVG parser, then emits the YGS3 native schema. */
+export function importSvgTextV3(source: string, filename: string): { document: NativeDocumentV3Json; warnings: string[] } {
+  const imported = importSvgText(source, filename);
+  return { document: ygs2ToNativeDocumentV3(imported.document), warnings: imported.warnings };
 }
