@@ -3,6 +3,80 @@ import { createDocument, identityMatrix, type VectorObject } from '../src/core/m
 import { auditYgs2DocumentForV3Migration, nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3 } from '../src/core/nativeDocumentV3';
 
 describe('YGS3 native document schema compatibility', () => {
+  it('round-trips names, transforms, gradient paints, stroke attributes and layer state', () => {
+    const document = createDocument('Field parity');
+    const layer = document.layers[0];
+    layer.name = 'Artwork';
+    layer.visible = false;
+    layer.opacity = 0.65;
+    layer.blendMode = 'multiply';
+    const object: VectorObject = {
+      id: 'styled-rect',
+      name: 'Brand panel',
+      kind: 'rect',
+      geometry: { x: 10, y: 20, width: 300, height: 180 },
+      transform: [1, 0.25, -0.5, 1, 40, 60],
+      opacity: 0.8,
+      visible: true,
+      locked: false,
+      layerId: layer.id,
+      fill: null,
+      gradient: { startColor: '#ff0000', endColor: '#0000ff', angle: 30 },
+      stroke: '#00ff00',
+      strokeWidth: 3.5,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'bevel',
+      strokeDasharray: '4 2',
+      strokeMiterlimit: 7,
+      compositeMode: 'erase',
+    };
+    document.objects[object.id] = object;
+    layer.objectIds.push(object.id);
+
+    const native = ygs2ToNativeDocumentV3(document);
+    expect(native.objects[0].name).toBe('Brand panel');
+    expect(native.objects[0].transform.matrix).toEqual([1, 0.25, -0.5, 1, 40, 60]);
+    expect(native.objects[0].fill?.type).toBe('gradient');
+    expect(native.objects[0].stroke.line_cap).toBe('round');
+    expect(native.objects[0].stroke.line_join).toBe('bevel');
+    expect(native.objects[0].stroke.dash_array).toEqual([4, 2]);
+    expect(native.objects[0].blend_mode).toBe('erase');
+
+    const restored = nativeDocumentV3ToYgs2(native);
+    const restoredObject = restored.objects[object.id] as VectorObject;
+    expect(restoredObject.name).toBe('Brand panel');
+    expect(restoredObject.transform).toEqual([1, 0.25, -0.5, 1, 40, 60]);
+    expect(restoredObject.gradient?.startColor).toBe('#ff0000');
+    expect(restoredObject.gradient?.endColor).toBe('#0000ff');
+    expect(restoredObject.stroke).toBe('#00ff00');
+    expect(restoredObject.strokeLinecap).toBe('round');
+    expect(restoredObject.strokeLinejoin).toBe('bevel');
+    expect(restoredObject.strokeDasharray).toBe('4 2');
+    expect(restoredObject.strokeMiterlimit).toBe(7);
+    expect(restoredObject.compositeMode).toBe('erase');
+    expect(restored.layers[0]).toMatchObject({ name: 'Artwork', visible: false, opacity: 0.65, blendMode: 'multiply' });
+  });
+
+  it('rejects reverse conversion when a new YGS3 object has no legacy representation', () => {
+    const native = ygs2ToNativeDocumentV3(createDocument('New object guard'));
+    native.objects.push({
+      id: 'new-object',
+      name: 'New object',
+      layer_id: native.layers[0].id,
+      transform: { matrix: [1, 0, 0, 1, 0, 0], opacity: 1 },
+      geometry: { kind: 'rectangle', x: 0, y: 0, width: 10, height: 10, rx: 0, ry: 0 },
+      fill: { type: 'none' },
+      stroke: { paint: { type: 'none' }, width: 0, line_cap: 'butt', line_join: 'miter', miter_limit: 4, dash_array: [], dash_offset: 0 },
+      clip_path: null,
+      mask: null,
+      blend_mode: 'normal',
+      visible: true,
+      locked: false,
+    });
+    native.layers[0].object_ids.push('new-object');
+    expect(() => nativeDocumentV3ToYgs2(native)).toThrow('新增对象尚未具备安全的 YGS2 回退映射');
+  });
+
   it('blocks canonical migration when legacy-only data would be lost', () => {
     const document = createDocument('Migration audit');
     const layer = document.layers[0];
