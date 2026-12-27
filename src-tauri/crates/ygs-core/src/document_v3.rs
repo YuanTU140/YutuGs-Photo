@@ -1,0 +1,88 @@
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+pub struct Point { pub x:f64, pub y:f64 }
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Matrix(pub [f64;6]);
+impl Default for Matrix { fn default()->Self { Self([1.0,0.0,0.0,1.0,0.0,0.0]) } }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum NodeKind { Corner, Smooth, Symmetric }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PathNode { pub anchor:Point, #[serde(default)] pub in_handle:Option<Point>, #[serde(default)] pub out_handle:Option<Point>, #[serde(default="corner")] pub kind:NodeKind }
+fn corner()->NodeKind { NodeKind::Corner }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag="type",rename_all="snake_case")]
+pub enum PathSegment { Move{to:usize}, Line{to:usize}, Cubic{from:usize,to:usize}, Quadratic{control:Point,to:usize} }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all="snake_case")]
+pub enum FillRule { #[default] Nonzero, Evenodd }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct NativePath { #[serde(default)] pub nodes:Vec<PathNode>, #[serde(default)] pub segments:Vec<PathSegment>, #[serde(default)] pub closed:bool, #[serde(default)] pub fill_rule:FillRule }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag="space",rename_all="snake_case")]
+pub enum ColorValue { Rgb{r:u8,g:u8,b:u8,a:f64}, Cmyk{c:f64,m:f64,y:f64,k:f64,a:f64}, Gray{value:f64,a:f64}, Spot{name:String,alternate:Box<ColorValue>}, Icc{profile:String,components:Vec<f64>,a:f64} }
+pub type Color=ColorValue;
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GradientStop { pub offset:f64,pub color:ColorValue,#[serde(default="one")] pub opacity:f64 }
+fn one()->f64{1.0}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag="type",rename_all="snake_case")]
+pub enum Gradient { Linear{start:Point,end:Point,stops:Vec<GradientStop>,spread:String}, Radial{center:Point,radius_x:f64,radius_y:f64,focus:Option<Point>,stops:Vec<GradientStop>,spread:String}, Mesh{rows:usize,columns:usize,patches:Vec<Vec<ColorValue>>} }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag="type",rename_all="snake_case")]
+pub enum Fill { Solid{color:ColorValue}, Gradient{gradient:Gradient}, Pattern{asset_id:String}, None }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Stroke { pub paint:Fill, pub width:f64, #[serde(default)] pub line_cap:String, #[serde(default)] pub line_join:String, #[serde(default="four")] pub miter_limit:f64, #[serde(default)] pub dash_array:Vec<f64>, #[serde(default)] pub dash_offset:f64 }
+fn four()->f64{4.0}
+impl Default for Stroke { fn default()->Self{Self{paint:Fill::None,width:0.0,line_cap:"butt".into(),line_join:"miter".into(),miter_limit:4.0,dash_array:vec![],dash_offset:0.0}} }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all="snake_case")]
+pub enum BlendMode { #[default] Normal, Multiply, Screen, Overlay, Darken, Lighten, Difference, Erase }
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+pub struct Transform { #[serde(default)] pub matrix:Matrix, #[serde(default="one")] pub opacity:f64 }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GroupData { #[serde(default)] pub child_ids:Vec<String>, #[serde(default)] pub isolated:bool }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ClipPath { pub object_id:String, #[serde(default)] pub inverted:bool }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Mask { pub object_id:String, #[serde(default)] pub luminance:bool }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TextData { pub text:String,pub font_family:String,pub font_size:f64,#[serde(default)] pub font_weight:String,#[serde(default)] pub font_style:String,#[serde(default)] pub letter_spacing:f64,#[serde(default)] pub line_height:f64,#[serde(default)] pub text_path_id:Option<String>,#[serde(default)] pub outlined:bool }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag="kind",rename_all="snake_case")]
+pub enum NativeObjectKind { Path{path:NativePath}, Rectangle{x:f64,y:f64,width:f64,height:f64,rx:f64,ry:f64}, Ellipse{cx:f64,cy:f64,rx:f64,ry:f64}, Text{data:TextData}, Image{asset_id:String,x:f64,y:f64,width:f64,height:f64}, Group{data:GroupData}, SymbolInstance{symbol_id:String}, Unknown{format:String,payload:String} }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeObject { pub id:String,pub name:String,pub layer_id:String,#[serde(default)] pub transform:Transform,pub geometry:NativeObjectKind,#[serde(default)] pub fill:Option<Fill>,#[serde(default)] pub stroke:Stroke,#[serde(default)] pub clip_path:Option<ClipPath>,#[serde(default)] pub mask:Option<Mask>,#[serde(default)] pub blend_mode:BlendMode,#[serde(default="true_value")] pub visible:bool,#[serde(default)] pub locked:bool }
+fn true_value()->bool{true}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeLayer { pub id:String,pub name:String,#[serde(default)] pub parent_id:Option<String>,#[serde(default)] pub object_ids:Vec<String>,#[serde(default="true_value")] pub visible:bool,#[serde(default)] pub locked:bool,#[serde(default="one")] pub opacity:f64,#[serde(default)] pub blend_mode:BlendMode }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeArtboard { pub id:String,pub name:String,pub x:f64,pub y:f64,pub width:f64,pub height:f64,#[serde(default)] pub layer_ids:Vec<String>,#[serde(default)] pub background:Option<ColorValue> }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum NativeAssetKind { Image, EmbeddedFont, Pattern, Symbol, IccProfile, Other }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeAsset { pub id:String,pub mime_type:String,pub kind:NativeAssetKind,#[serde(default)] pub data:Vec<u8>,#[serde(default)] pub external_uri:Option<String>,#[serde(default)] pub content_hash:Option<String> }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeDocumentV3 { pub magic:String,pub schema_version:u32,pub id:String,pub name:String,pub color_space:String,#[serde(default)] pub artboards:Vec<NativeArtboard>,#[serde(default)] pub layers:Vec<NativeLayer>,#[serde(default)] pub objects:Vec<NativeObject>,#[serde(default)] pub assets:Vec<NativeAsset>,#[serde(default)] pub source_payloads:std::collections::HashMap<String,String> }
+impl NativeDocumentV3 {
+ pub fn validate(&self)->Result<(),String>{
+  if self.magic!="YGS3"||self.schema_version!=3{return Err("Unsupported native document schema".into())}
+  let mut ids=HashSet::new();
+  for id in std::iter::once(&self.id).chain(self.artboards.iter().map(|x|&x.id)).chain(self.layers.iter().map(|x|&x.id)).chain(self.objects.iter().map(|x|&x.id)).chain(self.assets.iter().map(|x|&x.id)){if id.trim().is_empty()||!ids.insert(id.as_str()){return Err(format!("Empty or duplicate ID: {id}"))}}
+  let lids:HashSet<&str>=self.layers.iter().map(|x|x.id.as_str()).collect();let oids:HashSet<&str>=self.objects.iter().map(|x|x.id.as_str()).collect();let aids:HashSet<&str>=self.assets.iter().map(|x|x.id.as_str()).collect();
+  for l in &self.layers {if !l.opacity.is_finite()||!(0.0..=1.0).contains(&l.opacity){return Err(format!("Invalid layer opacity: {}",l.id))}if let Some(p)=&l.parent_id{if !lids.contains(p.as_str()){return Err(format!("Missing parent layer: {p}"))}}for id in &l.object_ids{if !oids.contains(id.as_str()){return Err(format!("Missing object: {id}"))}}}
+  for b in &self.artboards{if ![b.x,b.y,b.width,b.height].iter().all(|v|v.is_finite())||b.width<=0.0||b.height<=0.0{return Err(format!("Invalid artboard: {}",b.id))}for id in &b.layer_ids{if !lids.contains(id.as_str()){return Err(format!("Missing layer: {id}"))}}}
+  for o in &self.objects{if !lids.contains(o.layer_id.as_str()){return Err(format!("Missing owner layer: {}",o.layer_id))}if let Some(c)=&o.clip_path{if !oids.contains(c.object_id.as_str()){return Err(format!("Missing clip object: {}",c.object_id))}}if let Some(m)=&o.mask{if !oids.contains(m.object_id.as_str()){return Err(format!("Missing mask object: {}",m.object_id))}}match &o.geometry{NativeObjectKind::Image{asset_id,..}=>if !aids.contains(asset_id.as_str()){return Err(format!("Missing image asset: {asset_id}"))},NativeObjectKind::Group{data}=>for id in &data.child_ids{if !oids.contains(id.as_str()){return Err(format!("Missing group child: {id}"))},NativeObjectKind::SymbolInstance{symbol_id}=>if !aids.contains(symbol_id.as_str()){return Err(format!("Missing symbol: {symbol_id}"))},NativeObjectKind::Path{path}=>for s in &path.segments{let ix:Vec<usize>=match s{PathSegment::Move{to}|PathSegment::Line{to}|PathSegment::Quadratic{to,..}=>vec![*to],PathSegment::Cubic{from,to}=>vec![*from,*to]};if ix.iter().any(|i|*i>=path.nodes.len()){return Err(format!("Invalid path node: {}",o.id))}},NativeObjectKind::Text{data}=>if !data.font_size.is_finite()||data.font_size<=0.0{return Err(format!("Invalid font size: {}",o.id))},_=>{}}}
+  Ok(())
+ }
+}
+#[cfg(test)] mod tests {
+ use super::*;
+ fn sample()->NativeDocumentV3{NativeDocumentV3{magic:"YGS3".into(),schema_version:3,id:"doc".into(),name:"Test".into(),color_space:"srgb".into(),artboards:vec![NativeArtboard{id:"board".into(),name:"Board".into(),x:0.0,y:0.0,width:100.0,height:100.0,layer_ids:vec!["layer".into()],background:None}],layers:vec![NativeLayer{id:"layer".into(),name:"Layer".into(),parent_id:None,object_ids:vec!["path".into()],visible:true,locked:false,opacity:1.0,blend_mode:BlendMode::Normal}],objects:vec![NativeObject{id:"path".into(),name:"Bezier".into(),layer_id:"layer".into(),transform:Transform::default(),geometry:NativeObjectKind::Path{path:NativePath{nodes:vec![PathNode{anchor:Point{x:0.0,y:0.0},in_handle:None,out_handle:Some(Point{x:20.0,y:0.0}),kind:NodeKind::Smooth},PathNode{anchor:Point{x:100.0,y:100.0},in_handle:Some(Point{x:80.0,y:100.0}),out_handle:None,kind:NodeKind::Smooth}],segments:vec![PathSegment::Move{to:0},PathSegment::Cubic{from:0,to:1}],closed:false,fill_rule:FillRule::Nonzero}},fill:None,stroke:Stroke::default(),clip_path:None,mask:None,blend_mode:BlendMode::Normal,visible:true,locked:false}],assets:vec![],source_payloads:Default::default()}}
+ #[test]fn validates(){assert!(sample().validate().is_ok())}
+ #[test]fn json_roundtrip_keeps_handles(){let d=sample();let s=serde_json::to_string(&d).unwrap();let r:NativeDocumentV3=serde_json::from_str(&s).unwrap();assert_eq!(d,r)}
+ #[test]fn rejects_bad_node_index(){let mut d=sample();if let NativeObjectKind::Path{path}=&mut d.objects[0].geometry{path.segments.push(PathSegment::Line{to:9})}assert!(d.validate().is_err())}
+}
