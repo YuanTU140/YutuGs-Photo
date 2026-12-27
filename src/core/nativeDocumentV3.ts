@@ -1,4 +1,4 @@
-import type { YgsDocument, EditorObject, VectorObject, RasterObject, Color } from './model';
+import type { YgsDocument, VectorObject, RasterObject, Color } from './model';
 
 type V3Color = { space: 'rgb'; r: number; g: number; b: number; a: number };
 type V3Fill = { type: 'solid'; color: V3Color } | { type: 'none' };
