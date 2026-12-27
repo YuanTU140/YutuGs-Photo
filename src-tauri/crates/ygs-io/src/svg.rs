@@ -46,7 +46,7 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
         opacity: 1.0, blend_mode: BlendMode::Normal,
     };
     let mut objects = Vec::new();
-    let gradients = parse_gradients(root);
+    let gradients = parse_gradients(root, width, height);
     let mut warnings = Vec::new();
     let mut next_id = 0usize;
     let (clips, masks) = parse_clip_and_mask_definitions(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings);
@@ -113,7 +113,7 @@ fn styles(node: Node<'_, '_>) -> HashMap<String, String> {
 }
 
 fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut Vec<NativeObject>,
-         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, Gradient>, clips: &HashMap<String,String>, masks: &HashMap<String,(String,bool)>, parent_matrix:[f64;6], parent_opacity:f64) {
+         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, ParsedGradient>, clips: &HashMap<String,String>, masks: &HashMap<String,(String,bool)>, parent_matrix:[f64;6], parent_opacity:f64) {
     for child in node.children().filter(Node::is_element) {
         let tag = child.tag_name().name();
         if matches!(tag, "defs" | "title" | "desc" | "metadata" | "style") { continue; }
@@ -191,7 +191,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
             _ => { warnings.push(format!("暂不支持 SVG 元素 <{tag}>，已跳过。")); continue; }
         };
         if let Some(gradient) = gradient_id.as_ref().and_then(|id| gradients.get(id)) {
-            fill = Some(Fill::Gradient { gradient: gradient_for_geometry(gradient.clone(), &geometry) });
+            fill = Some(Fill::Gradient { gradient: gradient_for_geometry(gradient.gradient.clone(), &geometry, gradient.object_bounding_box) });
         }
         *next_id += 1;
         let id = format!("svg-object-{next_id}");
@@ -471,10 +471,23 @@ fn parse_stop_color(node:Node<'_,'_>)->Option<ColorValue>{
     Some(parsed)
 }
 
-fn parse_gradients(root:Node<'_,'_>)->HashMap<String,Gradient>{
+#[derive(Debug,Clone)]
+struct ParsedGradient{gradient:Gradient,object_bounding_box:bool}
+
+fn parse_gradient_coordinate(value:Option<&str>,default:f64,extent:f64,object_bounding_box:bool)->f64{
+    let Some(value)=value else{return default};
+    let value=value.trim();
+    if let Some(percent)=value.strip_suffix('%'){
+        let fraction=percent.trim().parse::<f64>().ok().filter(|v|v.is_finite()).map(|v|v/100.0).unwrap_or(default);
+        if object_bounding_box{fraction}else{fraction*extent}
+    }else{value.trim_end_matches("px").parse::<f64>().ok().filter(|v|v.is_finite()).unwrap_or(default)}
+}
+
+fn parse_gradients(root:Node<'_,'_>,viewport_width:f64,viewport_height:f64)->HashMap<String,ParsedGradient>{
     let mut result=HashMap::new();
     for node in root.descendants().filter(|n|n.is_element()&&matches!(n.tag_name().name(),"linearGradient"|"radialGradient")){
         let Some(id)=node.attribute("id") else{continue};
+        let object_bounding_box=node.attribute("gradientUnits")!=Some("userSpaceOnUse");
         let stops:Vec<GradientStop>=node.children().filter(|n|n.is_element()&&n.tag_name().name()=="stop").filter_map(|stop|{
             let offset=parse_svg_coordinate(stop.attribute("offset"),0.0).clamp(0.0,1.0);
             let color=parse_stop_color(stop)?;
@@ -484,15 +497,21 @@ fn parse_gradients(root:Node<'_,'_>)->HashMap<String,Gradient>{
         if stops.is_empty(){continue;}
         let spread=node.attribute("spreadMethod").unwrap_or("pad").to_string();
         let gradient=if node.tag_name().name()=="linearGradient"{
-            Gradient::Linear{start:Point{x:parse_svg_coordinate(node.attribute("x1"),0.0),y:parse_svg_coordinate(node.attribute("y1"),0.0)},
-                end:Point{x:parse_svg_coordinate(node.attribute("x2"),1.0),y:parse_svg_coordinate(node.attribute("y2"),0.0)},stops,spread}
+            let x2_default=if object_bounding_box{1.0}else{viewport_width};
+            Gradient::Linear{start:Point{x:parse_gradient_coordinate(node.attribute("x1"),0.0,viewport_width,object_bounding_box),y:parse_gradient_coordinate(node.attribute("y1"),0.0,viewport_height,object_bounding_box)},
+                end:Point{x:parse_gradient_coordinate(node.attribute("x2"),x2_default,viewport_width,object_bounding_box),y:parse_gradient_coordinate(node.attribute("y2"),0.0,viewport_height,object_bounding_box)},stops,spread}
         }else{
-            let cx=parse_svg_coordinate(node.attribute("cx"),0.5);let cy=parse_svg_coordinate(node.attribute("cy"),0.5);
-            Gradient::Radial{center:Point{x:cx,y:cy},radius_x:parse_svg_coordinate(node.attribute("r"),0.5),
-                radius_y:parse_svg_coordinate(node.attribute("r"),0.5),
-                focus:if node.attribute("fx").is_some()||node.attribute("fy").is_some(){Some(Point{x:parse_svg_coordinate(node.attribute("fx"),cx),y:parse_svg_coordinate(node.attribute("fy"),cy)})}else{None},stops,spread}
+            let cx_default=if object_bounding_box{0.5}else{viewport_width/2.0};
+            let cy_default=if object_bounding_box{0.5}else{viewport_height/2.0};
+            let radius_default=if object_bounding_box{0.5}else{(viewport_width*viewport_width+viewport_height*viewport_height).sqrt()/std::f64::consts::SQRT_2/2.0};
+            let cx=parse_gradient_coordinate(node.attribute("cx"),cx_default,viewport_width,object_bounding_box);
+            let cy=parse_gradient_coordinate(node.attribute("cy"),cy_default,viewport_height,object_bounding_box);
+            let radius_extent=(viewport_width*viewport_width+viewport_height*viewport_height).sqrt()/std::f64::consts::SQRT_2;
+            Gradient::Radial{center:Point{x:cx,y:cy},radius_x:parse_gradient_coordinate(node.attribute("r"),radius_default,radius_extent,object_bounding_box),
+                radius_y:parse_gradient_coordinate(node.attribute("r"),radius_default,radius_extent,object_bounding_box),
+                focus:if node.attribute("fx").is_some()||node.attribute("fy").is_some(){Some(Point{x:parse_gradient_coordinate(node.attribute("fx"),cx,viewport_width,object_bounding_box),y:parse_gradient_coordinate(node.attribute("fy"),cy,viewport_height,object_bounding_box)})}else{None},stops,spread}
         };
-        result.insert(id.to_string(),gradient);
+        result.insert(id.to_string(),ParsedGradient{gradient,object_bounding_box});
     }
     result
 }
@@ -511,7 +530,8 @@ fn geometry_bounds(geometry:&NativeObjectKind)->Option<(f64,f64,f64,f64)>{
     }
 }
 
-fn gradient_for_geometry(mut gradient:Gradient,geometry:&NativeObjectKind)->Gradient{
+fn gradient_for_geometry(mut gradient:Gradient,geometry:&NativeObjectKind,object_bounding_box:bool)->Gradient{
+    if !object_bounding_box{return gradient;}
     let Some((x0,y0,x1,y1))=geometry_bounds(geometry) else{return gradient};
     let width=(x1-x0).max(0.0);let height=(y1-y0).max(0.0);
     match &mut gradient{
