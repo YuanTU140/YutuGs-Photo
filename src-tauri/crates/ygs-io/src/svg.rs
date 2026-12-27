@@ -48,6 +48,13 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
     let mut objects = Vec::new();
     let gradients = parse_gradients(root, width, height);
     let mut warnings = Vec::new();
+    if root.descendants().any(|node|node.is_element()&&node.tag_name().name()=="style") {
+        warnings.push("SVG 包含 CSS 样式表；当前导入器读取 presentation attributes 与内联 style，尚未完整执行 CSS 选择器级联。".into());
+    }
+    for gradient in root.descendants().filter(|node|node.is_element()&&matches!(node.tag_name().name(),"linearGradient"|"radialGradient")) {
+        if gradient.attribute("gradientTransform").is_some() { warnings.push(format!("渐变 #{} 的 gradientTransform 尚未应用。",gradient.attribute("id").unwrap_or("unnamed"))); }
+        if gradient.attribute("href").is_some() || gradient.attribute(("http://www.w3.org/1999/xlink","href")).is_some() { warnings.push(format!("渐变 #{} 使用 href 继承；当前尚未解析渐变继承链。",gradient.attribute("id").unwrap_or("unnamed"))); }
+    }
     let mut next_id = 0usize;
     let (clips, masks) = parse_clip_and_mask_definitions(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings);
     let mut root_styles = styles(root);
@@ -729,5 +736,28 @@ mod svg_subpath_semantics_tests{
         assert!(!path.closed);
         assert_eq!(path.segments.iter().filter(|s|matches!(s,PathSegment::Move{..})).count(),2);
         assert!(path.segments.iter().any(|s|matches!(s,PathSegment::Line{to:0})));
+    }
+}
+
+
+#[cfg(test)]
+mod svg_style_and_units_tests{
+    use super::*;
+    #[test]
+    fn inherits_presentation_styles_from_groups(){
+        let report=import_svg(r##"<svg width="100" height="100"><g fill="#ff0000" stroke="#0000ff" opacity="0.5"><rect width="20" height="20"/></g></svg>"##,ImportOptions::default()).unwrap();
+        let object=&report.document.objects[0];
+        assert!(matches!(&object.fill,Some(Fill::Solid{color:ColorValue::Rgb{r:255,g:0,b:0,..}})));
+        assert!(matches!(&object.stroke.paint,Fill::Solid{color:ColorValue::Rgb{r:0,g:0,b:255,..}}));
+        assert!((object.transform.opacity-0.5).abs()<1e-10);
+    }
+
+    #[test]
+    fn preserves_user_space_gradient_coordinates(){
+        let source=r##"<svg width="200" height="100"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="10" y1="20" x2="100" y2="20"><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><rect x="20" y="30" width="40" height="20" fill="url(#g)"/></svg>"##;
+        let report=import_svg(source,ImportOptions::default()).unwrap();
+        let Some(Fill::Gradient{gradient:Gradient::Linear{start,end,..}})=&report.document.objects[0].fill else{panic!("gradient expected")};
+        assert_eq!(*start,Point{x:10.0,y:20.0});
+        assert_eq!(*end,Point{x:100.0,y:20.0});
     }
 }
