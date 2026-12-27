@@ -51,7 +51,7 @@ pub struct ClipPath { pub object_id:String, #[serde(default)] pub inverted:bool 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Mask { pub object_id:String, #[serde(default)] pub luminance:bool }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct TextData { pub text:String,pub font_family:String,pub font_size:f64,#[serde(default)] pub font_weight:String,#[serde(default)] pub font_style:String,#[serde(default)] pub letter_spacing:f64,#[serde(default)] pub line_height:f64,#[serde(default)] pub text_path_id:Option<String>,#[serde(default)] pub outlined:bool }
+pub struct TextData { pub text:String,pub font_family:String,pub font_size:f64,#[serde(default)] pub x:f64,#[serde(default)] pub y:f64,#[serde(default)] pub font_weight:String,#[serde(default)] pub font_style:String,#[serde(default)] pub letter_spacing:f64,#[serde(default)] pub line_height:f64,#[serde(default)] pub text_path_id:Option<String>,#[serde(default)] pub outlined:bool }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag="kind",rename_all="snake_case")]
 pub enum NativeObjectKind { Path{path:NativePath}, Rectangle{x:f64,y:f64,width:f64,height:f64,rx:f64,ry:f64}, Ellipse{cx:f64,cy:f64,rx:f64,ry:f64}, Text{data:TextData}, Image{asset_id:String,x:f64,y:f64,width:f64,height:f64}, Group{data:GroupData}, SymbolInstance{symbol_id:String}, Unknown{format:String,payload:String} }
