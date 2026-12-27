@@ -219,11 +219,12 @@ mod tests {
         assert_eq!(report.document.artboards[0].width,640.0);
         assert_eq!(report.document.artboards[0].height,480.0);
     }
-    #[test] fn preserves_source_payload_and_warns_for_unimplemented_path() {
+    #[test] fn imports_editable_path_and_preserves_source_payload() {
         let report=import_svg(r#"<svg width="20" height="20"><path d="M0 0 L10 10"/></svg>"#,ImportOptions::default()).unwrap();
-        assert_eq!(report.imported_objects,0);
-        assert!(report.warnings.iter().any(|w|w.contains("路径数据将在后续曲线解析阶段接入")));
+        assert_eq!(report.imported_objects,1);
+        assert!(matches!(report.document.objects[0].geometry,NativeObjectKind::Path{..}));
         assert!(report.document.source_payloads.contains_key("image/svg+xml"));
+        assert!(report.document.validate().is_ok());
     }
 }
 
