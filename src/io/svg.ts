@@ -14,6 +14,56 @@ function parsePathData(data: string): VectorPath | null {
   const read=()=>{const n=Number(tokens[i++]);if(!Number.isFinite(n))throw new Error('invalid path number');return n;};
   const point=(x:number,y:number,rel:boolean)=>rel?{x:current.x+x,y:current.y+y}:{x,y};
   const add=(p:{x:number;y:number})=>{nodes.push({anchor:p,inHandle:null,outHandle:null,kind:'corner'});return nodes.length-1;};
+  const appendArc=(rxInput:number,ryInput:number,rotation:number,largeArc:number,sweep:number,end:{x:number;y:number})=>{
+    if(previous<0)throw new Error('arc without current point');
+    if((largeArc!==0&&largeArc!==1)||(sweep!==0&&sweep!==1))throw new Error('invalid SVG arc flags');
+    let rx=Math.abs(rxInput),ry=Math.abs(ryInput);
+    const x1=current.x,y1=current.y,x2=end.x,y2=end.y;
+    if(Math.abs(x2-x1)<1e-12&&Math.abs(y2-y1)<1e-12)return;
+    if(rx<1e-12||ry<1e-12){
+      const n=add(end);segments.push({type:'line',to:n});current=end;previous=n;return;
+    }
+    const phi=rotation*Math.PI/180,cosPhi=Math.cos(phi),sinPhi=Math.sin(phi);
+    const dx=(x1-x2)/2,dy=(y1-y2)/2;
+    const xp=cosPhi*dx+sinPhi*dy,yp=-sinPhi*dx+cosPhi*dy;
+    const lambda=(xp*xp)/(rx*rx)+(yp*yp)/(ry*ry);
+    if(lambda>1){const scale=Math.sqrt(lambda);rx*=scale;ry*=scale;}
+    const numerator=Math.max(0,rx*rx*ry*ry-rx*rx*yp*yp-ry*ry*xp*xp);
+    const denominator=rx*rx*yp*yp+ry*ry*xp*xp;
+    const sign=largeArc===sweep?-1:1;
+    const factor=denominator===0?0:sign*Math.sqrt(numerator/denominator);
+    const cxp=factor*(rx*yp/ry),cyp=factor*(-ry*xp/rx);
+    const cx=cosPhi*cxp-sinPhi*cyp+(x1+x2)/2;
+    const cy=sinPhi*cxp+cosPhi*cyp+(y1+y2)/2;
+    const ux=(xp-cxp)/rx,uy=(yp-cyp)/ry;
+    const vx=(-xp-cxp)/rx,vy=(-yp-cyp)/ry;
+    let theta=Math.atan2(uy,ux);
+    let delta=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);
+    if(!sweep&&delta>0)delta-=Math.PI*2;
+    if(sweep&&delta<0)delta+=Math.PI*2;
+    const count=Math.max(1,Math.ceil(Math.abs(delta)/(Math.PI/2)));
+    const step=delta/count;
+    const ellipsePoint=(angle:number)=>({
+      x:cx+rx*cosPhi*Math.cos(angle)-ry*sinPhi*Math.sin(angle),
+      y:cy+rx*sinPhi*Math.cos(angle)+ry*cosPhi*Math.sin(angle)
+    });
+    const ellipseDerivative=(angle:number)=>({
+      x:-rx*cosPhi*Math.sin(angle)-ry*sinPhi*Math.cos(angle),
+      y:-rx*sinPhi*Math.sin(angle)+ry*cosPhi*Math.cos(angle)
+    });
+    for(let part=0;part<count;part++){
+      const nextTheta=theta+step,k=4/3*Math.tan((nextTheta-theta)/4);
+      const p1=part===0?current:ellipsePoint(theta);
+      const p2=part===count-1?end:ellipsePoint(nextTheta);
+      const d1=ellipseDerivative(theta),d2=ellipseDerivative(nextTheta);
+      const c1={x:p1.x+k*d1.x,y:p1.y+k*d1.y};
+      const c2={x:p2.x-k*d2.x,y:p2.y-k*d2.y};
+      nodes[previous].outHandle=c1;
+      const n=add(p2);nodes[n].inHandle=c2;
+      segments.push({type:'cubic',from:previous,to:n});
+      current=p2;previous=n;theta=nextTheta;
+    }
+  };
   try {
     while(i<tokens.length){
       if(isCmd(tokens[i]))cmd=tokens[i++];
@@ -26,6 +76,7 @@ function parsePathData(data: string): VectorPath | null {
       else if(u==='S'){const c1=lastCubic?{x:2*current.x-lastCubic.x,y:2*current.y-lastCubic.y}:{...current},c2=point(read(),read(),rel),end=point(read(),read(),rel);if(previous<0)return null;nodes[previous].outHandle=c1;const n=add(end);nodes[n].inHandle=c2;segments.push({type:'cubic',from:previous,to:n});current=end;previous=n;lastCubic=c2;lastQuad=null;}
       else if(u==='Q'){const controlPoint:{x:number;y:number}=point(read(),read(),rel);const end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control:controlPoint});current=end;previous=n;lastQuad=controlPoint;lastCubic=null;}
       else if(u==='T'){const control:{x:number;y:number}=lastQuad?{x:2*current.x-lastQuad.x,y:2*current.y-lastQuad.y}:{...current};const end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control});current=end;previous=n;lastQuad=control;lastCubic=null;}
+      else if(u==='A'){const rx=read(),ry=read(),rotation=read(),largeArc=read(),sweep=read(),end=point(read(),read(),rel);appendArc(rx,ry,rotation,largeArc,sweep,end);lastCubic=null;lastQuad=null;}
       else return null;
     }
   } catch{return null;}
