@@ -52,7 +52,7 @@ export type NativeDocumentV3Json = {
   layers: Array<{ id: string; name: string; parent_id: string | null; object_ids: string[]; visible: boolean; locked: boolean; opacity: number; blend_mode: string }>;
   objects: Array<{
     id: string; name: string; layer_id: string;
-    transform: { matrix: number[]; opacity: number };
+    transform: { matrix: [number, number, number, number, number, number]; opacity: number };
     geometry: V3Geometry; fill: V3Fill | null;
     stroke: { paint: V3Fill; width: number; line_cap: string; line_join: string; miter_limit: number; dash_array: number[]; dash_offset: number };
     clip_path: { object_id: string; inverted: boolean } | null;
