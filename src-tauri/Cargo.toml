@@ -22,8 +22,11 @@ font-kit = "0.14"
 rfd = "0.15"
 
 [workspace]
-members = ["crates/ygs-core"]
+members = ["crates/ygs-core", "crates/ygs-io"]
 resolver = "2"
 
 [dependencies.ygs-core]
 path = "crates/ygs-core"
+
+[dependencies.ygs-io]
+path = "crates/ygs-io"
