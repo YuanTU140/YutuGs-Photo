@@ -27,6 +27,7 @@ pub enum EditCommandV3 {
     SetGuideColor { guide_id: String, color: Option<ColorValue> },
     DeleteGuide { guide_id: String },
     ClearGuides,
+    SetDocumentUnits { units: String, resolution_dpi: f64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -212,6 +213,13 @@ impl EditorSessionV3 {
                 if next.guides.len() == before { return Err(EditErrorV3(format!("参考线不存在：{guide_id}"))); }
             }
             EditCommandV3::ClearGuides => { next.guides.clear(); }
+            EditCommandV3::SetDocumentUnits { units, resolution_dpi } => {
+                if !matches!(units.as_str(), "px" | "mm" | "cm" | "in" | "pt") || !resolution_dpi.is_finite() || resolution_dpi <= 0.0 {
+                    return Err(EditErrorV3("文档单位或分辨率无效".into()));
+                }
+                next.units = units;
+                next.resolution_dpi = resolution_dpi;
+            }
         }
 
         next.validate().map_err(EditErrorV3)?;
@@ -343,6 +351,17 @@ mod tests {
         assert!(session.document().guides[0].locked);
         session.apply(EditCommandV3::DeleteGuide { guide_id: "guide-a".into() }).unwrap();
         assert!(session.document().guides.is_empty());
+    }
+
+    #[test]
+    fn document_units_and_resolution_are_editable_and_undoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        session.apply(EditCommandV3::SetDocumentUnits { units: "mm".into(), resolution_dpi: 240.0 }).unwrap();
+        assert_eq!(session.document().units, "mm");
+        assert_eq!(session.document().resolution_dpi, 240.0);
+        assert!(session.undo().unwrap());
+        assert_eq!(session.document().units, "px");
+        assert_eq!(session.document().resolution_dpi, 300.0);
     }
 
     #[test]
