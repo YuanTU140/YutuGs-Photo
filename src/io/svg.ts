@@ -11,51 +11,30 @@ const style = (element: Element, key: string, fallback: string) => {
 };
 
 function parsePathData(data: string): VectorPath | null {
-  const tokens = data.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) ?? [];
-  const nodes: PathNode[] = [];
-  const segments: PathSegment[] = [];
-  let index = 0, command = '', current = { x: 0, y: 0 }, start = { x: 0, y: 0 }, startNode = -1, previousNode = -1, lastCubic: {x:number;y:number}|null = null, lastQuadratic: {x:number;y:number}|null = null;
-  const isCommand = (token: string) => /^[a-zA-Z]$/.test(token);
-  const read = () => { const token = tokens[index++]; const value = Number(token); if (!Number.isFinite(value)) throw new Error('SVG path 参数无效'); return value; };
-  const addNode = (point: {x:number;y:number}, kind: PathNode['kind'] = 'corner') => { nodes.push({ anchor: point, inHandle: null, outHandle: null, kind }); return nodes.length - 1; };
+  const tokens=data.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g)??[];
+  const nodes:PathNode[]=[],segments:PathSegment[]=[];
+  let i=0,cmd='',current={x:0,y:0},start={x:0,y:0},startNode=-1,previous=-1,lastCubic:{x:number;y:number}|null=null,lastQuad:{x:number;y:number}|null=null;
+  const isCmd=(s:string)=>/^[a-zA-Z]$/.test(s);
+  const read=()=>{const n=Number(tokens[i++]);if(!Number.isFinite(n))throw new Error('invalid path number');return n;};
+  const point=(x:number,y:number,rel:boolean)=>rel?{x:current.x+x,y:current.y+y}:{x,y};
+  const add=(p:{x:number;y:number})=>{nodes.push({anchor:p,inHandle:null,outHandle:null,kind:'corner'});return nodes.length-1;};
   try {
-    while (index < tokens.length) {
-      if (isCommand(tokens[index])) command = tokens[index++];
-      if (!command) return null;
-      const relative = command === command.toLowerCase();
-      const upper = command.toUpperCase();
-      if (upper === 'Z') {
-        if (startNode < 0) return null; segments.push({ type: 'line', to: startNode });
-        current = { ...start }; lastCubic = null; lastQuadratic = null; command = ''; continue;
-      }
-      if (upper === 'M' || upper === 'L') {
-        const x = read(), y = read(), point = relative ? { x: current.x + x, y: current.y + y } : { x, y };
-        const node = addNode(point);
-        if (upper === 'M') { segments.push({ type: 'move', to: node }); start = { ...point }; startNode = node; command = relative ? 'l' : 'L'; }
-        else segments.push({ type: 'line', to: node });
-        current = point; previousNode = node;
-      } else if (upper === 'H' || upper === 'V') {
-        const value = read(); const point = { x: upper === 'H' ? (relative ? current.x + value : value) : current.x, y: upper === 'V' ? (relative ? current.y + value : value) : current.y };
-        const node = addNode(point); segments.push({ type: 'line', to: node }); current = point; previousNode = node;
-      } else if (upper === 'C') {
-        const vals = [read(), read(), read(), read(), read(), read()];
-        const p = (x:number,y:number) => relative ? { x: current.x + x, y: current.y + y } : { x, y };
-        const c1 = p(vals[0], vals[1]), c2 = p(vals[2], vals[3]), end = p(vals[4], vals[5]);
-        if (previousNode < 0) return null;
-        nodes[previousNode].outHandle = c1;
-        const node = addNode(end); nodes[node].inHandle = c2;
-        segments.push({ type: 'cubic', from: previousNode, to: node }); current = end; previousNode = node;
-      } else if (upper === 'Q') {
-        const vals = [read(), read(), read(), read()];
-        const p = (x:number,y:number) => relative ? { x: current.x + x, y: current.y + y } : { x, y };
-        const control = p(vals[0], vals[1]), end = p(vals[2], vals[3]), node = addNode(end);
-        segments.push({ type: 'quadratic', to: node, control }); current = end; previousNode = node;
-      } else return null;
+    while(i<tokens.length){
+      if(isCmd(tokens[i]))cmd=tokens[i++];
+      if(!cmd)return null;
+      const rel=cmd===cmd.toLowerCase(),u=cmd.toUpperCase();
+      if(u==='Z'){if(startNode<0)return null;segments.push({type:'line',to:startNode});current={...start};previous=startNode;lastCubic=null;lastQuad=null;cmd='';continue;}
+      if(u==='M'||u==='L'){const p=point(read(),read(),rel),n=add(p);segments.push({type:u==='M'?'move':'line',to:n});if(u==='M'){start={...p};startNode=n;cmd=rel?'l':'L';}current=p;previous=n;lastCubic=null;lastQuad=null;}
+      else if(u==='H'||u==='V'){const v=read(),p={x:u==='H'?(rel?current.x+v:v):current.x,y:u==='V'?(rel?current.y+v:v):current.y},n=add(p);segments.push({type:'line',to:n});current=p;previous=n;lastCubic=null;lastQuad=null;}
+      else if(u==='C'){const c1=point(read(),read(),rel),c2=point(read(),read(),rel),end=point(read(),read(),rel);if(previous<0)return null;nodes[previous].outHandle=c1;const n=add(end);nodes[n].inHandle=c2;segments.push({type:'cubic',from:previous,to:n});current=end;previous=n;lastCubic=c2;lastQuad=null;}
+      else if(u==='S'){const c1=lastCubic?{x:2*current.x-lastCubic.x,y:2*current.y-lastCubic.y}:{...current},c2=point(read(),read(),rel),end=point(read(),read(),rel);if(previous<0)return null;nodes[previous].outHandle=c1;const n=add(end);nodes[n].inHandle=c2;segments.push({type:'cubic',from:previous,to:n});current=end;previous=n;lastCubic=c2;lastQuad=null;}
+      else if(u==='Q'){const control=point(read(),read(),rel),end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control});current=end;previous=n;lastQuad=control;lastCubic=null;}
+      else if(u==='T'){const control=lastQuad?{x:2*current.x-lastQuad.x,y:2*current.y-lastQuad.y}:{...current},end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control});current=end;previous=n;lastQuad=control;lastCubic=null;}
+      else return null;
     }
-  } catch { return null; }
-  if (!nodes.length || !segments.length) return null;
-  const closed = /z\s*$/i.test(data.trim());
-  return { nodes, segments, closed, fillRule: 'nonzero' };
+  } catch{return null;}
+  if(!nodes.length||!segments.length)return null;
+  return {nodes,segments,closed:/z\s*$/i.test(data.trim()),fillRule:'nonzero'};
 }
 
 export function importSvgText(source: string, filename: string) {
