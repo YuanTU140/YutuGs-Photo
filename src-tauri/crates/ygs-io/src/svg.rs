@@ -76,12 +76,17 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
     Ok(ImportReport { document, warnings, imported_objects })
 }
 
+fn parse_length(value:&str)->Option<f64>{
+    let value=value.trim();
+    let units=[("px",1.0),("in",96.0),("cm",96.0/2.54),("mm",96.0/25.4),("pt",96.0/72.0),("pc",16.0),("q",96.0/101.6)];
+    let (raw,factor)=units.iter().find_map(|(unit,factor)|value.strip_suffix(unit).map(|raw|(raw,*factor))).unwrap_or((value,1.0));
+    let number=raw.trim().parse::<f64>().ok()?;
+    let result=number*factor;
+    (result.is_finite()&&result>0.0).then_some(result)
+}
+
 fn dimensions(root: Node<'_, '_>) -> Option<(f64, f64)> {
-    let parse = |s: Option<&str>| -> Option<f64> {
-        let raw = s?.trim().trim_end_matches("px");
-        let value: f64 = raw.parse().ok()?;
-        (value.is_finite() && value > 0.0).then_some(value)
-    };
+    let parse = |s: Option<&str>| -> Option<f64> { parse_length(s?) };
     if let (Some(w), Some(h)) = (parse(root.attribute("width")), parse(root.attribute("height"))) {
         return Some((w, h));
     }
@@ -93,7 +98,7 @@ fn dimensions(root: Node<'_, '_>) -> Option<(f64, f64)> {
 }
 
 fn number(node: Node<'_, '_>, name: &str, default: f64) -> f64 {
-    node.attribute(name).and_then(|v| v.trim().trim_end_matches("px").parse().ok()).filter(|v: &f64| v.is_finite()).unwrap_or(default)
+    node.attribute(name).and_then(parse_length).unwrap_or(default)
 }
 
 fn color(value: &str) -> Option<ColorValue> {
@@ -149,7 +154,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         let mut stroke_color = style.get("stroke").and_then(|s| color(s));
         let stroke_opacity = style.get("stroke-opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
         if let Some(ColorValue::Rgb{a,..})=stroke_color.as_mut(){*a*=stroke_opacity;}
-        let stroke_width = style.get("stroke-width").and_then(|s|s.trim_end_matches("px").parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(1.0);
+        let stroke_width = style.get("stroke-width").and_then(|s|parse_length(s)).filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(1.0);
         let dash_array=style.get("stroke-dasharray").filter(|v|v.as_str()!="none").map(|v|v.split(|c:char|c==','||c.is_ascii_whitespace()).filter(|s|!s.is_empty()).filter_map(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()&&*v>=0.0).collect()).unwrap_or_default();
         let stroke = Stroke { paint: stroke_color.map(|color| Fill::Solid { color }).unwrap_or(Fill::None),
             width: stroke_width, line_cap:style.get("stroke-linecap").cloned().unwrap_or_else(||"butt".into()),
@@ -183,7 +188,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
                 let text = child.descendants().filter(Node::is_text).filter_map(|n| n.text()).collect::<String>();
                 if text.is_empty() { continue; }
                 NativeObjectKind::Text { data: TextData { text, font_family:style.get("font-family").cloned().unwrap_or_else(||"Arial".into()),
-                    font_size:style.get("font-size").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite() && *v>0.0).unwrap_or(16.0),
+                    font_size:style.get("font-size").and_then(|s|parse_length(s)).filter(|v|v.is_finite() && *v>0.0).unwrap_or(16.0),
                     font_weight:style.get("font-weight").cloned().unwrap_or_default(),
                     font_style:style.get("font-style").cloned().unwrap_or_default(), letter_spacing:0.0,
                     line_height:0.0, text_path_id:None, outlined:false } }
