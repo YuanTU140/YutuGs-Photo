@@ -385,6 +385,18 @@ fn validate_native_document_v3(document: ygs_core::NativeDocumentV3) -> Result<(
     document.validate()
 }
 
+/// Apply one validated native YGS3 edit command and return the updated document.
+/// The frontend owns session lifetime/history until the full editor-state migration is complete.
+#[tauri::command]
+fn apply_native_document_v3_command(
+    document: ygs_core::NativeDocumentV3,
+    command: ygs_core::EditCommandV3,
+) -> Result<ygs_core::NativeDocumentV3, String> {
+    let mut session = ygs_core::EditorSessionV3::new(document).map_err(|error| error.to_string())?;
+    session.apply(command).map_err(|error| error.to_string())?;
+    Ok(session.document().clone())
+}
+
 /// Validate a document using the native Rust document model.
 #[tauri::command]
 fn validate_native_document(document: ygs_core::Document) -> Result<(), String> {
@@ -409,6 +421,7 @@ pub fn run() {
             read_dropped_file,
             validate_native_document,
             validate_native_document_v3,
+            apply_native_document_v3_command,
             import_svg_to_native_document_v3
         ])
         .setup(|app| {
