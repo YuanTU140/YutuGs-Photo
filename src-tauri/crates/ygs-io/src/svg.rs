@@ -475,13 +475,17 @@ fn parse_svg_coordinate(value:Option<&str>,default:f64)->f64{
 
 fn parse_stop_color(node:Node<'_,'_>)->Option<ColorValue>{
     let mut value=node.attribute("stop-color").unwrap_or("#000000").trim().to_string();
-    let mut opacity=node.attribute("stop-opacity").and_then(|v|v.parse::<f64>().ok()).unwrap_or(1.0).clamp(0.0,1.0);
+
     if let Some(style)=node.attribute("style"){
-        for item in style.split(';'){if let Some((k,v))=item.split_once(':'){match k.trim(){"stop-color"=>value=v.trim().to_string(),"stop-opacity"=>opacity=v.trim().parse::<f64>().unwrap_or(1.0).clamp(0.0,1.0),_=>{}}}}
+        for item in style.split(';'){if let Some((k,v))=item.split_once(':'){match k.trim(){"stop-color"=>value=v.trim().to_string(),_=>{}}}}
     }
-    let mut parsed=color(&value)?;
-    if let ColorValue::Rgb{a,..}=&mut parsed{*a=opacity;}
-    Some(parsed)
+    color(&value)
+}
+
+fn parse_stop_opacity(node:Node<'_,'_>)->f64{
+    let mut opacity=node.attribute("stop-opacity").and_then(|v|v.parse::<f64>().ok()).unwrap_or(1.0);
+    if let Some(style)=node.attribute("style"){for item in style.split(';'){if let Some((k,v))=item.split_once(':'){if k.trim()=="stop-opacity"{opacity=v.trim().parse::<f64>().unwrap_or(1.0);}}}}
+    if opacity.is_finite(){opacity.clamp(0.0,1.0)}else{1.0}
 }
 
 #[derive(Debug,Clone)]
@@ -504,7 +508,7 @@ fn parse_gradients(root:Node<'_,'_>,viewport_width:f64,viewport_height:f64)->Has
         let stops:Vec<GradientStop>=node.children().filter(|n|n.is_element()&&n.tag_name().name()=="stop").filter_map(|stop|{
             let offset=parse_svg_coordinate(stop.attribute("offset"),0.0).clamp(0.0,1.0);
             let color=parse_stop_color(stop)?;
-            let opacity=match &color{ColorValue::Rgb{a,..}=>*a,_=>1.0};
+            let opacity=parse_stop_opacity(stop);
             Some(GradientStop{offset,color,opacity})
         }).collect();
         if stops.is_empty(){continue;}
@@ -702,7 +706,7 @@ fn apply_fill_opacity(fill:&mut Fill,opacity:f64){
     match fill{
         Fill::Solid{color}=>apply_color(color),
         Fill::Gradient{gradient}=>match gradient{
-            Gradient::Linear{stops,..}|Gradient::Radial{stops,..}=>for stop in stops{stop.opacity=(stop.opacity*opacity).clamp(0.0,1.0);apply_color(&mut stop.color);},
+            Gradient::Linear{stops,..}|Gradient::Radial{stops,..}=>for stop in stops{stop.opacity=(stop.opacity*opacity).clamp(0.0,1.0);},
             Gradient::Mesh{patches,..}=>for patch in patches{for color in patch{apply_color(color);}},
         },
         _=>{}
