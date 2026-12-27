@@ -69,7 +69,7 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
         color_space: "srgb".into(),
         artboards: vec![NativeArtboard { id: "svg-artboard".into(), name: "SVG Artboard".into(),
             x: 0.0, y: 0.0, width, height, layer_ids: vec![layer_id] , background: None }],
-        layers: vec![layer], objects, assets: vec![],
+        layers: vec![layer], objects, assets: vec![], guides: vec![],
         source_payloads: HashMap::from([("image/svg+xml".into(), source.into())]),
     };
     document.validate().map_err(IoError::InvalidDocument)?;
