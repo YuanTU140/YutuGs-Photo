@@ -60,6 +60,35 @@ describe('YGS3 native document schema compatibility', () => {
     expect(restored.layers[0]).toMatchObject({ name: 'Artwork', visible: false, opacity: 0.65, blendMode: 'multiply', kind: 'group', fillOpacity: 0.75 });
   });
 
+
+  it('preserves text baseline coordinates in the native model and roundtrip', () => {
+    const document = createDocument('Text coordinates');
+    const layer = document.layers[0];
+    const text: VectorObject = {
+      id: 'positioned-text', name: 'Headline', kind: 'text',
+      geometry: { x: 125, y: 240, text: 'YGS3', fontSize: 48, fontFamily: 'Arial', fontWeight: 'bold' },
+      transform: identityMatrix(), opacity: 1, visible: true, locked: false, layerId: layer.id,
+      fill: '#111111', stroke: null, strokeWidth: 0,
+    };
+    document.objects[text.id] = text;
+    layer.objectIds.push(text.id);
+    const native = ygs2ToNativeDocumentV3(document);
+    expect(native.objects[0].geometry.kind).toBe('text');
+    if (native.objects[0].geometry.kind !== 'text') throw new Error('Expected text geometry');
+    expect(native.objects[0].geometry.data).toMatchObject({ x: 125, y: 240 });
+    const restored = nativeDocumentV3ToYgs2(native);
+    expect((restored.objects[text.id] as VectorObject).geometry).toMatchObject({ x: 125, y: 240 });
+  });
+
+  it('rejects malformed embedded asset data instead of silently dropping bytes', () => {
+    const document = createDocument('Invalid asset');
+    document.assets['broken-asset'] = {
+      id: 'broken-asset', mimeType: 'image/png', byteLength: 4, contentHash: 'hash',
+      storageKey: '', width: 1, height: 1, dataUrl: 'data:image/png;base64,%%%invalid%%%',
+    };
+    expect(() => ygs2ToNativeDocumentV3(document)).toThrow('资源数据 URL 解码失败');
+  });
+
   it('rejects reverse conversion when a new YGS3 object has no legacy representation', () => {
     const native = ygs2ToNativeDocumentV3(createDocument('New object guard'));
     native.objects.push({
