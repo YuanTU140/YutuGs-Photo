@@ -183,7 +183,7 @@ const v3FillToLegacy = (fill: V3Fill | null): { color: Color | null; gradient: V
 
 const parseDashArray = (value: string | null | undefined): number[] => {
   if (!value || value.trim().toLowerCase() === 'none') return [];
-  const parts = value.trim().split(/[\\s,]+/).filter(Boolean).map(Number);
+  const parts = value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
   if (parts.some(part => !Number.isFinite(part) || part < 0)) {
     throw new Error(`无效的描边虚线参数：${value}`);
   }
