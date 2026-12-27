@@ -292,7 +292,7 @@ export default function App() {
   const objects = useMemo(()=>Object.values(doc.objects).filter(object=>artboard.layerIds.includes(object.layerId)).map(object=>{const layer=doc.layers.find(item=>item.id===object.layerId);return {...object,visible:object.visible && (layer?.visible ?? true),locked:object.locked || Boolean(layer?.locked)};}),[doc.objects,doc.layers,artboard.layerIds]);
   const selectedObjects=useMemo(()=>selection.objectIds.map(id=>doc.objects[id]).filter((item):item is EditorObject=>Boolean(item)),[selection.objectIds,doc.objects]);
   const selectionBounds=useMemo(()=>getSelectionBounds(objects,selection.objectIds),[objects,selection.objectIds]);
-  const selectedRotation=selectedObjects.length===1?Math.atan2(selectedObjects[0].transform[1],selectedObjects[0].transform[0])*180/Math.PI:0;
+  const selectedRotation=selectedObjects.length===1?(()=>{const object=selectedObjects[0],combined=multiplyProjective(object.projectiveTransform??identityProjective(),affineToProjective(object.transform));return Math.atan2(combined[3],combined[0])*180/Math.PI;})():0;
   const zoomLabel = useMemo(() => `${Math.round(viewport.zoom * 100)}%`, [viewport.zoom]);
   const saveDocument = async () => {
     const blob = await encodeYgs(doc); const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
