@@ -71,12 +71,25 @@ pub enum NativeAssetKind { Image, EmbeddedFont, Pattern, Symbol, IccProfile, Oth
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NativeAsset { pub id:String,pub mime_type:String,pub kind:NativeAssetKind,#[serde(default)] pub data:Vec<u8>,#[serde(default)] pub external_uri:Option<String>,#[serde(default)] pub content_hash:Option<String> }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct NativeDocumentV3 { pub magic:String,pub schema_version:u32,pub id:String,pub name:String,pub color_space:String,#[serde(default)] pub artboards:Vec<NativeArtboard>,#[serde(default)] pub layers:Vec<NativeLayer>,#[serde(default)] pub objects:Vec<NativeObject>,#[serde(default)] pub assets:Vec<NativeAsset>,#[serde(default)] pub source_payloads:std::collections::HashMap<String,String> }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeGuide {
+ pub id:String,
+ pub axis:String,
+ pub position:f64,
+ #[serde(default)] pub locked:bool,
+ #[serde(default="true_value")] pub visible:bool,
+ #[serde(default)] pub color:Option<ColorValue>,
+ #[serde(default)] pub artboard_id:Option<String>,
+ #[serde(default="default_guide_scope")] pub scope:String,
+}
+fn default_guide_scope()->String{"artboard".into()}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeDocumentV3 { pub magic:String,pub schema_version:u32,pub id:String,pub name:String,pub color_space:String,#[serde(default)] pub artboards:Vec<NativeArtboard>,#[serde(default)] pub layers:Vec<NativeLayer>,#[serde(default)] pub objects:Vec<NativeObject>,#[serde(default)] pub assets:Vec<NativeAsset>,#[serde(default)] pub guides:Vec<NativeGuide>,#[serde(default)] pub source_payloads:std::collections::HashMap<String,String> }
 impl NativeDocumentV3 {
  pub fn validate(&self)->Result<(),String>{
   if self.magic!="YGS3"||self.schema_version!=3{return Err("Unsupported native document schema".into())}
   let mut ids=HashSet::new();
-  for id in std::iter::once(&self.id).chain(self.artboards.iter().map(|x|&x.id)).chain(self.layers.iter().map(|x|&x.id)).chain(self.objects.iter().map(|x|&x.id)).chain(self.assets.iter().map(|x|&x.id)){if id.trim().is_empty()||!ids.insert(id.as_str()){return Err(format!("Empty or duplicate ID: {id}"))}}
+  for id in std::iter::once(&self.id).chain(self.artboards.iter().map(|x|&x.id)).chain(self.layers.iter().map(|x|&x.id)).chain(self.objects.iter().map(|x|&x.id)).chain(self.assets.iter().map(|x|&x.id)).chain(self.guides.iter().map(|x|&x.id)){if id.trim().is_empty()||!ids.insert(id.as_str()){return Err(format!("Empty or duplicate ID: {id}"))}}
   let lids:HashSet<&str>=self.layers.iter().map(|x|x.id.as_str()).collect();let oids:HashSet<&str>=self.objects.iter().map(|x|x.id.as_str()).collect();let aids:HashSet<&str>=self.assets.iter().map(|x|x.id.as_str()).collect();
   fn finite_point(point:&Point)->bool{point.x.is_finite()&&point.y.is_finite()}
   fn unit(value:f64)->bool{value.is_finite()&&(0.0..=1.0).contains(&value)}
@@ -121,6 +134,15 @@ impl NativeDocumentV3 {
   }
   for l in &self.layers {if !l.opacity.is_finite()||!(0.0..=1.0).contains(&l.opacity)||l.fill_opacity.is_some_and(|value|!value.is_finite()||!(0.0..=1.0).contains(&value)){return Err(format!("Invalid layer opacity: {}",l.id))}if let Some(p)=&l.parent_id{if !lids.contains(p.as_str()){return Err(format!("Missing parent layer: {p}"))}}for id in &l.object_ids{if !oids.contains(id.as_str()){return Err(format!("Missing object: {id}"))}}}
   for b in &self.artboards{if ![b.x,b.y,b.width,b.height].iter().all(|v|v.is_finite())||b.width<=0.0||b.height<=0.0||b.background.as_ref().is_some_and(|color|!valid_color(color)){return Err(format!("Invalid artboard: {}",b.id))}for id in &b.layer_ids{if !lids.contains(id.as_str()){return Err(format!("Missing layer: {id}"))}}}
+  let board_ids:HashSet<&str>=self.artboards.iter().map(|board|board.id.as_str()).collect();
+  for guide in &self.guides{
+   if !guide.position.is_finite()||!matches!(guide.axis.as_str(),"x"|"y")||!matches!(guide.scope.as_str(),"artboard"|"canvas")||guide.color.as_ref().is_some_and(|color|!valid_color(color)){
+    return Err(format!("Invalid guide: {}",guide.id));
+   }
+   if guide.artboard_id.as_ref().is_some_and(|id|!board_ids.contains(id.as_str())){
+    return Err(format!("Guide references missing artboard: {}",guide.id));
+   }
+  }
   // Guard the transform and editable path data before render or hit-test code consumes them.
   for object in &self.objects {
    if !object.transform.matrix.0.iter().all(|value|value.is_finite())||!object.transform.opacity.is_finite()||!(0.0..=1.0).contains(&object.transform.opacity){
