@@ -50,7 +50,7 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
     let mut warnings = Vec::new();
     let mut next_id = 0usize;
     let (clips, masks) = parse_clip_and_mask_definitions(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings);
-    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients, &clips, &masks, [1.0,0.0,0.0,1.0,0.0,0.0], 1.0);
+    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients, &clips, &masks, [1.0,0.0,0.0,1.0,0.0,0.0], 1.0, styles(root));
     if objects.is_empty() { warnings.push("SVG 中没有识别到可编辑的基础图形对象。".into()); }
     let document = NativeDocumentV3 {
         magic: "YGS3".into(), schema_version: 3, id: doc_id,
@@ -113,19 +113,21 @@ fn styles(node: Node<'_, '_>) -> HashMap<String, String> {
 }
 
 fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut Vec<NativeObject>,
-         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, ParsedGradient>, clips: &HashMap<String,String>, masks: &HashMap<String,(String,bool)>, parent_matrix:[f64;6], parent_opacity:f64) {
+         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, ParsedGradient>, clips: &HashMap<String,String>, masks: &HashMap<String,(String,bool)>, parent_matrix:[f64;6], parent_opacity:f64, inherited_styles:HashMap<String,String>) {
     for child in node.children().filter(Node::is_element) {
         let tag = child.tag_name().name();
         if matches!(tag, "defs" | "title" | "desc" | "metadata" | "style") { continue; }
         let local_matrix = child.attribute("transform").map(parse_transform).unwrap_or([1.0,0.0,0.0,1.0,0.0,0.0]);
         let matrix = multiply_transform(parent_matrix, local_matrix);
-        let own_opacity = child.attribute("opacity").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
+        let mut style = inherited_styles.clone();
+        style.extend(styles(child));
+        let own_opacity = style.get("opacity").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
         let inherited_opacity = (parent_opacity * own_opacity).clamp(0.0,1.0);
         if matches!(tag, "g" | "a" | "switch") {
-            walk(child, layer_id, next_id, objects, object_ids, warnings, gradients, clips, masks, matrix, inherited_opacity);
+            style.remove("opacity");
+            walk(child, layer_id, next_id, objects, object_ids, warnings, gradients, clips, masks, matrix, inherited_opacity, style);
             continue;
         }
-        let style = styles(child);
         let clip_ref = child.attribute("clip-path").and_then(reference_id).and_then(|id| clips.get(&id)).cloned();
         let mask_ref = child.attribute("mask").and_then(reference_id).and_then(|id| masks.get(&id)).cloned();
         if child.attribute("clip-path").is_some() && clip_ref.is_none() { warnings.push(format!("SVG 元素 <{tag}> 的 clip-path 引用无法解析。")); }
@@ -197,7 +199,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         let id = format!("svg-object-{next_id}");
         let name = child.attribute("id").map(str::to_string).unwrap_or_else(|| format!("{tag} {next_id}"));
         let style_opacity = style.get("opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
-        let opacity = (parent_opacity * style_opacity).clamp(0.0,1.0);
+        let opacity = (inherited_opacity * style_opacity).clamp(0.0,1.0);
         objects.push(NativeObject { id:id.clone(), name, layer_id:layer_id.into(), transform:Transform{matrix:Matrix(matrix),opacity},
             geometry, fill, stroke, clip_path:clip_ref.map(|object_id|ClipPath{object_id,inverted:false}), mask:mask_ref.map(|(object_id,luminance)|Mask{object_id,luminance}), blend_mode:BlendMode::Normal, visible:true, locked:false });
         object_ids.push(id);
