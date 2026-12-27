@@ -1,5 +1,5 @@
 use crate::{
-    NativeDocumentV3, NativeObject, NativeObjectKind, PathNode, Transform, Fill, Stroke,
+    NativeDocumentV3, NativeGuide, NativeObject, NativeObjectKind, PathNode, Transform, Fill, Stroke, ColorValue,
 };
 use std::fmt;
 
@@ -20,6 +20,13 @@ pub enum EditCommandV3 {
     SetLayerOpacity { layer_id: String, opacity: f64 },
     RenameLayer { layer_id: String, name: String },
     MoveObjectToLayer { object_id: String, target_layer_id: String, target_index: usize },
+    AddGuide { guide: NativeGuide },
+    MoveGuide { guide_id: String, position: f64 },
+    SetGuideLocked { guide_id: String, locked: bool },
+    SetGuideVisibility { guide_id: String, visible: bool },
+    SetGuideColor { guide_id: String, color: Option<ColorValue> },
+    DeleteGuide { guide_id: String },
+    ClearGuides,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,6 +180,38 @@ impl EditorSessionV3 {
                 let object = next.objects.iter_mut().find(|item| item.id == object_id).unwrap();
                 object.layer_id = target_layer_id;
             }
+            EditCommandV3::AddGuide { guide } => {
+                if next.guides.iter().any(|item| item.id == guide.id) {
+                    return Err(EditErrorV3(format!("参考线 ID 已存在：{}", guide.id)));
+                }
+                next.guides.push(guide);
+            }
+            EditCommandV3::MoveGuide { guide_id, position } => {
+                let guide = next.guides.iter_mut().find(|item| item.id == guide_id)
+                    .ok_or_else(|| EditErrorV3(format!("参考线不存在：{guide_id}")))?;
+                guide.position = position;
+            }
+            EditCommandV3::SetGuideLocked { guide_id, locked } => {
+                let guide = next.guides.iter_mut().find(|item| item.id == guide_id)
+                    .ok_or_else(|| EditErrorV3(format!("参考线不存在：{guide_id}")))?;
+                guide.locked = locked;
+            }
+            EditCommandV3::SetGuideVisibility { guide_id, visible } => {
+                let guide = next.guides.iter_mut().find(|item| item.id == guide_id)
+                    .ok_or_else(|| EditErrorV3(format!("参考线不存在：{guide_id}")))?;
+                guide.visible = visible;
+            }
+            EditCommandV3::SetGuideColor { guide_id, color } => {
+                let guide = next.guides.iter_mut().find(|item| item.id == guide_id)
+                    .ok_or_else(|| EditErrorV3(format!("参考线不存在：{guide_id}")))?;
+                guide.color = color;
+            }
+            EditCommandV3::DeleteGuide { guide_id } => {
+                let before = next.guides.len();
+                next.guides.retain(|item| item.id != guide_id);
+                if next.guides.len() == before { return Err(EditErrorV3(format!("参考线不存在：{guide_id}"))); }
+            }
+            EditCommandV3::ClearGuides => { next.guides.clear(); }
         }
 
         next.validate().map_err(EditErrorV3)?;
@@ -287,6 +326,23 @@ mod tests {
         let json = serde_json::to_string(&command).unwrap();
         let decoded: EditCommandV3 = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded, command);
+    }
+
+    #[test]
+    fn guide_commands_are_validated_undoable_and_redoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let guide = NativeGuide { id: "guide-a".into(), axis: "x".into(), position: 25.0, locked: false, visible: true, color: None, artboard_id: Some("board".into()), scope: "artboard".into() };
+        session.apply(EditCommandV3::AddGuide { guide }).unwrap();
+        session.apply(EditCommandV3::MoveGuide { guide_id: "guide-a".into(), position: 40.0 }).unwrap();
+        session.apply(EditCommandV3::SetGuideLocked { guide_id: "guide-a".into(), locked: true }).unwrap();
+        assert_eq!(session.document().guides[0].position, 40.0);
+        assert!(session.document().guides[0].locked);
+        assert!(session.undo().unwrap());
+        assert!(!session.document().guides[0].locked);
+        assert!(session.redo().unwrap());
+        assert!(session.document().guides[0].locked);
+        session.apply(EditCommandV3::DeleteGuide { guide_id: "guide-a".into() }).unwrap();
+        assert!(session.document().guides.is_empty());
     }
 
     #[test]
