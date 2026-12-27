@@ -39,7 +39,7 @@ import { snapPointToGuides } from './core/guides';
 import { DEFAULT_SHORTCUTS, eventToShortcut, findShortcutConflicts, type ShortcutBinding } from './core/shortcuts';
 import { canvasBlob, compositeCanvas, encodeRasterEps, encodeRasterPdf, renderSvgCanvas } from './io/portableFormats';
 import { getNativeEngineInfo } from './nativeBridge';
-import { ygs2ToNativeDocumentV3 } from './core/nativeDocumentV3';
+import { auditYgs2DocumentForV3Migration, ygs2ToNativeDocumentV3 } from './core/nativeDocumentV3';
 
 type HistoryAction = { type: 'undo' } | { type: 'redo' } | { type: 'command'; command: EditorCommand } | { type: 'replace'; document: ReturnType<typeof createDocument> } | { type: 'restore'; state: HistoryState };
 function historyReducer(state: HistoryState, action: HistoryAction) {
@@ -230,14 +230,24 @@ export default function App() {
   const outlineCopyDragRef=useRef<{pointerId:number;sourceId:Id}|null>(null);
   const spacePressed=useRef(false);
   const doc = history.document;
-  // Keep the Rust YGS3 schema on the live editor path while YGS2 remains the
-  // compatibility-facing React command model during this staged migration.
+  // This currently validates a YGS3 projection only. Keep the UI explicit:
+  // the React canvas/history still uses YGS2 until every blocker is migrated.
   useEffect(() => {
     let cancelled = false;
     const nativeDocument = ygs2ToNativeDocumentV3(doc);
+    const migrationAudit = auditYgs2DocumentForV3Migration(doc);
     void invoke<void>('validate_native_document_v3', { document: nativeDocument })
-      .then(() => { if (!cancelled) setNativeEngineLabel('Rust YGS3 原生文档校验已连接'); })
-      .catch(error => { if (!cancelled) setNativeEngineLabel(`Rust YGS3 校验异常：${error instanceof Error ? error.message : String(error)}`); });
+      .then(() => {
+        if (cancelled) return;
+        setNativeEngineLabel(
+          migrationAudit.canBecomeCanonical
+            ? 'YGS3 结构校验通过 · 主编辑模型仍为 YGS2'
+            : `YGS3 结构校验通过 · ${migrationAudit.blockers.length} 项兼容数据待迁移 · 主编辑模型 YGS2`,
+        );
+      })
+      .catch(error => {
+        if (!cancelled) setNativeEngineLabel(`YGS3 结构校验异常：${error instanceof Error ? error.message : String(error)}`);
+      });
     return () => { cancelled = true; };
   }, [doc]);
   useEffect(()=>{setDocumentTabs(current=>current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab));},[activeDocumentTabId,history,viewport,activeArtboardId,selection]);
