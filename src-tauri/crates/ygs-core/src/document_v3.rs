@@ -75,8 +75,74 @@ impl NativeDocumentV3 {
   let mut ids=HashSet::new();
   for id in std::iter::once(&self.id).chain(self.artboards.iter().map(|x|&x.id)).chain(self.layers.iter().map(|x|&x.id)).chain(self.objects.iter().map(|x|&x.id)).chain(self.assets.iter().map(|x|&x.id)){if id.trim().is_empty()||!ids.insert(id.as_str()){return Err(format!("Empty or duplicate ID: {id}"))}}
   let lids:HashSet<&str>=self.layers.iter().map(|x|x.id.as_str()).collect();let oids:HashSet<&str>=self.objects.iter().map(|x|x.id.as_str()).collect();let aids:HashSet<&str>=self.assets.iter().map(|x|x.id.as_str()).collect();
+  // Reject parent cycles before the editor traverses the layer tree.
+  for layer in &self.layers {
+   let mut chain=HashSet::new();
+   let mut cursor=Some(layer.id.as_str());
+   while let Some(id)=cursor {
+    if !chain.insert(id.to_owned()){return Err(format!("Layer parent cycle: {id}"))}
+    cursor=self.layers.iter().find(|candidate|candidate.id==id).and_then(|candidate|candidate.parent_id.as_deref());
+   }
+  }
+  // Every object belongs to exactly one layer, and the layer index agrees with the object owner.
+  let mut assigned=HashSet::new();
+  for layer in &self.layers {
+   for object_id in &layer.object_ids {
+    if !assigned.insert(object_id.as_str()){return Err(format!("Object listed in multiple layers: {object_id}"))}
+    let object=self.objects.iter().find(|object|object.id==*object_id).ok_or_else(||format!("Missing object: {object_id}"))?;
+    if object.layer_id!=layer.id{return Err(format!("Object layer ownership mismatch: {object_id}"))}
+   }
+  }
+  for object in &self.objects {
+   if !assigned.contains(object.id.as_str()){return Err(format!("Object is not indexed by its layer: {}",object.id))}
+  }
   for l in &self.layers {if !l.opacity.is_finite()||!(0.0..=1.0).contains(&l.opacity){return Err(format!("Invalid layer opacity: {}",l.id))}if let Some(p)=&l.parent_id{if !lids.contains(p.as_str()){return Err(format!("Missing parent layer: {p}"))}}for id in &l.object_ids{if !oids.contains(id.as_str()){return Err(format!("Missing object: {id}"))}}}
   for b in &self.artboards{if ![b.x,b.y,b.width,b.height].iter().all(|v|v.is_finite())||b.width<=0.0||b.height<=0.0{return Err(format!("Invalid artboard: {}",b.id))}for id in &b.layer_ids{if !lids.contains(id.as_str()){return Err(format!("Missing layer: {id}"))}}}
+  // Guard the transform and editable path data before render or hit-test code consumes them.
+  for object in &self.objects {
+   if !object.transform.matrix.0.iter().all(|value|value.is_finite())||!object.transform.opacity.is_finite()||!(0.0..=1.0).contains(&object.transform.opacity){
+    return Err(format!("Invalid object transform: {}",object.id))
+   }
+   if !object.stroke.width.is_finite()||object.stroke.width<0.0||!object.stroke.miter_limit.is_finite()||object.stroke.miter_limit<0.0||!object.stroke.dash_offset.is_finite()||object.stroke.dash_array.iter().any(|value|!value.is_finite()||*value<0.0){
+    return Err(format!("Invalid stroke geometry: {}",object.id))
+   }
+   match &object.geometry {
+    NativeObjectKind::Path{path}=>{
+     for node in &path.nodes {
+      let finite=|point:&Point|point.x.is_finite()&&point.y.is_finite();
+      if !finite(&node.anchor)||node.in_handle.as_ref().is_some_and(|point|!finite(point))||node.out_handle.as_ref().is_some_and(|point|!finite(point)){
+       return Err(format!("Non-finite path node: {}",object.id))
+      }
+     }
+    }
+    NativeObjectKind::Rectangle{x,y,width,height,rx,ry}=>{
+     if ![x,y,width,height,rx,ry].iter().all(|value|value.is_finite())||*width<0.0||*height<0.0||*rx<0.0||*ry<0.0{return Err(format!("Invalid rectangle geometry: {}",object.id))}
+    }
+    NativeObjectKind::Ellipse{cx,cy,rx,ry}=>{
+     if ![cx,cy,rx,ry].iter().all(|value|value.is_finite())||*rx<0.0||*ry<0.0{return Err(format!("Invalid ellipse geometry: {}",object.id))}
+    }
+    NativeObjectKind::Image{x,y,width,height,..}=>{
+     if ![x,y,width,height].iter().all(|value|value.is_finite())||*width<0.0||*height<0.0{return Err(format!("Invalid image geometry: {}",object.id))}
+    }
+    _=>{}
+   }
+  }
+  // Groups form a directed acyclic graph; a corrupt cycle would recurse forever in the editor.
+  fn visit_group(id:&str,objects:&[NativeObject],visiting:&mut HashSet<String>,visited:&mut HashSet<String>)->Result<(),String>{
+   if visited.contains(id){return Ok(())}
+   if !visiting.insert(id.to_owned()){return Err(format!("Group cycle: {id}"))}
+   if let Some(object)=objects.iter().find(|object|object.id==id){
+    if let NativeObjectKind::Group{data}=&object.geometry {
+     for child in &data.child_ids {
+      if child==id{return Err(format!("Group contains itself: {id}"))}
+      visit_group(child,objects,visiting,visited)?;
+     }
+    }
+   }
+   visiting.remove(id);visited.insert(id.to_owned());Ok(())
+  }
+  let mut visiting=HashSet::new();let mut visited=HashSet::new();
+  for object in &self.objects {if matches!(object.geometry,NativeObjectKind::Group{..}){visit_group(&object.id,&self.objects,&mut visiting,&mut visited)?;}}
   for o in &self.objects{if !lids.contains(o.layer_id.as_str()){return Err(format!("Missing owner layer: {}",o.layer_id))}if let Some(c)=&o.clip_path{if !oids.contains(c.object_id.as_str()){return Err(format!("Missing clip object: {}",c.object_id))}}if let Some(m)=&o.mask{if !oids.contains(m.object_id.as_str()){return Err(format!("Missing mask object: {}",m.object_id))}}match &o.geometry{NativeObjectKind::Image{asset_id,..}=>if !aids.contains(asset_id.as_str()){return Err(format!("Missing image asset: {asset_id}"))},NativeObjectKind::Group{data}=>{for id in &data.child_ids{if !oids.contains(id.as_str()){return Err(format!("Missing group child: {id}"))}}},NativeObjectKind::SymbolInstance{symbol_id}=>if !aids.contains(symbol_id.as_str()){return Err(format!("Missing symbol: {symbol_id}"))},NativeObjectKind::Path{path}=>for s in &path.segments{let ix:Vec<usize>=match s{PathSegment::Move{to}|PathSegment::Line{to}|PathSegment::Quadratic{to,..}=>vec![*to],PathSegment::Cubic{from,to}=>vec![*from,*to]};if ix.iter().any(|i|*i>=path.nodes.len()){return Err(format!("Invalid path node: {}",o.id))}},NativeObjectKind::Text{data}=>if !data.font_size.is_finite()||data.font_size<=0.0{return Err(format!("Invalid font size: {}",o.id))},_=>{}}}
   Ok(())
  }
