@@ -222,7 +222,7 @@ mod tests {
                 NativeLayer { id: "layer-a".into(), name: "A".into(), parent_id: None, object_ids: vec!["shape".into()], visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal, kind: crate::NativeLayerKind::Vector, fill_opacity: None },
                 NativeLayer { id: "layer-b".into(), name: "B".into(), parent_id: None, object_ids: vec![], visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal, kind: crate::NativeLayerKind::Vector, fill_opacity: None },
             ],
-            objects: vec![object], assets: vec![], source_payloads: Default::default(),
+            objects: vec![object], assets: vec![], guides: vec![], source_payloads: Default::default(),
         }
     }
 
