@@ -6,7 +6,7 @@ const number = (value: string | null, fallback = 0) => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
-function parsePathData(data: string): VectorPath | null {
+export function parsePathData(data: string): VectorPath | null {
   const tokens=data.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g)??[];
   const nodes:PathNode[]=[],segments:PathSegment[]=[];
   let i=0,cmd='',current={x:0,y:0},start={x:0,y:0},startNode=-1,previous=-1,lastCubic:{x:number;y:number}|null=null,lastQuad:{x:number;y:number}|null=null;
