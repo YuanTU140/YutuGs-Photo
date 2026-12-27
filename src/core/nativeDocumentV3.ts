@@ -1,21 +1,65 @@
 import type { YgsDocument, VectorObject, RasterObject, Color } from './model';
 
-type V3Color = { space: 'rgb'; r: number; g: number; b: number; a: number };
-type V3Fill = { type: 'solid'; color: V3Color } | { type: 'none' };
-type V3Geometry =
-  | { kind: 'path'; path: unknown }
+export type V3Color =
+  | { space: 'rgb'; r: number; g: number; b: number; a: number }
+  | { space: 'cmyk'; c: number; m: number; y: number; k: number; a: number }
+  | { space: 'gray'; value: number; a: number }
+  | { space: 'spot'; name: string; alternate: V3Color }
+  | { space: 'icc'; profile: string; components: number[]; a: number };
+
+export type V3GradientStop = { offset: number; color: V3Color; opacity: number };
+export type V3Gradient =
+  | { type: 'linear'; start: { x: number; y: number }; end: { x: number; y: number }; stops: V3GradientStop[]; spread: string }
+  | { type: 'radial'; center: { x: number; y: number }; radius_x: number; radius_y: number; focus: { x: number; y: number } | null; stops: V3GradientStop[]; spread: string }
+  | { type: 'mesh'; rows: number; columns: number; patches: V3Color[][] };
+
+export type V3Fill =
+  | { type: 'solid'; color: V3Color }
+  | { type: 'gradient'; gradient: V3Gradient }
+  | { type: 'pattern'; asset_id: string }
+  | { type: 'none' };
+
+export type V3PathNode = {
+  anchor: { x: number; y: number };
+  inHandle: { x: number; y: number } | null;
+  outHandle: { x: number; y: number } | null;
+  kind: 'corner' | 'smooth' | 'symmetric';
+};
+export type V3PathSegment =
+  | { type: 'move'; to: number }
+  | { type: 'line'; to: number }
+  | { type: 'cubic'; from: number; to: number }
+  | { type: 'quadratic'; control: { x: number; y: number }; to: number };
+export type V3Path = { nodes: V3PathNode[]; segments: V3PathSegment[]; closed: boolean; fill_rule: 'nonzero' | 'evenodd' };
+export type V3TextData = {
+  text: string; font_family: string; font_size: number; font_weight: string;
+  font_style: string; letter_spacing: number; line_height: number;
+  text_path_id: string | null; outlined: boolean;
+};
+export type V3Geometry =
+  | { kind: 'path'; path: V3Path }
   | { kind: 'rectangle'; x: number; y: number; width: number; height: number; rx: number; ry: number }
   | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
-  | { kind: 'text'; data: { text: string; font_family: string; font_size: number; font_weight: string; font_style: string; letter_spacing: number; line_height: number; text_path_id: null; outlined: false } }
+  | { kind: 'text'; data: V3TextData }
   | { kind: 'image'; asset_id: string; x: number; y: number; width: number; height: number }
+  | { kind: 'group'; data: { child_ids: string[]; isolated: boolean } }
+  | { kind: 'symbol_instance'; symbol_id: string }
   | { kind: 'unknown'; format: string; payload: string };
 
 export type NativeDocumentV3Json = {
   magic: 'YGS3'; schema_version: 3; id: string; name: string; color_space: string;
   artboards: Array<{ id: string; name: string; x: number; y: number; width: number; height: number; layer_ids: string[]; background: V3Color | null }>;
   layers: Array<{ id: string; name: string; parent_id: string | null; object_ids: string[]; visible: boolean; locked: boolean; opacity: number; blend_mode: string }>;
-  objects: Array<{ id: string; name: string; layer_id: string; transform: { matrix: number[]; opacity: number }; geometry: V3Geometry; fill: V3Fill | null; stroke: { paint: V3Fill; width: number; line_cap: string; line_join: string; miter_limit: number; dash_array: number[]; dash_offset: number }; clip_path: null; mask: null; blend_mode: string; visible: boolean; locked: boolean }>;
-  assets: Array<{ id: string; mime_type: string; kind: string; data: number[]; external_uri: string | null; content_hash: string | null }>;
+  objects: Array<{
+    id: string; name: string; layer_id: string;
+    transform: { matrix: number[]; opacity: number };
+    geometry: V3Geometry; fill: V3Fill | null;
+    stroke: { paint: V3Fill; width: number; line_cap: string; line_join: string; miter_limit: number; dash_array: number[]; dash_offset: number };
+    clip_path: { object_id: string; inverted: boolean } | null;
+    mask: { object_id: string; luminance: boolean } | null;
+    blend_mode: string; visible: boolean; locked: boolean;
+  }>;
+  assets: Array<{ id: string; mime_type: string; kind: 'image' | 'embedded_font' | 'pattern' | 'symbol' | 'icc_profile' | 'other'; data: number[]; external_uri: string | null; content_hash: string | null }>;
   source_payloads: Record<string, string>;
 };
 
@@ -32,7 +76,7 @@ const colorToV3 = (value: Color | null): V3Fill => {
 };
 
 const v3ColorToCss = (fill: V3Fill | null): Color | null => {
-  if (!fill || fill.type === 'none') return null;
+  if (!fill || fill.type !== 'solid' || fill.color.space !== 'rgb') return null;
   const { r, g, b, a } = fill.color;
   const hex = [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
   return a >= 1 ? `#${hex}` : `#${hex}${Math.round(a * 255).toString(16).padStart(2, '0')}`;
