@@ -256,6 +256,9 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
     let mut current = Point::default();
     let mut subpath_start = None::<usize>;
     let mut current_node = None::<usize>;
+    let mut subpath_count=0usize;
+    let mut closed_subpath_count=0usize;
+    let mut active_subpath_closed=false;
     let mut previous_cubic = None::<Point>;
     let mut previous_quad = None::<Point>;
     let mut previous_command = ' ';
@@ -279,7 +282,7 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
             }
             current = path.nodes[start].anchor;
             current_node = Some(start);
-            path.closed = true;
+            if !active_subpath_closed { closed_subpath_count+=1; active_subpath_closed=true; }
             previous_command = command;
             previous_cubic = None; previous_quad = None;
             command = ' ';
@@ -295,6 +298,8 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
                     path.segments.push(PathSegment::Move { to: ix });
                     subpath_start = Some(ix);
                     current_node = Some(ix);
+                    subpath_count+=1;
+                    active_subpath_closed=false;
                     command = if relative { 'l' } else { 'L' };
                 } else if upper == 'T' {
                     let control = if matches!(previous_command.to_ascii_uppercase(), 'Q'|'T') {
@@ -360,6 +365,7 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
         if i == start_i { return None; }
         previous_command = upper;
     }
+    path.closed=subpath_count>0&&closed_subpath_count==subpath_count;
     (!path.nodes.is_empty()).then_some(path)
 }
 
@@ -710,5 +716,18 @@ fn apply_fill_opacity(fill:&mut Fill,opacity:f64){
             Gradient::Mesh{patches,..}=>for patch in patches{for color in patch{apply_color(color);}},
         },
         _=>{}
+    }
+}
+
+
+#[cfg(test)]
+mod svg_subpath_semantics_tests{
+    use super::*;
+    #[test]
+    fn keeps_mixed_open_and_closed_subpath_segments_explicit(){
+        let path=parse_path_data("M0 0 L10 0 Z M20 20 L30 20","nonzero").unwrap();
+        assert!(!path.closed);
+        assert_eq!(path.segments.iter().filter(|s|matches!(s,PathSegment::Move{..})).count(),2);
+        assert!(path.segments.iter().any(|s|matches!(s,PathSegment::Line{to:0})));
     }
 }
