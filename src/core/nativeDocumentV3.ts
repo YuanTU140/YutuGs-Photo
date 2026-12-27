@@ -48,6 +48,7 @@ export type V3Geometry =
 
 export type NativeDocumentV3Json = {
   magic: 'YGS3'; schema_version: 3; id: string; name: string; color_space: string;
+  units?: 'px' | 'mm' | 'cm' | 'in' | 'pt'; resolution_dpi?: number;
   artboards: Array<{ id: string; name: string; x: number; y: number; width: number; height: number; layer_ids: string[]; background: V3Color | null }>;
   layers: Array<{ id: string; name: string; parent_id: string | null; object_ids: string[]; visible: boolean; locked: boolean; opacity: number; fill_opacity: number | null; blend_mode: string; kind: 'raster' | 'vector' | 'text' | 'adjustment' | 'group' }>;
   objects: Array<{
@@ -96,6 +97,7 @@ export type Ygs3MigrationAudit = {
 export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3MigrationAudit {
   const blockers = new Set<string>();
   if (doc.colorMode !== 'RGB') blockers.add('文档色彩模式尚未完整映射到 YGS3 原生色彩管理');
+  if (!['px', 'mm', 'cm', 'in', 'pt'].includes(doc.units) || !Number.isFinite(doc.resolutionDpi) || doc.resolutionDpi <= 0) blockers.add('文档单位或分辨率参数无效，无法迁移到 YGS3');
   if (doc.colorManagement) blockers.add('色彩管理配置仍只保存在 YGS2 兼容快照');
   if (doc.documentSetup) blockers.add('新建文档/印前设置仍只保存在 YGS2 兼容快照');
   if (doc.packaging) blockers.add('包装尺寸与工艺参数仍只保存在 YGS2 兼容快照');
@@ -259,6 +261,8 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
     id: doc.id,
     name: doc.name,
     color_space: doc.colorMode.toLowerCase(),
+    units: doc.units,
+    resolution_dpi: doc.resolutionDpi,
     artboards: doc.artboards.map(a => ({
       id: a.id, name: a.name, x: a.x, y: a.y, width: a.width, height: a.height,
       layer_ids: [...a.layerIds],
@@ -286,6 +290,8 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
   const restored = JSON.parse(snapshot) as YgsDocument;
   restored.id = native.id;
   restored.name = native.name;
+  restored.units = native.units ?? 'px';
+  restored.resolutionDpi = native.resolution_dpi ?? 300;
   restored.guides = (native.guides ?? []).map(guide => ({ id: guide.id, axis: guide.axis, position: guide.position, locked: guide.locked, visible: guide.visible, color: guide.color ? (v3ColorToCss({ type: 'solid', color: guide.color }) ?? undefined) : undefined, artboardId: guide.artboard_id ?? undefined, scope: guide.scope }));
 
   const nativeObjectIds = new Set(native.objects.map(item => item.id));
