@@ -312,7 +312,15 @@ mod tests {
     #[test]
     fn cannot_delete_an_object_referenced_by_a_clip_path() {
         let mut document = sample();
-        document.objects[0].clip_path = Some(crate::ClipPath { object_id: "shape".into(), inverted: false });
-        assert!(EditorSessionV3::new(document).is_err());
+        let mut clipper = document.objects[0].clone();
+        clipper.id = "clipper".into();
+        clipper.name = "Clipper".into();
+        clipper.clip_path = Some(crate::ClipPath { object_id: "shape".into(), inverted: false });
+        document.layers[0].object_ids.push("clipper".into());
+        document.objects.push(clipper);
+        let mut session = EditorSessionV3::new(document).unwrap();
+        let before = session.document().clone();
+        assert!(session.apply(EditCommandV3::DeleteObject { object_id: "shape".into() }).is_err());
+        assert_eq!(session.document(), &before);
     }
 }
