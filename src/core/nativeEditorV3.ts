@@ -7,6 +7,10 @@ export type NativeEditCommandV3 =
   | { command: 'set_object_locked'; object_id: string; locked: boolean }
   | { command: 'set_object_transform'; object_id: string; transform: NativeDocumentV3Json['objects'][number]['transform'] }
   | { command: 'set_object_fill'; object_id: string; fill: V3Fill | null }
+  | { command: 'set_object_stroke'; object_id: string; stroke: NativeDocumentV3Json['objects'][number]['stroke'] }
+  | { command: 'set_text_content'; object_id: string; text: string }
+  | { command: 'insert_object'; object: NativeDocumentV3Json['objects'][number]; layer_index: number }
+  | { command: 'delete_object'; object_id: string }
   | { command: 'set_path_node'; object_id: string; node_index: number; node: V3PathNode }
   | { command: 'set_layer_visibility'; layer_id: string; visible: boolean }
   | { command: 'set_layer_opacity'; layer_id: string; opacity: number }
