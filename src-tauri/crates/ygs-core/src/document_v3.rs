@@ -75,6 +75,26 @@ impl NativeDocumentV3 {
   let mut ids=HashSet::new();
   for id in std::iter::once(&self.id).chain(self.artboards.iter().map(|x|&x.id)).chain(self.layers.iter().map(|x|&x.id)).chain(self.objects.iter().map(|x|&x.id)).chain(self.assets.iter().map(|x|&x.id)){if id.trim().is_empty()||!ids.insert(id.as_str()){return Err(format!("Empty or duplicate ID: {id}"))}}
   let lids:HashSet<&str>=self.layers.iter().map(|x|x.id.as_str()).collect();let oids:HashSet<&str>=self.objects.iter().map(|x|x.id.as_str()).collect();let aids:HashSet<&str>=self.assets.iter().map(|x|x.id.as_str()).collect();
+  fn finite_point(point:&Point)->bool{point.x.is_finite()&&point.y.is_finite()}
+  fn unit(value:f64)->bool{value.is_finite()&&(0.0..=1.0).contains(&value)}
+  fn valid_color(color:&ColorValue)->bool{match color{
+   ColorValue::Rgb{a,..}=>unit(*a),
+   ColorValue::Cmyk{c,m,y,k,a}=>[c,m,y,k].iter().all(|v|unit(**v))&&unit(*a),
+   ColorValue::Gray{value,a}=>unit(*value)&&unit(*a),
+   ColorValue::Spot{alternate,..}=>valid_color(alternate),
+   ColorValue::Icc{components,a,..}=>components.iter().all(|v|v.is_finite())&&unit(*a),
+  }}
+  fn valid_stops(stops:&[GradientStop])->bool{!stops.is_empty()&&stops.iter().all(|stop|stop.offset.is_finite()&&(0.0..=1.0).contains(&stop.offset)&&unit(stop.opacity)&&valid_color(&stop.color))}
+  fn valid_fill(fill:&Fill)->bool{match fill{
+   Fill::None=>true,
+   Fill::Solid{color}=>valid_color(color),
+   Fill::Pattern{asset_id}=>!asset_id.trim().is_empty(),
+   Fill::Gradient{gradient}=>match gradient{
+    Gradient::Linear{start,end,stops,..}=>finite_point(start)&&finite_point(end)&&valid_stops(stops),
+    Gradient::Radial{center,radius_x,radius_y,focus,stops,..}=>finite_point(center)&&radius_x.is_finite()&&*radius_x>=0.0&&radius_y.is_finite()&&*radius_y>=0.0&&focus.as_ref().is_none_or(finite_point)&&valid_stops(stops),
+    Gradient::Mesh{rows,columns,patches}=>*rows>0&&*columns>0&&!patches.is_empty()&&patches.iter().flatten().all(valid_color),
+   },
+  }}
   // Reject parent cycles before the editor traverses the layer tree.
   for layer in &self.layers {
    let mut chain=HashSet::new();
@@ -97,13 +117,13 @@ impl NativeDocumentV3 {
    if !assigned.contains(object.id.as_str()){return Err(format!("Object is not indexed by its layer: {}",object.id))}
   }
   for l in &self.layers {if !l.opacity.is_finite()||!(0.0..=1.0).contains(&l.opacity){return Err(format!("Invalid layer opacity: {}",l.id))}if let Some(p)=&l.parent_id{if !lids.contains(p.as_str()){return Err(format!("Missing parent layer: {p}"))}}for id in &l.object_ids{if !oids.contains(id.as_str()){return Err(format!("Missing object: {id}"))}}}
-  for b in &self.artboards{if ![b.x,b.y,b.width,b.height].iter().all(|v|v.is_finite())||b.width<=0.0||b.height<=0.0{return Err(format!("Invalid artboard: {}",b.id))}for id in &b.layer_ids{if !lids.contains(id.as_str()){return Err(format!("Missing layer: {id}"))}}}
+  for b in &self.artboards{if ![b.x,b.y,b.width,b.height].iter().all(|v|v.is_finite())||b.width<=0.0||b.height<=0.0||b.background.as_ref().is_some_and(|color|!valid_color(color)){return Err(format!("Invalid artboard: {}",b.id))}for id in &b.layer_ids{if !lids.contains(id.as_str()){return Err(format!("Missing layer: {id}"))}}}
   // Guard the transform and editable path data before render or hit-test code consumes them.
   for object in &self.objects {
    if !object.transform.matrix.0.iter().all(|value|value.is_finite())||!object.transform.opacity.is_finite()||!(0.0..=1.0).contains(&object.transform.opacity){
     return Err(format!("Invalid object transform: {}",object.id))
    }
-   if !object.stroke.width.is_finite()||object.stroke.width<0.0||!object.stroke.miter_limit.is_finite()||object.stroke.miter_limit<0.0||!object.stroke.dash_offset.is_finite()||object.stroke.dash_array.iter().any(|value|!value.is_finite()||*value<0.0){
+   if !object.stroke.width.is_finite()||object.stroke.width<0.0||!object.stroke.miter_limit.is_finite()||object.stroke.miter_limit<0.0||!object.stroke.dash_offset.is_finite()||object.stroke.dash_array.iter().any(|value|!value.is_finite()||*value<0.0)||!valid_fill(&object.stroke.paint)||object.fill.as_ref().is_some_and(|fill|!valid_fill(fill)){
     return Err(format!("Invalid stroke geometry: {}",object.id))
    }
    match &object.geometry {
@@ -143,7 +163,7 @@ impl NativeDocumentV3 {
   }
   let mut visiting=HashSet::new();let mut visited=HashSet::new();
   for object in &self.objects {if matches!(&object.geometry,NativeObjectKind::Group{..}){visit_group(&object.id,&self.objects,&mut visiting,&mut visited)?;}}
-  for o in &self.objects{if !lids.contains(o.layer_id.as_str()){return Err(format!("Missing owner layer: {}",o.layer_id))}if let Some(c)=&o.clip_path{if !oids.contains(c.object_id.as_str()){return Err(format!("Missing clip object: {}",c.object_id))}}if let Some(m)=&o.mask{if !oids.contains(m.object_id.as_str()){return Err(format!("Missing mask object: {}",m.object_id))}}match &o.geometry{NativeObjectKind::Image{asset_id,..}=>if !aids.contains(asset_id.as_str()){return Err(format!("Missing image asset: {asset_id}"))},NativeObjectKind::Group{data}=>{for id in &data.child_ids{if !oids.contains(id.as_str()){return Err(format!("Missing group child: {id}"))}}},NativeObjectKind::SymbolInstance{symbol_id}=>if !aids.contains(symbol_id.as_str()){return Err(format!("Missing symbol: {symbol_id}"))},NativeObjectKind::Path{path}=>for s in &path.segments{let ix:Vec<usize>=match s{PathSegment::Move{to}|PathSegment::Line{to}|PathSegment::Quadratic{to,..}=>vec![*to],PathSegment::Cubic{from,to}=>vec![*from,*to]};if ix.iter().any(|i|*i>=path.nodes.len()){return Err(format!("Invalid path node: {}",o.id))}},NativeObjectKind::Text{data}=>if !data.font_size.is_finite()||data.font_size<=0.0{return Err(format!("Invalid font size: {}",o.id))},_=>{}}}
+  for o in &self.objects{if let Some(Fill::Pattern{asset_id})=o.fill.as_ref(){if !aids.contains(asset_id.as_str()){return Err(format!("Missing pattern asset: {asset_id}"))}}if let Fill::Pattern{asset_id}=&o.stroke.paint{if !aids.contains(asset_id.as_str()){return Err(format!("Missing stroke pattern asset: {asset_id}"))}}if !lids.contains(o.layer_id.as_str()){return Err(format!("Missing owner layer: {}",o.layer_id))}if let Some(c)=&o.clip_path{if !oids.contains(c.object_id.as_str()){return Err(format!("Missing clip object: {}",c.object_id))}}if let Some(m)=&o.mask{if !oids.contains(m.object_id.as_str()){return Err(format!("Missing mask object: {}",m.object_id))}}match &o.geometry{NativeObjectKind::Image{asset_id,..}=>if !aids.contains(asset_id.as_str()){return Err(format!("Missing image asset: {asset_id}"))},NativeObjectKind::Group{data}=>{for id in &data.child_ids{if !oids.contains(id.as_str()){return Err(format!("Missing group child: {id}"))}}},NativeObjectKind::SymbolInstance{symbol_id}=>if !aids.contains(symbol_id.as_str()){return Err(format!("Missing symbol: {symbol_id}"))},NativeObjectKind::Path{path}=>for s in &path.segments{let ix:Vec<usize>=match s{PathSegment::Move{to}|PathSegment::Line{to}|PathSegment::Quadratic{to,..}=>vec![*to],PathSegment::Cubic{from,to}=>vec![*from,*to]};if ix.iter().any(|i|*i>=path.nodes.len()){return Err(format!("Invalid path node: {}",o.id))}},NativeObjectKind::Text{data}=>if !data.font_size.is_finite()||data.font_size<=0.0{return Err(format!("Invalid font size: {}",o.id))},_=>{}}}
   Ok(())
  }
 }
