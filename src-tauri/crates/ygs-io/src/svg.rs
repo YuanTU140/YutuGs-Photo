@@ -190,6 +190,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
                 if text.is_empty() { continue; }
                 NativeObjectKind::Text { data: TextData { text, font_family:style.get("font-family").cloned().unwrap_or_else(||"Arial".into()),
                     font_size:style.get("font-size").and_then(|s|parse_length(s)).filter(|v|v.is_finite() && *v>0.0).unwrap_or(16.0),
+                    x:number(child,"x",0.0), y:number(child,"y",0.0),
                     font_weight:style.get("font-weight").cloned().unwrap_or_default(),
                     font_style:style.get("font-style").cloned().unwrap_or_default(), letter_spacing:0.0,
                     line_height:0.0, text_path_id:None, outlined:false } }
