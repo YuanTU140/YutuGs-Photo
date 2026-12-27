@@ -193,25 +193,25 @@ const parseDashArray = (value: string | null | undefined): number[] => {
 /** Maps a validated YGS2 application document into the Rust-compatible YGS3 JSON schema. */
 export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
   const objects = Object.values(doc.objects).map((object): NativeDocumentV3Json['objects'][number] => {
-    const vector = object.kind === 'image' ? null : object as VectorObject;
+    const vectorForPaint = object.kind === 'image' ? null : object as VectorObject;
     const base = {
       id: object.id,
       name: object.name,
       layer_id: object.layerId,
       transform: { matrix: [...object.transform] as [number, number, number, number, number, number], opacity: object.opacity },
-      fill: vector ? paintToV3(vector.fill, vector.gradient) : null,
+      fill: vectorForPaint ? paintToV3(vectorForPaint.fill, vectorForPaint.gradient) : null,
       stroke: {
-        paint: vector ? paintToV3(vector.stroke, vector.strokeGradient) : { type: 'none' } as V3Fill,
-        width: vector?.strokeWidth ?? 0,
-        line_cap: vector?.strokeLinecap ?? 'butt',
-        line_join: vector?.strokeLinejoin ?? 'miter',
-        miter_limit: vector?.strokeMiterlimit ?? 4,
-        dash_array: parseDashArray(vector?.strokeDasharray),
+        paint: vectorForPaint ? paintToV3(vectorForPaint.stroke, vectorForPaint.strokeGradient) : { type: 'none' } as V3Fill,
+        width: vectorForPaint?.strokeWidth ?? 0,
+        line_cap: vectorForPaint?.strokeLinecap ?? 'butt',
+        line_join: vectorForPaint?.strokeLinejoin ?? 'miter',
+        miter_limit: vectorForPaint?.strokeMiterlimit ?? 4,
+        dash_array: parseDashArray(vectorForPaint?.strokeDasharray),
         dash_offset: 0,
       },
       clip_path: null,
       mask: null,
-      blend_mode: vector?.compositeMode ?? 'normal',
+      blend_mode: vectorForPaint?.compositeMode ?? 'normal',
       visible: object.visible,
       locked: object.locked,
     };
@@ -219,6 +219,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       const image = object as RasterObject;
       return { ...base, geometry: { kind: 'image', asset_id: image.assetId, x: image.x, y: image.y, width: image.width, height: image.height } };
     }
+    const vector = object as VectorObject;
     if (vector.kind === 'path') {
       const path = vector.geometry as VectorPath;
       return { ...base, geometry: { kind: 'path', path: { nodes: path.nodes, segments: path.segments, closed: path.closed, fill_rule: path.fillRule } } };
