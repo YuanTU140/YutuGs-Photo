@@ -296,7 +296,7 @@ mod tests {
             id: "label".into(), name: "Label".into(), layer_id: "layer-a".into(),
             transform: Transform::default(),
             geometry: NativeObjectKind::Text { data: TextData {
-                text: "before".into(), font_family: "Arial".into(), font_size: 18.0,
+                text: "before".into(), font_family: "Arial".into(), font_size: 18.0, x: 0.0, y: 0.0,
                 font_weight: "normal".into(), font_style: "normal".into(),
                 letter_spacing: 0.0, line_height: 0.0, text_path_id: None, outlined: false,
             }},
