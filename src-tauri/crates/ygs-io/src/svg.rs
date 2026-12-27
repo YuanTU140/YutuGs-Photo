@@ -164,9 +164,22 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
                     font_style:style.get("font-style").cloned().unwrap_or_default(), letter_spacing:0.0,
                     line_height:0.0, text_path_id:None, outlined:false } }
             }
-            "path" | "polyline" | "polygon" => {
-                warnings.push(format!("SVG <{tag}> 路径数据将在后续曲线解析阶段接入；该元素本次未转换为可编辑路径。"));
-                continue;
+            "path" => {
+                let data = child.attribute("d").unwrap_or("");
+                let Some(path) = parse_path_data(data, style.get("fill-rule").map(String::as_str).unwrap_or("nonzero")) else {
+                    warnings.push("SVG path 数据无效或包含不支持的命令，本次跳过该路径。".into());
+                    continue;
+                };
+                if path.nodes.is_empty() { continue; }
+                NativeObjectKind::Path { path }
+            }
+            "polyline" | "polygon" => {
+                let points = child.attribute("points").unwrap_or("");
+                let Some(path) = parse_points(points, tag == "polygon", style.get("fill-rule").map(String::as_str).unwrap_or("nonzero")) else {
+                    warnings.push(format!("SVG <{tag}> 点集无效，本次跳过。"));
+                    continue;
+                };
+                NativeObjectKind::Path { path }
             }
             "image" => { warnings.push("SVG 外部/嵌入图片尚未接入资源提取，本次跳过 image 元素。".into()); continue; }
             _ => { warnings.push(format!("暂不支持 SVG 元素 <{tag}>，已跳过。")); continue; }
@@ -204,4 +217,182 @@ mod tests {
         assert!(report.warnings.iter().any(|w|w.contains("路径数据将在后续曲线解析阶段接入")));
         assert!(report.document.source_payloads.contains_key("image/svg+xml"));
     }
+}
+
+
+/// Parse SVG path commands into editable YGS3 nodes and segments. Cubic control
+/// points are stored as the outgoing/incoming handles of their endpoint nodes.
+fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
+    let tokens = tokenize_path(data);
+    if tokens.is_empty() { return None; }
+    let mut path = NativePath { nodes: Vec::new(), segments: Vec::new(), closed: false,
+        fill_rule: if fill_rule.eq_ignore_ascii_case("evenodd") { FillRule::Evenodd } else { FillRule::Nonzero } };
+    let mut i = 0usize;
+    let mut command = ' ';
+    let mut current = Point::default();
+    let mut subpath_start = None::<usize>;
+    let mut previous_cubic = None::<Point>;
+    let mut previous_quad = None::<Point>;
+    let mut previous_command = ' ';
+    let is_command = |s: &str| s.len() == 1 && s.as_bytes()[0].is_ascii_alphabetic();
+    let read = |i: &mut usize| -> Option<f64> { let value = tokens.get(*i)?.parse::<f64>().ok()?; *i += 1; value.is_finite().then_some(value) };
+    let add_node = |path: &mut NativePath, point: Point| -> usize {
+        path.nodes.push(PathNode { anchor: point, in_handle: None, out_handle: None, kind: NodeKind::Corner });
+        path.nodes.len() - 1
+    };
+    while i < tokens.len() {
+        if is_command(&tokens[i]) { command = tokens[i].chars().next()?; i += 1; }
+        else if command == ' ' { return None; }
+        let relative = command.is_ascii_lowercase();
+        let upper = command.to_ascii_uppercase();
+        if upper == 'Z' {
+            let start = subpath_start?;
+            if let Some(last) = path.nodes.last() {
+                if (last.anchor.x-current.x).abs() > 1e-10 || (last.anchor.y-current.y).abs() > 1e-10 {
+                    path.segments.push(PathSegment::Line { to: start });
+                }
+            }
+            current = path.nodes[start].anchor;
+            path.closed = true;
+            previous_command = command;
+            previous_cubic = None; previous_quad = None;
+            command = ' ';
+            continue;
+        }
+        let start_i = i;
+        match upper {
+            'M' | 'L' | 'T' => {
+                let x = read(&mut i)?; let y = read(&mut i)?;
+                let p = if relative { Point{x:current.x+x,y:current.y+y} } else { Point{x,y} };
+                if upper == 'M' {
+                    let ix = add_node(&mut path, p);
+                    path.segments.push(PathSegment::Move { to: ix });
+                    subpath_start = Some(ix);
+                    command = if relative { 'l' } else { 'L' };
+                } else if upper == 'T' {
+                    let control = if matches!(previous_command.to_ascii_uppercase(), 'Q'|'T') {
+                        let q = previous_quad.unwrap_or(current); Point{x:2.0*current.x-q.x,y:2.0*current.y-q.y}
+                    } else { current };
+                    let ix = add_node(&mut path, p);
+                    path.segments.push(PathSegment::Quadratic { control, to: ix });
+                    previous_quad = Some(control);
+                } else {
+                    let ix = add_node(&mut path, p);
+                    path.segments.push(PathSegment::Line { to: ix });
+                }
+                current = p;
+                if upper != 'T' { previous_quad = None; }
+                previous_cubic = None;
+            }
+            'H' | 'V' => {
+                let v = read(&mut i)?;
+                let p = if upper == 'H' { Point{x:if relative {current.x+v}else{v},y:current.y} }
+                    else { Point{x:current.x,y:if relative {current.y+v}else{v}} };
+                let ix = add_node(&mut path,p); path.segments.push(PathSegment::Line{to:ix});
+                current=p; previous_cubic=None; previous_quad=None;
+            }
+            'C' => {
+                let x1=read(&mut i)?;let y1=read(&mut i)?;let x2=read(&mut i)?;let y2=read(&mut i)?;let x=read(&mut i)?;let y=read(&mut i)?;
+                let base=current; let p1=if relative{Point{x:base.x+x1,y:base.y+y1}}else{Point{x:x1,y:y1}};
+                let p2=if relative{Point{x:base.x+x2,y:base.y+y2}}else{Point{x:x2,y:y2}};
+                let p=if relative{Point{x:base.x+x,y:base.y+y}}else{Point{x,y}};
+                let from=path.nodes.len().checked_sub(1)?;path.nodes[from].out_handle=Some(p1);
+                let to=add_node(&mut path,p);path.nodes[to].in_handle=Some(p2);
+                path.nodes[from].kind=NodeKind::Smooth;path.nodes[to].kind=NodeKind::Smooth;
+                path.segments.push(PathSegment::Cubic{from,to});current=p;previous_cubic=Some(p2);previous_quad=None;
+            }
+            'S' => {
+                let x2=read(&mut i)?;let y2=read(&mut i)?;let x=read(&mut i)?;let y=read(&mut i)?;
+                let base=current;let p1=if matches!(previous_command.to_ascii_uppercase(),'C'|'S'){let q=previous_cubic.unwrap_or(base);Point{x:2.0*base.x-q.x,y:2.0*base.y-q.y}}else{base};
+                let p2=if relative{Point{x:base.x+x2,y:base.y+y2}}else{Point{x:x2,y:y2}};
+                let p=if relative{Point{x:base.x+x,y:base.y+y}}else{Point{x,y}};
+                let from=path.nodes.len().checked_sub(1)?;path.nodes[from].out_handle=Some(p1);
+                let to=add_node(&mut path,p);path.nodes[to].in_handle=Some(p2);
+                path.nodes[from].kind=NodeKind::Smooth;path.nodes[to].kind=NodeKind::Smooth;
+                path.segments.push(PathSegment::Cubic{from,to});current=p;previous_cubic=Some(p2);previous_quad=None;
+            }
+            'Q' => {
+                let x1=read(&mut i)?;let y1=read(&mut i)?;let x=read(&mut i)?;let y=read(&mut i)?;
+                let base=current;let control=if relative{Point{x:base.x+x1,y:base.y+y1}}else{Point{x:x1,y:y1}};
+                let p=if relative{Point{x:base.x+x,y:base.y+y}}else{Point{x,y}};
+                let to=add_node(&mut path,p);path.segments.push(PathSegment::Quadratic{control,to});
+                current=p;previous_quad=Some(control);previous_cubic=None;
+            }
+            'A' => {
+                let rx=read(&mut i)?;let ry=read(&mut i)?;let rotation=read(&mut i)?;
+                let large=read(&mut i)?;let sweep=read(&mut i)?;let x=read(&mut i)?;let y=read(&mut i)?;
+                if !matches!(large,0.0|1.0)||!matches!(sweep,0.0|1.0) { return None; }
+                let end=if relative{Point{x:current.x+x,y:current.y+y}}else{Point{x,y}};
+                append_svg_arc(&mut path,current,end,rx.abs(),ry.abs(),rotation,large==1.0,sweep==1.0)?;
+                current=end;previous_cubic=path.nodes.last().and_then(|n|n.in_handle);previous_quad=None;
+            }
+            _ => return None,
+        }
+        if i == start_i { return None; }
+        previous_command = upper;
+    }
+    (!path.nodes.is_empty()).then_some(path)
+}
+
+fn tokenize_path(data: &str) -> Vec<String> {
+    let chars: Vec<char> = data.chars().collect();
+    let mut out=Vec::new();let mut i=0;
+    while i<chars.len() {
+        if chars[i].is_ascii_whitespace()||chars[i]==',' { i+=1;continue; }
+        if chars[i].is_ascii_alphabetic() { out.push(chars[i].to_string());i+=1;continue; }
+        let start=i;
+        if chars[i]=='+'||chars[i]=='-' { i+=1; }
+        while i<chars.len()&&chars[i].is_ascii_digit(){i+=1;}
+        if i<chars.len()&&chars[i]=='.' { i+=1;while i<chars.len()&&chars[i].is_ascii_digit(){i+=1;} }
+        if i<chars.len()&&(chars[i]=='e'||chars[i]=='E') {
+            let exponent=i;i+=1;if i<chars.len()&&(chars[i]=='+'||chars[i]=='-'){i+=1;}
+            let digits=i;while i<chars.len()&&chars[i].is_ascii_digit(){i+=1;}if digits==i{i=exponent;}
+        }
+        if i==start { return Vec::new(); }
+        out.push(chars[start..i].iter().collect());
+    }
+    out
+}
+
+fn append_svg_arc(path:&mut NativePath,start:Point,end:Point,mut rx:f64,mut ry:f64,rotation:f64,large:bool,sweep:bool)->Option<()> {
+    if (start.x-end.x).abs()<1e-12&&(start.y-end.y).abs()<1e-12{return Some(());}
+    if rx<1e-12||ry<1e-12 { let to=path.nodes.len();path.nodes.push(PathNode{anchor:end,in_handle:None,out_handle:None,kind:NodeKind::Corner});path.segments.push(PathSegment::Line{to});return Some(()); }
+    let phi=rotation.to_radians();let (cp,sp)=(phi.cos(),phi.sin());
+    let dx=(start.x-end.x)/2.0;let dy=(start.y-end.y)/2.0;
+    let xp=cp*dx+sp*dy;let yp=-sp*dx+cp*dy;
+    let lambda=xp*xp/(rx*rx)+yp*yp/(ry*ry);
+    if lambda>1.0 {let scale=lambda.sqrt();rx*=scale;ry*=scale;}
+    let numerator=(rx*rx*ry*ry-rx*rx*yp*yp-ry*ry*xp*xp).max(0.0);
+    let denominator=rx*rx*yp*yp+ry*ry*xp*xp;
+    let sign=if large==sweep{-1.0}else{1.0};
+    let factor=if denominator.abs()<1e-20{0.0}else{sign*(numerator/denominator).sqrt()};
+    let cxp=factor*rx*yp/ry;let cyp=factor*(-ry*xp/rx);
+    let cx=cp*cxp-sp*cyp+(start.x+end.x)/2.0;let cy=sp*cxp+cp*cyp+(start.y+end.y)/2.0;
+    let ux=(xp-cxp)/rx;let uy=(yp-cyp)/ry;let vx=(-xp-cxp)/rx;let vy=(-yp-cyp)/ry;
+    let mut theta=uy.atan2(ux);let mut delta=(ux*vy-uy*vx).atan2(ux*vx+uy*vy);
+    if !sweep&&delta>0.0{delta-=std::f64::consts::TAU;}if sweep&&delta<0.0{delta+=std::f64::consts::TAU;}
+    let count=(delta.abs()/(std::f64::consts::FRAC_PI_2)).ceil().max(1.0) as usize;let step=delta/count as f64;
+    let point=|a:f64|Point{x:cx+rx*cp*a.cos()-ry*sp*a.sin(),y:cy+rx*sp*a.cos()+ry*cp*a.sin()};
+    let deriv=|a:f64|Point{x:-rx*cp*a.sin()-ry*sp*a.cos(),y:-rx*sp*a.sin()+ry*cp*a.cos()};
+    let mut from=path.nodes.len().checked_sub(1)?;
+    for index in 0..count {
+        let next=theta+step;let alpha=4.0/3.0*(step/4.0).tan();
+        let p0=if index==0{start}else{point(theta)};let p3=if index+1==count{end}else{point(next)};
+        let d0=deriv(theta);let d1=deriv(next);
+        let c1=Point{x:p0.x+alpha*d0.x,y:p0.y+alpha*d0.y};let c2=Point{x:p3.x-alpha*d1.x,y:p3.y-alpha*d1.y};
+        path.nodes[from].out_handle=Some(c1);path.nodes[from].kind=NodeKind::Smooth;
+        let to=path.nodes.len();path.nodes.push(PathNode{anchor:p3,in_handle:Some(c2),out_handle:None,kind:NodeKind::Smooth});
+        path.segments.push(PathSegment::Cubic{from,to});from=to;theta=next;
+    }
+    Some(())
+}
+
+fn parse_points(data:&str,closed:bool,fill_rule:&str)->Option<NativePath>{
+    let values:Vec<f64>=data.split(|c:char|c.is_ascii_whitespace()||c==',').filter(|s|!s.is_empty()).map(str::parse).collect::<Result<_,_>>().ok()?;
+    if values.len()<4||values.len()%2!=0||values.iter().any(|v|!v.is_finite()){return None;}
+    let nodes:Vec<PathNode>=values.chunks_exact(2).map(|p|PathNode{anchor:Point{x:p[0],y:p[1]},in_handle:None,out_handle:None,kind:NodeKind::Corner}).collect();
+    let mut segments=Vec::with_capacity(nodes.len()+usize::from(closed));
+    for i in 0..nodes.len(){segments.push(if i==0{PathSegment::Move{to:i}}else{PathSegment::Line{to:i}});}
+    if closed{segments.push(PathSegment::Line{to:0});}
+    Some(NativePath{nodes,segments,closed,fill_rule:if fill_rule.eq_ignore_ascii_case("evenodd"){FillRule::Evenodd}else{FillRule::Nonzero}})
 }
