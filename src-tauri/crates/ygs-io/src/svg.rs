@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use ygs_core::{
     BlendMode, ColorValue, Fill, FillRule, NativeArtboard, NativeDocumentV3, NativeLayer,
     NativeObject, NativeObjectKind, NativePath, NodeKind, PathNode, PathSegment, Point,
-    Stroke, Transform, TextData, Gradient, GradientStop,
+    Stroke, Transform, TextData, Gradient, GradientStop, GroupData, ClipPath, Mask,
 };
 
 pub const SVG_MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -49,7 +49,8 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
     let gradients = parse_gradients(root);
     let mut warnings = Vec::new();
     let mut next_id = 0usize;
-    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients);
+    let (clips, masks) = parse_clip_and_mask_definitions(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings);
+    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients, &clips, &masks);
     if objects.is_empty() { warnings.push("SVG 中没有识别到可编辑的基础图形对象。".into()); }
     let document = NativeDocumentV3 {
         magic: "YGS3".into(), schema_version: 3, id: doc_id,
@@ -112,20 +113,22 @@ fn styles(node: Node<'_, '_>) -> HashMap<String, String> {
 }
 
 fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut Vec<NativeObject>,
-         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, Gradient>) {
+         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, Gradient>, clips: &HashMap<String,String>, masks: &HashMap<String,(String,bool)>) {
     for child in node.children().filter(Node::is_element) {
         let tag = child.tag_name().name();
         if matches!(tag, "defs" | "title" | "desc" | "metadata" | "style") { continue; }
         if matches!(tag, "g" | "a" | "switch") {
             if child.attribute("transform").is_some() { warnings.push("当前导入器尚未应用 SVG 分组 transform；相关子对象按原始坐标导入。".into()); }
             if child.attribute("opacity").is_some() { warnings.push("当前导入器尚未将 SVG 分组 opacity 传播到子对象。".into()); }
-            walk(child, layer_id, next_id, objects, object_ids, warnings, gradients);
+            walk(child, layer_id, next_id, objects, object_ids, warnings, gradients, clips, masks);
             continue;
         }
         let style = styles(child);
-        if child.attribute("transform").is_some() || child.attribute("clip-path").is_some() || child.attribute("mask").is_some() {
-            warnings.push(format!("SVG 元素 <{tag}> 含 transform/clip/mask 效果；本阶段未完整保留该效果。"));
-        }
+        if child.attribute("transform").is_some() { warnings.push(format!("SVG 元素 <{tag}> 的 transform 尚未应用，坐标按原始值导入。")); }
+        let clip_ref = child.attribute("clip-path").and_then(reference_id).and_then(|id| clips.get(&id)).cloned();
+        let mask_ref = child.attribute("mask").and_then(reference_id).and_then(|id| masks.get(&id)).cloned();
+        if child.attribute("clip-path").is_some() && clip_ref.is_none() { warnings.push(format!("SVG 元素 <{tag}> 的 clip-path 引用无法解析。")); }
+        if child.attribute("mask").is_some() && mask_ref.is_none() { warnings.push(format!("SVG 元素 <{tag}> 的 mask 引用无法解析。")); }
         let fill_value = style.get("fill").map(String::as_str).unwrap_or("#000000");
         let gradient_id = reference_id(fill_value);
         let mut fill = color(fill_value).map(|color| Fill::Solid { color });
@@ -194,7 +197,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         let name = child.attribute("id").map(str::to_string).unwrap_or_else(|| format!("{tag} {next_id}"));
         let opacity = style.get("opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
         objects.push(NativeObject { id:id.clone(), name, layer_id:layer_id.into(), transform:Transform{opacity,..Transform::default()},
-            geometry, fill, stroke, clip_path:None, mask:None, blend_mode:BlendMode::Normal, visible:true, locked:false });
+            geometry, fill, stroke, clip_path:clip_ref.map(|object_id|ClipPath{object_id,inverted:false}), mask:mask_ref.map(|(object_id,luminance)|Mask{object_id,luminance}), blend_mode:BlendMode::Normal, visible:true, locked:false });
         object_ids.push(id);
     }
 }
@@ -521,4 +524,57 @@ fn gradient_for_geometry(mut gradient:Gradient,geometry:&NativeObjectKind)->Grad
         Gradient::Mesh{..}=>{}
     }
     gradient
+}
+
+
+fn parse_clip_and_mask_definitions(root:Node<'_,'_>,layer_id:&str,next_id:&mut usize,objects:&mut Vec<NativeObject>,object_ids:&mut Vec<String>,warnings:&mut Vec<String>)->(HashMap<String,String>,HashMap<String,(String,bool)>){
+    let mut clips=HashMap::new();let mut masks=HashMap::new();
+    for definition in root.descendants().filter(|n|n.is_element()&&matches!(n.tag_name().name(),"clipPath"|"mask")){
+        let Some(definition_id)=definition.attribute("id") else{continue};
+        let is_clip=definition.tag_name().name()=="clipPath";
+        let mut child_ids=Vec::new();
+        for child in definition.children().filter(Node::is_element){
+            let Some(geometry)=definition_geometry(child) else{
+                warnings.push(format!("SVG 定义 #{definition_id} 含暂不支持的裁剪/蒙版子元素 <{}>。",child.tag_name().name()));
+                continue;
+            };
+            *next_id+=1;let id=format!("svg-definition-{next_id}");
+            let style=styles(child);
+            let fill=if is_clip{None}else{style.get("fill").and_then(|v|color(v)).map(|color|Fill::Solid{color})};
+            let opacity=style.get("opacity").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
+            objects.push(NativeObject{id:id.clone(),name:child.attribute("id").unwrap_or(definition_id).to_string(),layer_id:layer_id.into(),
+                transform:Transform{opacity,..Transform::default()},geometry,fill,stroke:Stroke::default(),clip_path:None,mask:None,
+                blend_mode:BlendMode::Normal,visible:false,locked:true});
+            object_ids.push(id.clone());child_ids.push(id);
+        }
+        if child_ids.is_empty(){warnings.push(format!("SVG 定义 #{definition_id} 没有可转换的裁剪/蒙版几何对象。"));continue;}
+        let reference=if child_ids.len()==1{child_ids[0].clone()}else{
+            *next_id+=1;let id=format!("svg-definition-group-{next_id}");
+            objects.push(NativeObject{id:id.clone(),name:definition_id.to_string(),layer_id:layer_id.into(),transform:Transform::default(),
+                geometry:NativeObjectKind::Group{data:GroupData{child_ids,isolated:true}},fill:None,stroke:Stroke::default(),
+                clip_path:None,mask:None,blend_mode:BlendMode::Normal,visible:false,locked:true});
+            object_ids.push(id.clone());id
+        };
+        if is_clip{
+            if definition.attribute("clipPathUnits")==Some("objectBoundingBox"){warnings.push(format!("clipPath #{definition_id} 使用 objectBoundingBox 单位；当前版本保留其对象引用，但尚未完成单位映射。"));}
+            clips.insert(definition_id.to_string(),reference);
+        }else{
+            let luminance=definition.attribute("style").is_some_and(|s|s.split(';').any(|p|p.trim()=="mask-type:luminance"))||definition.attribute("mask-type")==Some("luminance");
+            if definition.attribute("maskContentUnits")==Some("objectBoundingBox"){warnings.push(format!("mask #{definition_id} 使用 objectBoundingBox 内容坐标；当前版本保留引用但尚未完成单位映射。"));}
+            masks.insert(definition_id.to_string(),(reference,luminance));
+        }
+    }
+    (clips,masks)
+}
+
+fn definition_geometry(node:Node<'_,'_>)->Option<NativeObjectKind>{
+    match node.tag_name().name(){
+        "path"=>Some(NativeObjectKind::Path{path:parse_path_data(node.attribute("d")?,"nonzero")?}),
+        "polyline"=>Some(NativeObjectKind::Path{path:parse_points(node.attribute("points")?,false,"nonzero")?}),
+        "polygon"=>Some(NativeObjectKind::Path{path:parse_points(node.attribute("points")?,true,"nonzero")?}),
+        "rect"=>{let w=number(node,"width",0.0);let h=number(node,"height",0.0);(w>0.0&&h>0.0).then(||NativeObjectKind::Rectangle{x:number(node,"x",0.0),y:number(node,"y",0.0),width:w,height:h,rx:number(node,"rx",0.0),ry:number(node,"ry",0.0)})},
+        "circle"=>{let r=number(node,"r",0.0);(r>0.0).then(||NativeObjectKind::Ellipse{cx:number(node,"cx",0.0),cy:number(node,"cy",0.0),rx:r,ry:r})},
+        "ellipse"=>{let rx=number(node,"rx",0.0);let ry=number(node,"ry",0.0);(rx>0.0&&ry>0.0).then(||NativeObjectKind::Ellipse{cx:number(node,"cx",0.0),cy:number(node,"cy",0.0),rx,ry})},
+        _=>None
+    }
 }
