@@ -109,14 +109,14 @@ describe('YGS3 native document schema compatibility', () => {
     expect(audit.blockers).toEqual(expect.arrayContaining([
       expect.stringContaining('图层类型'),
       expect.stringContaining('图层填充不透明度'),
-      expect.stringContaining('对象名称'),
       expect.stringContaining('透视变换'),
-      expect.stringContaining('渐变扩展属性'),
-      expect.stringContaining('描边端点'),
       expect.stringContaining('参考线'),
       expect.stringContaining('专色表'),
       expect.stringContaining('色彩管理配置'),
     ]));
+    expect(audit.blockers.some(item => item.includes('对象名称'))).toBe(false);
+    expect(audit.blockers.some(item => item.includes('渐变扩展属性'))).toBe(false);
+    expect(audit.blockers.some(item => item.includes('描边端点'))).toBe(false);
   });
 
   it('does not report a document as migration-safe while YGS2-only print metadata remains', () => {
