@@ -60,6 +60,7 @@ export type NativeDocumentV3Json = {
     blend_mode: string; visible: boolean; locked: boolean;
   }>;
   assets: Array<{ id: string; mime_type: string; kind: 'image' | 'embedded_font' | 'pattern' | 'symbol' | 'icc_profile' | 'other'; data: number[]; external_uri: string | null; content_hash: string | null }>;
+  guides?: Array<{ id: string; axis: 'x' | 'y'; position: number; locked: boolean; visible: boolean; color: V3Color | null; artboard_id: string | null; scope: 'artboard' | 'canvas' }>;
   source_payloads: Record<string, string>;
 };
 
@@ -98,7 +99,6 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
   if (doc.colorManagement) blockers.add('色彩管理配置仍只保存在 YGS2 兼容快照');
   if (doc.documentSetup) blockers.add('新建文档/印前设置仍只保存在 YGS2 兼容快照');
   if (doc.packaging) blockers.add('包装尺寸与工艺参数仍只保存在 YGS2 兼容快照');
-  if (doc.guides?.length) blockers.add('参考线尚未纳入 YGS3 原生文档模型');
   if (doc.spotInks?.length) blockers.add('专色表尚未纳入 YGS3 原生文档模型');
   if (doc.sourceFiles?.length) blockers.add('原始源文件附件尚未纳入 YGS3 原生资源模型');
   if (Object.values(doc.adjustments).some(items => items.length > 0)) blockers.add('调整图层参数尚未纳入 YGS3 原生文档模型');
@@ -272,6 +272,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
     })),
     objects,
     assets,
+    guides: (doc.guides ?? []).map(guide => ({ id: guide.id, axis: guide.axis, position: guide.position, locked: guide.locked ?? false, visible: guide.visible ?? true, color: guide.color ? colorValueToV3(guide.color) : null, artboard_id: guide.artboardId ?? null, scope: guide.scope ?? 'artboard' })),
     source_payloads: { ygs2_json: JSON.stringify(doc) },
   };
 };
@@ -284,6 +285,7 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
   const restored = JSON.parse(snapshot) as YgsDocument;
   restored.id = native.id;
   restored.name = native.name;
+  restored.guides = (native.guides ?? []).map(guide => ({ id: guide.id, axis: guide.axis, position: guide.position, locked: guide.locked, visible: guide.visible, color: guide.color ? (v3ColorToCss({ type: 'solid', color: guide.color }) ?? undefined) : undefined, artboardId: guide.artboard_id ?? undefined, scope: guide.scope }));
 
   const nativeObjectIds = new Set(native.objects.map(item => item.id));
   for (const id of Object.keys(restored.objects)) {
