@@ -362,6 +362,23 @@ fn read_dropped_file(path: String) -> Result<DroppedFile, String> {
     Ok(DroppedFile { name, bytes })
 }
 
+/// Import SVG source into editable native YGS3 objects without rasterizing the page.
+#[tauri::command]
+fn import_svg_to_native_document_v3(source: String, file_name: Option<String>) -> Result<serde_json::Value, String> {
+    let report = ygs_io::import_svg(
+        &source,
+        ygs_io::ImportOptions {
+            document_name: file_name,
+            layer_name: Some("Imported SVG".into()),
+        },
+    ).map_err(|error| error.to_string())?;
+    Ok(serde_json::json!({
+        "document": report.document,
+        "warnings": report.warnings,
+        "importedObjects": report.imported_objects,
+    }))
+}
+
 /// Validate a document using the versioned YGS3 native document model.
 #[tauri::command]
 fn validate_native_document_v3(document: ygs_core::NativeDocumentV3) -> Result<(), String> {
@@ -391,7 +408,8 @@ pub fn run() {
             save_document_file,
             read_dropped_file,
             validate_native_document,
-            validate_native_document_v3
+            validate_native_document_v3,
+            import_svg_to_native_document_v3
         ])
         .setup(|app| {
             let app_icon = app.default_window_icon()
