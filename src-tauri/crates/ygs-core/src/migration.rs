@@ -118,7 +118,7 @@ pub fn migrate_legacy_document(source: &Document) -> Result<MigrationResult, Str
             ColorSpace::Cmyk => "cmyk",
             ColorSpace::Gray => "gray",
         }.into(),
-        artboards, layers, objects, assets,
+        artboards, layers, objects, assets, guides: vec![],
         source_payloads: HashMap::new(),
     };
     document.validate()?;
