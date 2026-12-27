@@ -49,7 +49,7 @@ export type V3Geometry =
 export type NativeDocumentV3Json = {
   magic: 'YGS3'; schema_version: 3; id: string; name: string; color_space: string;
   artboards: Array<{ id: string; name: string; x: number; y: number; width: number; height: number; layer_ids: string[]; background: V3Color | null }>;
-  layers: Array<{ id: string; name: string; parent_id: string | null; object_ids: string[]; visible: boolean; locked: boolean; opacity: number; blend_mode: string }>;
+  layers: Array<{ id: string; name: string; parent_id: string | null; object_ids: string[]; visible: boolean; locked: boolean; opacity: number; fill_opacity: number | null; blend_mode: string; kind: 'raster' | 'vector' | 'text' | 'adjustment' | 'group' }>;
   objects: Array<{
     id: string; name: string; layer_id: string;
     transform: { matrix: [number, number, number, number, number, number]; opacity: number };
@@ -108,8 +108,6 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
 
   const supportedBlendModes = new Set(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'difference', 'erase']);
   for (const layer of doc.layers) {
-    if (layer.kind !== 'vector' && layer.kind !== 'group') blockers.add(`图层类型“${layer.kind}”尚未映射到 YGS3：${layer.id}`);
-    if (layer.fillOpacity !== undefined) blockers.add(`图层填充不透明度尚未映射到 YGS3：${layer.id}`);
     if (!supportedBlendModes.has(layer.blendMode.toLowerCase())) blockers.add(`图层混合模式尚未映射到 YGS3：${layer.id}`);
   }
 
@@ -258,7 +256,10 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
     })),
     layers: doc.layers.map(l => ({
       id: l.id, name: l.name, parent_id: l.parentId, object_ids: [...l.objectIds],
-      visible: l.visible, locked: l.locked, opacity: l.opacity, blend_mode: l.blendMode || 'normal',
+      visible: l.visible, locked: l.locked, opacity: l.opacity,
+      fill_opacity: l.fillOpacity ?? null,
+      blend_mode: l.blendMode || 'normal',
+      kind: l.kind === 'pixel' ? 'raster' : l.kind,
     })),
     objects,
     assets,
@@ -335,7 +336,9 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     original.visible = layer.visible;
     original.locked = layer.locked;
     original.opacity = layer.opacity;
+    original.fillOpacity = layer.fill_opacity ?? undefined;
     original.blendMode = layer.blend_mode;
+    original.kind = layer.kind === 'raster' ? 'pixel' : layer.kind === 'text' ? 'vector' : layer.kind;
   }
   for (const artboard of native.artboards) {
     const original = restored.artboards.find(item => item.id === artboard.id);
