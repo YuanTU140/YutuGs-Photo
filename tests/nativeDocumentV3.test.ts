@@ -37,15 +37,27 @@ describe('YGS3 native document schema compatibility', () => {
     expect(nativePath.kind).toBe('path');
     if (nativePath.kind !== 'path') throw new Error('Expected native path geometry');
     expect(nativePath.path.fill_rule).toBe('evenodd');
+    expect(nativePath.path.nodes).toHaveLength(2);
     expect(nativePath.path.nodes[0].outHandle).toEqual({ x: 12, y: 0 });
+    expect(nativePath.path.nodes[1].inHandle).toEqual({ x: 18, y: 20 });
 
     const restored = nativeDocumentV3ToYgs2(native);
     const restoredPath = restored.objects[pathId];
     expect(restoredPath.kind).toBe('path');
     if (restoredPath.kind !== 'path') throw new Error('Expected restored path geometry');
-    expect(restoredPath.geometry).toMatchObject({
-      fillRule: 'evenodd',
-      nodes: [{ outHandle: { x: 12, y: 0 } }],
+    expect(restoredPath.geometry.fillRule).toBe('evenodd');
+    expect(restoredPath.geometry.nodes).toHaveLength(2);
+    expect(restoredPath.geometry.nodes[0]).toEqual({
+      anchor: { x: 0, y: 0 },
+      inHandle: null,
+      outHandle: { x: 12, y: 0 },
+      kind: 'smooth',
+    });
+    expect(restoredPath.geometry.nodes[1]).toEqual({
+      anchor: { x: 30, y: 20 },
+      inHandle: { x: 18, y: 20 },
+      outHandle: null,
+      kind: 'smooth',
     });
   });
 });
