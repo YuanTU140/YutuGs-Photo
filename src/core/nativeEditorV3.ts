@@ -1,18 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { NativeDocumentV3Json } from './nativeDocumentV3';
+import type { NativeDocumentV3Json, V3Fill, V3PathNode } from './nativeDocumentV3';
 
 export type NativeEditCommandV3 =
   | { command: 'rename_object'; object_id: string; name: string }
   | { command: 'set_object_visibility'; object_id: string; visible: boolean }
   | { command: 'set_object_locked'; object_id: string; locked: boolean }
   | { command: 'set_object_transform'; object_id: string; transform: NativeDocumentV3Json['objects'][number]['transform'] }
-  | { command: 'set_object_fill'; object_id: string; fill: NativeDocumentV3Json['objects'][number]['fill'] }
-  | { command: 'set_path_node'; object_id: string; node_index: number; node: {
-      anchor: { x: number; y: number };
-      in_handle: { x: number; y: number } | null;
-      out_handle: { x: number; y: number } | null;
-      kind: 'corner' | 'smooth' | 'symmetric';
-    } }
+  | { command: 'set_object_fill'; object_id: string; fill: V3Fill | null }
+  | { command: 'set_path_node'; object_id: string; node_index: number; node: V3PathNode }
   | { command: 'set_layer_visibility'; layer_id: string; visible: boolean }
   | { command: 'set_layer_opacity'; layer_id: string; opacity: number }
   | { command: 'rename_layer'; layer_id: string; name: string }
