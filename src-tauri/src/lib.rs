@@ -362,6 +362,12 @@ fn read_dropped_file(path: String) -> Result<DroppedFile, String> {
     Ok(DroppedFile { name, bytes })
 }
 
+/// Validate a document using the versioned YGS3 native document model.
+#[tauri::command]
+fn validate_native_document_v3(document: ygs_core::NativeDocumentV3) -> Result<(), String> {
+    document.validate()
+}
+
 /// Validate a document using the native Rust document model.
 #[tauri::command]
 fn validate_native_document(document: ygs_core::Document) -> Result<(), String> {
@@ -384,7 +390,8 @@ pub fn run() {
             save_secondary_print_svg,
             save_document_file,
             read_dropped_file,
-            validate_native_document
+            validate_native_document,
+            validate_native_document_v3
         ])
         .setup(|app| {
             let app_icon = app.default_window_icon()
