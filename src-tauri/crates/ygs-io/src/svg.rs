@@ -201,7 +201,7 @@ mod tests {
     #[test] fn preserves_source_payload_and_warns_for_unimplemented_path() {
         let report=import_svg(r#"<svg width="20" height="20"><path d="M0 0 L10 10"/></svg>"#,ImportOptions::default()).unwrap();
         assert_eq!(report.imported_objects,0);
-        assert!(report.warnings.iter().any(|w|w.contains("路径解析")));
+        assert!(report.warnings.iter().any(|w|w.contains("路径数据将在后续曲线解析阶段接入")));
         assert!(report.document.source_payloads.contains_key("image/svg+xml"));
     }
 }
