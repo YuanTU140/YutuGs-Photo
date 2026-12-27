@@ -15,7 +15,7 @@ pub use document_v3::{
     NativeDocumentV3, NativeArtboard, NativeLayer, NativeLayerKind, NativeObject, NativeObjectKind,
     NativePath, PathNode, PathSegment, Point, Matrix, Fill, Stroke, Gradient,
     GradientStop, Color, ColorValue, GroupData, ClipPath, Mask, NativeAsset,
-    NativeAssetKind, TextData, Transform, BlendMode, FillRule, NodeKind,
+    NativeAssetKind, NativeGuide, TextData, Transform, BlendMode, FillRule, NodeKind,
 };
 
 pub use migration::{migrate_legacy_document, MigrationResult, MigrationWarning};
