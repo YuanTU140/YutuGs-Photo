@@ -268,9 +268,17 @@ mod tests {
 
     #[test]
     fn moving_object_to_same_layer_reorders_without_losing_index() {
-        let mut session = EditorSessionV3::new(sample()).unwrap();
-        session.apply(EditCommandV3::MoveObjectToLayer { object_id: "shape".into(), target_layer_id: "layer-a".into(), target_index: 0 }).unwrap();
-        assert_eq!(session.document().layers[0].object_ids, vec!["shape"]);
+        let mut document = sample();
+        let mut second = document.objects[0].clone();
+        second.id = "shape-2".into();
+        second.name = "Shape 2".into();
+        document.layers[0].object_ids.push("shape-2".into());
+        document.objects.push(second);
+        let mut session = EditorSessionV3::new(document).unwrap();
+        session.apply(EditCommandV3::MoveObjectToLayer { object_id: "shape".into(), target_layer_id: "layer-a".into(), target_index: 1 }).unwrap();
+        assert_eq!(session.document().layers[0].object_ids, vec!["shape-2", "shape"]);
+        assert!(session.undo().unwrap());
+        assert_eq!(session.document().layers[0].object_ids, vec!["shape", "shape-2"]);
     }
 
     #[test]
