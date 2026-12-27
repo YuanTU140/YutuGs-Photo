@@ -10,6 +10,7 @@ impl Default for Matrix { fn default()->Self { Self([1.0,0.0,0.0,1.0,0.0,0.0]) }
 #[serde(rename_all="snake_case")]
 pub enum NodeKind { Corner, Smooth, Symmetric }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="camelCase")]
 pub struct PathNode { pub anchor:Point, #[serde(default)] pub in_handle:Option<Point>, #[serde(default)] pub out_handle:Option<Point>, #[serde(default="corner")] pub kind:NodeKind }
 fn corner()->NodeKind { NodeKind::Corner }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,6 +20,7 @@ pub enum PathSegment { Move{to:usize}, Line{to:usize}, Cubic{from:usize,to:usize
 #[serde(rename_all="snake_case")]
 pub enum FillRule { #[default] Nonzero, Evenodd }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all="camelCase")]
 pub struct NativePath { #[serde(default)] pub nodes:Vec<PathNode>, #[serde(default)] pub segments:Vec<PathSegment>, #[serde(default)] pub closed:bool, #[serde(default)] pub fill_rule:FillRule }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag="space",rename_all="snake_case")]
