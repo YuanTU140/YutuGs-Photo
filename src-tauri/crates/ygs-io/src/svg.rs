@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use ygs_core::{
     BlendMode, ColorValue, Fill, FillRule, NativeArtboard, NativeDocumentV3, NativeLayer,
     NativeObject, NativeObjectKind, NativePath, NodeKind, PathNode, PathSegment, Point,
-    Stroke, Transform, TextData, Gradient, GradientStop, GroupData, ClipPath, Mask,
+    Stroke, Transform, Matrix, TextData, Gradient, GradientStop, GroupData, ClipPath, Mask,
 };
 
 pub const SVG_MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -50,7 +50,7 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
     let mut warnings = Vec::new();
     let mut next_id = 0usize;
     let (clips, masks) = parse_clip_and_mask_definitions(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings);
-    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients, &clips, &masks);
+    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients, &clips, &masks, [1.0,0.0,0.0,1.0,0.0,0.0], 1.0);
     if objects.is_empty() { warnings.push("SVG 中没有识别到可编辑的基础图形对象。".into()); }
     let document = NativeDocumentV3 {
         magic: "YGS3".into(), schema_version: 3, id: doc_id,
@@ -113,18 +113,19 @@ fn styles(node: Node<'_, '_>) -> HashMap<String, String> {
 }
 
 fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut Vec<NativeObject>,
-         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, Gradient>, clips: &HashMap<String,String>, masks: &HashMap<String,(String,bool)>) {
+         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, Gradient>, clips: &HashMap<String,String>, masks: &HashMap<String,(String,bool)>, parent_matrix:[f64;6], parent_opacity:f64) {
     for child in node.children().filter(Node::is_element) {
         let tag = child.tag_name().name();
         if matches!(tag, "defs" | "title" | "desc" | "metadata" | "style") { continue; }
+        let local_matrix = child.attribute("transform").map(parse_transform).unwrap_or([1.0,0.0,0.0,1.0,0.0,0.0]);
+        let matrix = multiply_transform(parent_matrix, local_matrix);
+        let own_opacity = child.attribute("opacity").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
+        let inherited_opacity = (parent_opacity * own_opacity).clamp(0.0,1.0);
         if matches!(tag, "g" | "a" | "switch") {
-            if child.attribute("transform").is_some() { warnings.push("当前导入器尚未应用 SVG 分组 transform；相关子对象按原始坐标导入。".into()); }
-            if child.attribute("opacity").is_some() { warnings.push("当前导入器尚未将 SVG 分组 opacity 传播到子对象。".into()); }
-            walk(child, layer_id, next_id, objects, object_ids, warnings, gradients, clips, masks);
+            walk(child, layer_id, next_id, objects, object_ids, warnings, gradients, clips, masks, matrix, inherited_opacity);
             continue;
         }
         let style = styles(child);
-        if child.attribute("transform").is_some() { warnings.push(format!("SVG 元素 <{tag}> 的 transform 尚未应用，坐标按原始值导入。")); }
         let clip_ref = child.attribute("clip-path").and_then(reference_id).and_then(|id| clips.get(&id)).cloned();
         let mask_ref = child.attribute("mask").and_then(reference_id).and_then(|id| masks.get(&id)).cloned();
         if child.attribute("clip-path").is_some() && clip_ref.is_none() { warnings.push(format!("SVG 元素 <{tag}> 的 clip-path 引用无法解析。")); }
@@ -195,8 +196,9 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         *next_id += 1;
         let id = format!("svg-object-{next_id}");
         let name = child.attribute("id").map(str::to_string).unwrap_or_else(|| format!("{tag} {next_id}"));
-        let opacity = style.get("opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
-        objects.push(NativeObject { id:id.clone(), name, layer_id:layer_id.into(), transform:Transform{opacity,..Transform::default()},
+        let style_opacity = style.get("opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
+        let opacity = (inherited_opacity * style_opacity).clamp(0.0,1.0);
+        objects.push(NativeObject { id:id.clone(), name, layer_id:layer_id.into(), transform:Transform{matrix:Matrix(matrix),opacity},
             geometry, fill, stroke, clip_path:clip_ref.map(|object_id|ClipPath{object_id,inverted:false}), mask:mask_ref.map(|(object_id,luminance)|Mask{object_id,luminance}), blend_mode:BlendMode::Normal, visible:true, locked:false });
         object_ids.push(id);
     }
@@ -615,5 +617,46 @@ mod svg_effect_tests {
         assert!(clipped.clip_path.is_some());
         assert!(masked.mask.as_ref().is_some_and(|mask| mask.luminance));
         assert!(report.document.validate().is_ok());
+    }
+}
+
+
+fn multiply_transform(a:[f64;6],b:[f64;6])->[f64;6]{
+    [a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]]
+}
+
+fn parse_transform(value:&str)->[f64;6]{
+    let mut result=[1.0,0.0,0.0,1.0,0.0,0.0];let mut rest=value;
+    while let Some(open)=rest.find('('){
+        let name=rest[..open].trim();let Some(close)=rest[open+1..].find(')') else{break};
+        let args:Vec<f64>=rest[open+1..open+1+close].split(|c:char|c==','||c.is_ascii_whitespace()).filter(|s|!s.is_empty()).filter_map(|s|s.parse::<f64>().ok()).collect();
+        let mut local=[1.0,0.0,0.0,1.0,0.0,0.0];
+        match name{
+            "matrix" if args.len()==6=>local.copy_from_slice(&args[..6]),
+            "translate" if !args.is_empty()=>local=[1.0,0.0,0.0,1.0,args[0],*args.get(1).unwrap_or(&0.0)],
+            "scale" if !args.is_empty()=>local=[args[0],0.0,0.0,*args.get(1).unwrap_or(&args[0]),0.0,0.0],
+            "rotate" if !args.is_empty()=>{
+                let angle=args[0].to_radians();let (c,s)= (angle.cos(),angle.sin());let rotation=[c,s,-s,c,0.0,0.0];
+                if args.len()>=3{let to=[1.0,0.0,0.0,1.0,args[1],args[2]];let from=[1.0,0.0,0.0,1.0,-args[1],-args[2]];local=multiply_transform(multiply_transform(to,rotation),from);}else{local=rotation;}
+            }
+            "skewX" if !args.is_empty()=>local=[1.0,0.0,args[0].to_radians().tan(),1.0,0.0,0.0],
+            "skewY" if !args.is_empty()=>local=[1.0,args[0].to_radians().tan(),0.0,1.0,0.0,0.0],
+            _=>{}
+        }
+        if local.iter().all(|v|v.is_finite()){result=multiply_transform(result,local);}
+        rest=&rest[open+1+close+1..];
+    }
+    result
+}
+
+#[cfg(test)]
+mod svg_transform_tests{
+    use super::*;
+    #[test]
+    fn applies_nested_group_and_object_transforms_and_opacity(){
+        let report=import_svg(r#"<svg width="100" height="100"><g transform="translate(10 20)" opacity="0.5"><rect x="1" y="2" width="10" height="10" transform="scale(2)" opacity="0.5"/></g></svg>"#,ImportOptions::default()).unwrap();
+        let object=&report.document.objects[0];
+        assert_eq!(object.transform.matrix.0,[2.0,0.0,0.0,2.0,10.0,20.0]);
+        assert!((object.transform.opacity-0.25).abs()<1e-10);
     }
 }
