@@ -1,4 +1,4 @@
-import type { YgsDocument, VectorObject, RasterObject, Color } from './model';
+import type { YgsDocument, VectorObject, RasterObject, VectorPath, Color } from './model';
 
 export type V3Color =
   | { space: 'rgb'; r: number; g: number; b: number; a: number }
@@ -98,7 +98,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       return { ...base, geometry: { kind: 'image', asset_id: image.assetId, x: image.x, y: image.y, width: image.width, height: image.height } };
     }
     const vector = object as VectorObject;
-    if (vector.kind === 'path') return { ...base, geometry: { kind: 'path', path: vector.geometry } };
+    if (vector.kind === 'path') {\n      const path = vector.geometry as VectorPath;\n      return { ...base, geometry: { kind: 'path', path: { nodes: path.nodes, segments: path.segments, closed: path.closed, fill_rule: path.fillRule } } };\n    }
     if (vector.kind === 'rect') {
       const g = vector.geometry as { x: number; y: number; width: number; height: number };
       return { ...base, geometry: { kind: 'rectangle', ...g, rx: 0, ry: 0 } };
@@ -117,7 +117,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       const encoded = asset.dataUrl.slice(asset.dataUrl.indexOf(',') + 1);
       try { data = Array.from(Uint8Array.from(atob(encoded), c => c.charCodeAt(0))); } catch { data = []; }
     }
-    return { id: asset.id, mime_type: asset.mimeType, kind: 'image', data, external_uri: asset.storageKey || null, content_hash: asset.contentHash || null };
+    return { id: asset.id, mime_type: asset.mimeType, kind: 'image' as const, data, external_uri: asset.storageKey || null, content_hash: asset.contentHash || null };
   });
 
   return {
@@ -143,7 +143,7 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     const original = restored.objects[item.id];
     if (!original) continue;
     original.visible = item.visible; original.locked = item.locked; original.opacity = item.transform.opacity;
-    if (item.geometry.kind === 'path' && original.kind === 'path') original.geometry = item.geometry.path as VectorObject['geometry'];
+    if (item.geometry.kind === 'path' && original.kind === 'path') {\n      const path = item.geometry.path;\n      original.geometry = { nodes: path.nodes, segments: path.segments, closed: path.closed, fillRule: path.fill_rule };\n    }
     else if (item.geometry.kind === 'rectangle' && original.kind === 'rect') original.geometry = { x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height };
     else if (item.geometry.kind === 'ellipse' && original.kind === 'ellipse') original.geometry = { x: item.geometry.cx - item.geometry.rx, y: item.geometry.cy - item.geometry.ry, width: item.geometry.rx * 2, height: item.geometry.ry * 2 };
     else if (item.geometry.kind === 'image' && original.kind === 'image') Object.assign(original, { assetId: item.geometry.asset_id, x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height });
