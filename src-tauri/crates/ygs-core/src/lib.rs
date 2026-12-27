@@ -9,6 +9,7 @@ mod document;
 // for compatibility while new importers target NativeDocumentV3.
 
 mod document_v3;
+mod migration;
 pub use document_v3::{
     NativeDocumentV3, NativeArtboard, NativeLayer, NativeObject, NativeObjectKind,
     NativePath, PathNode, PathSegment, Point, Matrix, Fill, Stroke, Gradient,
@@ -16,6 +17,7 @@ pub use document_v3::{
     NativeAssetKind, TextData, Transform, BlendMode, FillRule, NodeKind,
 };
 
+pub use migration::{migrate_legacy_document, MigrationResult, MigrationWarning};
 pub use command::{EditError, EditorSession, EditCommand};
 pub use document::{
     Artboard, Bounds, ColorSpace, Document, DocumentError, GraphicObject,
