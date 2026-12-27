@@ -1,4 +1,4 @@
-export type ShortcutAction = 'find' | 'replace' | 'raiseObject' | 'lowerObject' | 'save' | 'undo' | 'redo';
+export type ShortcutAction = string;
 export type ShortcutBinding = { action: ShortcutAction; label: string; keys: string };
 export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { action: 'find', label: '查找', keys: 'Ctrl+F' },
@@ -15,6 +15,7 @@ export function normalizeShortcut(keys: string): string {
 export function findShortcutConflicts(bindings: ShortcutBinding[]): Array<{ keys: string; actions: ShortcutAction[] }> {
   const groups = new Map<string, ShortcutAction[]>();
   for (const binding of bindings) {
+    if (!binding.keys.trim()) continue;
     const key = normalizeShortcut(binding.keys);
     groups.set(key, [...(groups.get(key) ?? []), binding.action]);
   }
