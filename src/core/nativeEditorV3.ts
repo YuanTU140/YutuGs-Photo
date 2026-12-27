@@ -29,6 +29,13 @@ export class NativeDocumentV3Controller {
   private current: NativeDocumentV3Json;
   private undoStack: NativeDocumentV3Json[] = [];
   private redoStack: NativeDocumentV3Json[] = [];
+  private pending: Promise<void> = Promise.resolve();
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.pending.then(task);
+    this.pending = result.then(() => undefined, () => undefined);
+    return result;
+  }
 
   constructor(document: NativeDocumentV3Json) {
     this.current = cloneDocument(document);
@@ -42,45 +49,54 @@ export class NativeDocumentV3Controller {
   get canRedo(): boolean { return this.redoStack.length > 0; }
 
   async validate(): Promise<void> {
+    await this.pending;
     await invoke<void>('validate_native_document_v3', { document: this.current });
   }
 
-  async apply(command: NativeEditCommandV3): Promise<NativeDocumentV3Json> {
-    const updated = await invoke<NativeDocumentV3Json>('apply_native_document_v3_command', {
-      document: this.current,
-      command,
+  apply(command: NativeEditCommandV3): Promise<NativeDocumentV3Json> {
+    return this.enqueue(async () => {
+      const updated = await invoke<NativeDocumentV3Json>('apply_native_document_v3_command', {
+        document: this.current,
+        command,
+      });
+      this.undoStack.push(cloneDocument(this.current));
+      this.current = cloneDocument(updated);
+      this.redoStack = [];
+      return this.document;
     });
-    this.undoStack.push(cloneDocument(this.current));
-    this.current = cloneDocument(updated);
-    this.redoStack = [];
-    return this.document;
   }
 
-  async undo(): Promise<NativeDocumentV3Json> {
-    const previous = this.undoStack[this.undoStack.length - 1];
-    if (!previous) return this.document;
-    await invoke<void>('validate_native_document_v3', { document: previous });
-    this.undoStack.pop();
-    this.redoStack.push(cloneDocument(this.current));
-    this.current = cloneDocument(previous);
-    return this.document;
+  undo(): Promise<NativeDocumentV3Json> {
+    return this.enqueue(async () => {
+      const previous = this.undoStack[this.undoStack.length - 1];
+      if (!previous) return this.document;
+      await invoke<void>('validate_native_document_v3', { document: previous });
+      this.undoStack.pop();
+      this.redoStack.push(cloneDocument(this.current));
+      this.current = cloneDocument(previous);
+      return this.document;
+    });
   }
 
-  async redo(): Promise<NativeDocumentV3Json> {
-    const next = this.redoStack[this.redoStack.length - 1];
-    if (!next) return this.document;
-    await invoke<void>('validate_native_document_v3', { document: next });
-    this.redoStack.pop();
-    this.undoStack.push(cloneDocument(this.current));
-    this.current = cloneDocument(next);
-    return this.document;
+  redo(): Promise<NativeDocumentV3Json> {
+    return this.enqueue(async () => {
+      const next = this.redoStack[this.redoStack.length - 1];
+      if (!next) return this.document;
+      await invoke<void>('validate_native_document_v3', { document: next });
+      this.redoStack.pop();
+      this.undoStack.push(cloneDocument(this.current));
+      this.current = cloneDocument(next);
+      return this.document;
+    });
   }
 
-  async replace(document: NativeDocumentV3Json): Promise<NativeDocumentV3Json> {
-    await invoke<void>('validate_native_document_v3', { document });
-    this.current = cloneDocument(document);
-    this.undoStack = [];
-    this.redoStack = [];
-    return this.document;
+  replace(document: NativeDocumentV3Json): Promise<NativeDocumentV3Json> {
+    return this.enqueue(async () => {
+      await invoke<void>('validate_native_document_v3', { document });
+      this.current = cloneDocument(document);
+      this.undoStack = [];
+      this.redoStack = [];
+      return this.document;
+    });
   }
 }
