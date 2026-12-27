@@ -63,16 +63,22 @@ describe('YGS3 native document schema compatibility', () => {
 
   it('preserves artboard and canvas guides in the native model and roundtrip', () => {
     const document = createDocument('Guide migration');
+    document.units = 'mm';
+    document.resolutionDpi = 240;
     document.guides = [
       { id: 'guide-v', axis: 'x', position: 125, locked: true, visible: false, color: '#ff0000', artboardId: document.artboards[0].id, scope: 'artboard' },
       { id: 'guide-h', axis: 'y', position: 240, locked: false, visible: true, scope: 'canvas' },
     ];
     const native = ygs2ToNativeDocumentV3(document);
+    expect(native.units).toBe('mm');
+    expect(native.resolution_dpi).toBe(240);
     expect(native.guides).toHaveLength(2);
     expect(native.guides?.[0]).toMatchObject({ axis: 'x', position: 125, locked: true, visible: false, artboard_id: document.artboards[0].id, scope: 'artboard' });
     expect(native.guides?.[1]).toMatchObject({ axis: 'y', position: 240, scope: 'canvas' });
     const restored = nativeDocumentV3ToYgs2(native);
     expect(restored.guides).toEqual(document.guides);
+    expect(restored.units).toBe('mm');
+    expect(restored.resolutionDpi).toBe(240);
     expect(auditYgs2DocumentForV3Migration(document).blockers.some(item => item.includes('参考线'))).toBe(false);
   });
 
