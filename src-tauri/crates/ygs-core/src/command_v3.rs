@@ -1,9 +1,10 @@
 use crate::{
-    NativeDocumentV3, NativeObjectKind, NativePath, PathNode, Transform, Fill,
+    NativeDocumentV3, NativeObjectKind, PathNode, Transform, Fill,
 };
 use std::fmt;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "command", rename_all = "snake_case")]
 pub enum EditCommandV3 {
     RenameObject { object_id: String, name: String },
     SetObjectVisibility { object_id: String, visible: bool },
