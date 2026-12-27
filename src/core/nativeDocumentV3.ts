@@ -133,22 +133,92 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
   return { blockers: [...blockers], canBecomeCanonical: blockers.size === 0 };
 }
 
+const colorValueToV3 = (value: Color | null): V3Color | null => {
+  const fill = colorToV3(value);
+  return fill.type === 'solid' ? fill.color : null;
+};
+
+const legacyGradientToV3 = (gradient: NonNullable<VectorObject['gradient']>): V3Gradient => {
+  const radians = (gradient.angle ?? 0) * Math.PI / 180;
+  const dx = Math.cos(radians) * 0.5;
+  const dy = Math.sin(radians) * 0.5;
+  const startColor = colorValueToV3(gradient.startColor);
+  const endColor = colorValueToV3(gradient.endColor);
+  if (!startColor || !endColor) throw new Error('YGS2 渐变包含无法映射的颜色');
+  return {
+    type: 'linear',
+    start: { x: 0.5 - dx, y: 0.5 - dy },
+    end: { x: 0.5 + dx, y: 0.5 + dy },
+    stops: [
+      { offset: 0, color: startColor, opacity: 1 },
+      { offset: 1, color: endColor, opacity: 1 },
+    ],
+    spread: 'pad',
+  };
+};
+
+const paintToV3 = (color: Color | null, gradient?: VectorObject['gradient']): V3Fill => {
+  if (gradient) return { type: 'gradient', gradient: legacyGradientToV3(gradient) };
+  return colorToV3(color);
+};
+
+const v3FillToLegacy = (fill: V3Fill | null): { color: Color | null; gradient: VectorObject['gradient'] } => {
+  if (!fill || fill.type === 'none') return { color: null, gradient: null };
+  if (fill.type === 'solid') return { color: v3ColorToCss(fill), gradient: null };
+  if (fill.type === 'gradient' && fill.gradient.type === 'linear' && fill.gradient.stops.length === 2) {
+    const [first, last] = fill.gradient.stops;
+    const startColor = v3ColorToCss({ type: 'solid', color: first.color });
+    const endColor = v3ColorToCss({ type: 'solid', color: last.color });
+    if (startColor && endColor) {
+      const dx = fill.gradient.end.x - fill.gradient.start.x;
+      const dy = fill.gradient.end.y - fill.gradient.start.y;
+      return {
+        color: null,
+        gradient: { startColor, endColor, angle: Math.atan2(dy, dx) * 180 / Math.PI },
+      };
+    }
+  }
+  throw new Error('该 YGS3 填充类型无法无损映射到当前 YGS2 画布模型');
+};
+
+const parseDashArray = (value: string | null | undefined): number[] => {
+  if (!value || value.trim().toLowerCase() === 'none') return [];
+  const parts = value.trim().split(/[\\s,]+/).filter(Boolean).map(Number);
+  if (parts.some(part => !Number.isFinite(part) || part < 0)) {
+    throw new Error(`无效的描边虚线参数：${value}`);
+  }
+  return parts;
+};
+
 /** Maps a validated YGS2 application document into the Rust-compatible YGS3 JSON schema. */
 export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
   const objects = Object.values(doc.objects).map((object): NativeDocumentV3Json['objects'][number] => {
+    const vector = object.kind === 'image' ? null : object as VectorObject;
     const base = {
-      id: object.id, name: object.id, layer_id: object.layerId,
+      id: object.id,
+      name: object.name,
+      layer_id: object.layerId,
       transform: { matrix: [...object.transform] as [number, number, number, number, number, number], opacity: object.opacity },
-      fill: 'fill' in object ? colorToV3(object.fill) : null,
-      stroke: { paint: 'stroke' in object ? colorToV3(object.stroke) : { type: 'none' } as V3Fill,
-        width: 'strokeWidth' in object ? object.strokeWidth : 0, line_cap: 'butt', line_join: 'miter', miter_limit: 4, dash_array: [], dash_offset: 0 },
-      clip_path: null, mask: null, blend_mode: 'normal', visible: object.visible, locked: object.locked,
+      fill: vector ? paintToV3(vector.fill, vector.gradient) : null,
+      stroke: {
+        paint: vector ? paintToV3(vector.stroke, vector.strokeGradient) : { type: 'none' } as V3Fill,
+        width: vector?.strokeWidth ?? 0,
+        line_cap: vector?.strokeLinecap ?? 'butt',
+        line_join: vector?.strokeLinejoin ?? 'miter',
+        miter_limit: vector?.strokeMiterlimit ?? 4,
+        dash_array: parseDashArray(vector?.strokeDasharray),
+        dash_offset: 0,
+      },
+      clip_path: null,
+      mask: null,
+      blend_mode: vector?.compositeMode ?? 'normal',
+      visible: object.visible,
+      locked: object.locked,
     };
     if (object.kind === 'image') {
       const image = object as RasterObject;
       return { ...base, geometry: { kind: 'image', asset_id: image.assetId, x: image.x, y: image.y, width: image.width, height: image.height } };
     }
-    const vector = object as VectorObject;
     if (vector.kind === 'path') {
       const path = vector.geometry as VectorPath;
       return { ...base, geometry: { kind: 'path', path: { nodes: path.nodes, segments: path.segments, closed: path.closed, fill_rule: path.fillRule } } };
@@ -175,39 +245,105 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
   });
 
   return {
-    magic: 'YGS3', schema_version: 3, id: doc.id, name: doc.name, color_space: doc.colorMode.toLowerCase(),
-    artboards: doc.artboards.map(a => ({ id: a.id, name: a.name, x: a.x, y: a.y, width: a.width, height: a.height, layer_ids: [...a.layerIds], background: colorToV3(a.background === 'transparent' ? null : a.background)?.type === 'solid' ? (colorToV3(a.background as Color) as Extract<V3Fill, {type:'solid'}>).color : null })),
-    layers: doc.layers.map(l => ({ id: l.id, name: l.name, parent_id: l.parentId, object_ids: [...l.objectIds], visible: l.visible, locked: l.locked, opacity: l.opacity, blend_mode: l.blendMode || 'normal' })),
+    magic: 'YGS3',
+    schema_version: 3,
+    id: doc.id,
+    name: doc.name,
+    color_space: doc.colorMode.toLowerCase(),
+    artboards: doc.artboards.map(a => ({
+      id: a.id, name: a.name, x: a.x, y: a.y, width: a.width, height: a.height,
+      layer_ids: [...a.layerIds],
+      background: a.background === 'transparent' ? null : colorValueToV3(a.background),
+    })),
+    layers: doc.layers.map(l => ({
+      id: l.id, name: l.name, parent_id: l.parentId, object_ids: [...l.objectIds],
+      visible: l.visible, locked: l.locked, opacity: l.opacity, blend_mode: l.blendMode || 'normal',
+    })),
     objects,
     assets,
-    // Snapshot is an explicit compatibility envelope for YGS2-only fields (guides,
-    // adjustments, print setup, projective transforms, spot inks and metadata).
     source_payloads: { ygs2_json: JSON.stringify(doc) },
   };
-}
+};
 
-/** Restores YGS2-only fields from the compatibility envelope, then overlays editable core fields from YGS3. */
+/** Applies YGS3 edits back to the legacy canvas projection without silently dropping unsupported objects. */
 export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocument {
   if (native.magic !== 'YGS3' || native.schema_version !== 3) throw new Error('不支持的 YGS3 文档版本');
   const snapshot = native.source_payloads?.ygs2_json;
   if (!snapshot) throw new Error('该 YGS3 文档没有 YGS2 兼容快照，不能执行无损回退');
   const restored = JSON.parse(snapshot) as YgsDocument;
-  restored.id = native.id; restored.name = native.name;
+  restored.id = native.id;
+  restored.name = native.name;
+
+  const nativeObjectIds = new Set(native.objects.map(item => item.id));
+  for (const id of Object.keys(restored.objects)) {
+    if (!nativeObjectIds.has(id)) delete restored.objects[id];
+  }
+
   for (const item of native.objects) {
     const original = restored.objects[item.id];
-    if (!original) continue;
-    original.visible = item.visible; original.locked = item.locked; original.opacity = item.transform.opacity;
+    if (!original) {
+      throw new Error(`YGS3 新增对象尚未具备安全的 YGS2 回退映射：${item.id}`);
+    }
+    original.name = item.name;
+    original.layerId = item.layer_id;
+    original.transform = [...item.transform.matrix] as YgsDocument['objects'][string]['transform'];
+    original.visible = item.visible;
+    original.locked = item.locked;
+    original.opacity = item.transform.opacity;
+
     if (item.geometry.kind === 'path' && original.kind === 'path') {
       const path = item.geometry.path;
       original.geometry = { nodes: path.nodes, segments: path.segments, closed: path.closed, fillRule: path.fill_rule };
+    } else if (item.geometry.kind === 'rectangle' && original.kind === 'rect') {
+      original.geometry = { x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height };
+    } else if (item.geometry.kind === 'ellipse' && original.kind === 'ellipse') {
+      original.geometry = { x: item.geometry.cx - item.geometry.rx, y: item.geometry.cy - item.geometry.ry, width: item.geometry.rx * 2, height: item.geometry.ry * 2 };
+    } else if (item.geometry.kind === 'image' && original.kind === 'image') {
+      Object.assign(original, { assetId: item.geometry.asset_id, x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height });
+    } else if (item.geometry.kind === 'text' && original.kind === 'text') {
+      const text = item.geometry.data;
+      const geometry = original.geometry as { x: number; y: number; text: string; fontSize: number; fontFamily: string; fontWeight?: string; fontStyle?: string; letterSpacing?: number };
+      Object.assign(geometry, { text: text.text, fontFamily: text.font_family, fontSize: text.font_size, fontWeight: text.font_weight, fontStyle: text.font_style, letterSpacing: text.letter_spacing });
+    } else {
+      throw new Error(`YGS3 对象类型与 YGS2 兼容对象不一致：${item.id}`);
     }
-    else if (item.geometry.kind === 'rectangle' && original.kind === 'rect') original.geometry = { x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height };
-    else if (item.geometry.kind === 'ellipse' && original.kind === 'ellipse') original.geometry = { x: item.geometry.cx - item.geometry.rx, y: item.geometry.cy - item.geometry.ry, width: item.geometry.rx * 2, height: item.geometry.ry * 2 };
-    else if (item.geometry.kind === 'image' && original.kind === 'image') Object.assign(original, { assetId: item.geometry.asset_id, x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height });
+
     if (original.kind !== 'image') {
       const vector = original as VectorObject;
-      vector.fill = v3ColorToCss(item.fill); vector.stroke = v3ColorToCss(item.stroke.paint); vector.strokeWidth = item.stroke.width;
+      const fill = v3FillToLegacy(item.fill);
+      const stroke = v3FillToLegacy(item.stroke.paint);
+      vector.fill = fill.color;
+      vector.gradient = fill.gradient;
+      vector.stroke = stroke.color;
+      vector.strokeGradient = stroke.gradient;
+      vector.strokeWidth = item.stroke.width;
+      vector.strokeLinecap = item.stroke.line_cap as VectorObject['strokeLinecap'];
+      vector.strokeLinejoin = item.stroke.line_join as VectorObject['strokeLinejoin'];
+      vector.strokeMiterlimit = item.stroke.miter_limit;
+      vector.strokeDasharray = item.stroke.dash_array.length ? item.stroke.dash_array.join(' ') : null;
+      vector.compositeMode = item.blend_mode as VectorObject['compositeMode'];
     }
+  }
+
+  for (const layer of native.layers) {
+    const original = restored.layers.find(item => item.id === layer.id);
+    if (!original) throw new Error(`YGS3 新增图层尚未具备安全的 YGS2 回退映射：${layer.id}`);
+    original.name = layer.name;
+    original.parentId = layer.parent_id;
+    original.objectIds = [...layer.object_ids];
+    original.visible = layer.visible;
+    original.locked = layer.locked;
+    original.opacity = layer.opacity;
+    original.blendMode = layer.blend_mode;
+  }
+  for (const artboard of native.artboards) {
+    const original = restored.artboards.find(item => item.id === artboard.id);
+    if (!original) throw new Error(`YGS3 新增画板尚未具备安全的 YGS2 回退映射：${artboard.id}`);
+    Object.assign(original, {
+      name: artboard.name, x: artboard.x, y: artboard.y, width: artboard.width, height: artboard.height,
+      layerIds: [...artboard.layer_ids],
+      background: artboard.background ? v3ColorToCss({ type: 'solid', color: artboard.background }) ?? 'transparent' : 'transparent',
+    });
   }
   return restored;
 }
