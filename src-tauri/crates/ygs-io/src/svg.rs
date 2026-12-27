@@ -88,6 +88,7 @@ fn color(value: &str) -> Option<ColorValue> {
     let value = value.trim();
     if value.eq_ignore_ascii_case("none") { return None; }
     let hex = value.strip_prefix('#')?;
+    if !hex.is_ascii() { return None; }
     let (r, g, b) = match hex.len() {
         3 => (u8::from_str_radix(&hex[0..1].repeat(2),16).ok()?,u8::from_str_radix(&hex[1..2].repeat(2),16).ok()?,u8::from_str_radix(&hex[2..3].repeat(2),16).ok()?),
         6 => (u8::from_str_radix(&hex[0..2],16).ok()?,u8::from_str_radix(&hex[2..4],16).ok()?,u8::from_str_radix(&hex[4..6],16).ok()?),
@@ -125,6 +126,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
             warnings.push(format!("SVG 元素 <{tag}> 含 transform/clip/mask 效果；本阶段未完整保留该效果。"));
         }
         let fill_value = style.get("fill").map(String::as_str).unwrap_or("#000000");
+        if fill_value.starts_with("url(") { warnings.push(format!("SVG 元素 <{tag}> 使用渐变或图案填充；本阶段尚未转换该填充。")); }
         let fill = color(fill_value).map(|color| Fill::Solid { color });
         let stroke_color = style.get("stroke").and_then(|s| color(s));
         let stroke_width = style.get("stroke-width").and_then(|s| s.parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(1.0);
@@ -157,7 +159,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
                 let text = child.descendants().filter(Node::is_text).filter_map(|n| n.text()).collect::<String>();
                 if text.is_empty() { continue; }
                 NativeObjectKind::Text { data: TextData { text, font_family:style.get("font-family").cloned().unwrap_or_else(||"Arial".into()),
-                    font_size:style.get("font-size").and_then(|s|s.parse().ok()).unwrap_or(16.0),
+                    font_size:style.get("font-size").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite() && *v>0.0).unwrap_or(16.0),
                     font_weight:style.get("font-weight").cloned().unwrap_or_default(),
                     font_style:style.get("font-style").cloned().unwrap_or_default(), letter_spacing:0.0,
                     line_height:0.0, text_path_id:None, outlined:false } }
