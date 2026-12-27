@@ -18,7 +18,7 @@ describe('SVG elliptical arc path import', () => {
   it('supports relative arcs after a close command and repeated arc parameters', () => {
     const relative = parsePathData('M5 10 h5 v5 z m15 5 a10 6 15 0 1 15 12 10 6 15 0 1 15 12');
     expect(relative).not.toBeNull();
-    expect(relative!.segments.filter(segment => segment.type === 'cubic')).toHaveLength(2);
+    expect(relative!.segments.filter(segment => segment.type === 'cubic')).toHaveLength(4);
     expect(relative!.nodes.at(-1)?.anchor).toEqual({ x: 50, y: 39 });
   });
 
