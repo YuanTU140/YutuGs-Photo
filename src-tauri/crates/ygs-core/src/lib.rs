@@ -5,6 +5,17 @@
 mod command;
 mod document;
 
+//! Versioned native vector document schema. The legacy Document remains available
+//! for compatibility while new importers target NativeDocumentV3.
+
+mod document_v3;
+pub use document_v3::{
+    NativeDocumentV3, NativeArtboard, NativeLayer, NativeObject, NativeObjectKind,
+    NativePath, PathNode, PathSegment, Point, Matrix, Fill, Stroke, Gradient,
+    GradientStop, Color, ColorValue, GroupData, ClipPath, Mask, NativeAsset,
+    NativeAssetKind, TextData, Transform, BlendMode, FillRule, NodeKind,
+};
+
 pub use command::{EditError, EditorSession, EditCommand};
 pub use document::{
     Artboard, Bounds, ColorSpace, Document, DocumentError, GraphicObject,
