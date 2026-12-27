@@ -111,7 +111,6 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
   }
 
   for (const object of Object.values(doc.objects)) {
-    if (object.name !== object.id) blockers.add(`对象名称尚未映射到 YGS3：${object.id}`);
     if (object.projectiveTransform) blockers.add(`透视变换尚未映射到 YGS3：${object.id}`);
     if (object.kind === 'image') {
       const asset = doc.assets[object.assetId];
@@ -121,13 +120,8 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
     const colorNeedsMapping = (value: Color | null | undefined) =>
       Boolean(value && value !== 'none' && colorToV3(value).type === 'none');
     if (colorNeedsMapping(object.fill) || colorNeedsMapping(object.stroke)) blockers.add(`非十六进制颜色尚未映射到 YGS3：${object.id}`);
-    if (object.gradient || object.strokeGradient) blockers.add(`渐变扩展属性尚未完整映射到 YGS3：${object.id}`);
     if (object.filter) blockers.add(`滤镜属性尚未映射到 YGS3：${object.id}`);
-    if (object.compositeMode && object.compositeMode !== 'normal') blockers.add(`对象合成模式尚未映射到 YGS3：${object.id}`);
     if (object.spotInkId) blockers.add(`对象专色引用尚未映射到 YGS3：${object.id}`);
-    if (object.strokeLinecap || object.strokeLinejoin || object.strokeDasharray || object.strokeMiterlimit !== undefined) {
-      blockers.add(`描边端点/连接/虚线/斜接属性尚未完整映射到 YGS3：${object.id}`);
-    }
   }
 
   return { blockers: [...blockers], canBecomeCanonical: blockers.size === 0 };
