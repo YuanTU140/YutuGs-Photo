@@ -3,6 +3,7 @@
 //! TypeScript-owned state to a Rust-owned document model incrementally.
 
 mod command;
+mod command_v3;
 mod document;
 
 // Versioned native vector document schema. The legacy Document remains available
@@ -19,6 +20,7 @@ pub use document_v3::{
 
 pub use migration::{migrate_legacy_document, MigrationResult, MigrationWarning};
 pub use command::{EditError, EditorSession, EditCommand};
+pub use command_v3::{EditCommandV3, EditErrorV3, EditorSessionV3};
 pub use document::{
     Artboard, Bounds, ColorSpace, Document, DocumentError, GraphicObject,
     GraphicObjectKind, Layer, LayerKind, MediaAsset,
