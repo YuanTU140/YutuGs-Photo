@@ -28,7 +28,7 @@ function parsePathData(data: string): VectorPath | null {
       else if(u==='H'||u==='V'){const v=read(),p={x:u==='H'?(rel?current.x+v:v):current.x,y:u==='V'?(rel?current.y+v:v):current.y},n=add(p);segments.push({type:'line',to:n});current=p;previous=n;lastCubic=null;lastQuad=null;}
       else if(u==='C'){const c1=point(read(),read(),rel),c2=point(read(),read(),rel),end=point(read(),read(),rel);if(previous<0)return null;nodes[previous].outHandle=c1;const n=add(end);nodes[n].inHandle=c2;segments.push({type:'cubic',from:previous,to:n});current=end;previous=n;lastCubic=c2;lastQuad=null;}
       else if(u==='S'){const c1=lastCubic?{x:2*current.x-lastCubic.x,y:2*current.y-lastCubic.y}:{...current},c2=point(read(),read(),rel),end=point(read(),read(),rel);if(previous<0)return null;nodes[previous].outHandle=c1;const n=add(end);nodes[n].inHandle=c2;segments.push({type:'cubic',from:previous,to:n});current=end;previous=n;lastCubic=c2;lastQuad=null;}
-      else if(u==='Q'){const control=point(read(),read(),rel),end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control});current=end;previous=n;lastQuad=control;lastCubic=null;}
+      else if(u==='Q'){const controlPoint:{x:number;y:number}=point(read(),read(),rel);const end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control:controlPoint});current=end;previous=n;lastQuad=controlPoint;lastCubic=null;}
       else if(u==='T'){const control=lastQuad?{x:2*current.x-lastQuad.x,y:2*current.y-lastQuad.y}:{...current},end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control});current=end;previous=n;lastQuad=control;lastCubic=null;}
       else return null;
     }
@@ -49,10 +49,6 @@ export function importSvgText(source: string, filename: string) {
   const layer = doc.layers[0];
   const warnings: string[] = [];
   if (root.querySelector('style')) warnings.push('检测到嵌入式 CSS 样式表；本次导入解析 presentation attributes 和内联 style，复杂选择器仍需转换。');
-  const add = (element: Element, kind: VectorObject['kind'], geometry: VectorObject['geometry'], fill: string | null, stroke: string | null, strokeWidth: number) => {
-    const object: EditorObject = { id: createId('object'), name: `${kind} ${layer.objectIds.length + 1}`, kind, geometry, transform: identityMatrix(), opacity: Math.max(0, Math.min(1, number(element.getAttribute('opacity'), 1))), visible: style(element, 'display', 'inline') !== 'none', locked: false, layerId: layer.id, fill, stroke, strokeWidth } as VectorObject;
-    doc.objects[object.id] = object; layer.objectIds.push(object.id);
-  };
   const multiply = (a: number[], b: number[]): [number,number,number,number,number,number] => [a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
   const parseTransform = (value: string | null): [number,number,number,number,number,number] => {
     let result: number[] = [1,0,0,1,0,0]; if (!value) return result as [number,number,number,number,number,number];
@@ -83,7 +79,7 @@ export function importSvgText(source: string, filename: string) {
     if((attrs.fill??'').startsWith('url(')||element.hasAttribute('mask')||element.hasAttribute('clip-path'))warnings.push(`SVG ${tag} 使用渐变/图案/蒙版/裁切引用，当前对象模型尚不能无损承载该效果。`);
     const addObject=(kind:VectorObject['kind'],geometry:VectorObject['geometry'])=>{
       const object: EditorObject={id:createId('object'),name:element.getAttribute('id')||`${kind} ${layer.objectIds.length+1}`,kind,geometry,transform:matrix as import('../core/model').Matrix,opacity:opacity*number(attrs['fill-opacity'],1),visible:true,locked:false,layerId:layer.id,fill,stroke,strokeWidth} as VectorObject;
-      if(kind!=='image'){const v=object as VectorObject;v.strokeLinecap=(attrs['stroke-linecap'] as VectorObject['strokeLinecap'])||'butt';v.strokeLinejoin=(attrs['stroke-linejoin'] as VectorObject['strokeLinejoin'])||'miter';v.strokeDasharray=attrs['stroke-dasharray']&&attrs['stroke-dasharray']!=='none'?attrs['stroke-dasharray']:null;}
+      object.strokeLinecap=(attrs['stroke-linecap'] as VectorObject['strokeLinecap'])||'butt';object.strokeLinejoin=(attrs['stroke-linejoin'] as VectorObject['strokeLinejoin'])||'miter';object.strokeDasharray=attrs['stroke-dasharray']&&attrs['stroke-dasharray']!=='none'?attrs['stroke-dasharray']:null;
       doc.objects[object.id]=object;layer.objectIds.push(object.id);
     };
     if(tag==='rect'){const x=number(element.getAttribute('x')),y=number(element.getAttribute('y')),w=number(element.getAttribute('width')),h=number(element.getAttribute('height'));if(w>0&&h>0)addObject('rect',{x,y,width:w,height:h});}
