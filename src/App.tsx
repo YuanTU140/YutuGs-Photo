@@ -36,7 +36,7 @@ import { packagingTemplates, getTemplateLabel, type BagType } from './lib/packag
 import { booleanPath } from './core/pathBoolean';
 import { findInDocument, replaceInDocument } from './core/findReplace';
 import { snapPointToGuides } from './core/guides';
-import { DEFAULT_SHORTCUTS, eventToShortcut, findShortcutConflicts, type ShortcutAction, type ShortcutBinding } from './core/shortcuts';
+import { DEFAULT_SHORTCUTS, eventToShortcut, findShortcutConflicts, type ShortcutBinding } from './core/shortcuts';
 import { canvasBlob, compositeCanvas, encodeRasterEps, encodeRasterPdf, renderSvgCanvas } from './io/portableFormats';
 import { getNativeEngineInfo } from './nativeBridge';
 
