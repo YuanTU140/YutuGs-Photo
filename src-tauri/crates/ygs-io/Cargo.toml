@@ -1,0 +1,10 @@
+[package]
+name = "ygs-io"
+version = "2.1.0"
+description = "Native vector document import/export adapters for YutuGs"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ygs-core = { path = "../ygs-core" }
+roxmltree = "0.20"
