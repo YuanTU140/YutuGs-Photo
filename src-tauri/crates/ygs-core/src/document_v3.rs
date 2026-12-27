@@ -155,7 +155,7 @@ impl NativeDocumentV3 {
  #[test]fn rejects_bad_node_index(){let mut d=sample();if let NativeObjectKind::Path{path}=&mut d.objects[0].geometry{path.segments.push(PathSegment::Line{to:9})}assert!(d.validate().is_err())}
 
  #[test]fn rejects_layer_parent_cycles(){let mut d=sample();d.layers[0].parent_id=Some("layer".into());assert!(d.validate().unwrap_err().contains("Layer parent cycle"))}
- #[test]fn rejects_group_cycles(){let mut d=sample();d.objects[0].geometry=NativeObjectKind::Group{data:GroupData{child_ids:vec!["path".into()],isolated:false}};assert!(d.validate().unwrap_err().contains("Group cycle"))}
+ #[test]fn rejects_group_cycles(){let mut d=sample();d.objects[0].geometry=NativeObjectKind::Group{data:GroupData{child_ids:vec!["path".into()],isolated:false}};assert!(d.validate().unwrap_err().contains("Group contains itself"))}
  #[test]fn rejects_non_finite_object_transforms(){let mut d=sample();d.objects[0].transform.matrix.0[4]=f64::NAN;assert!(d.validate().unwrap_err().contains("Invalid object transform"))}
  #[test]fn rejects_unindexed_objects(){let mut d=sample();d.layers[0].object_ids.clear();assert!(d.validate().unwrap_err().contains("not indexed by its layer"))}
 }
