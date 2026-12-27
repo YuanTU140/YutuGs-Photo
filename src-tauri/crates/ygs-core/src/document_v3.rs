@@ -178,4 +178,6 @@ impl NativeDocumentV3 {
  #[test]fn rejects_group_cycles(){let mut d=sample();d.objects[0].geometry=NativeObjectKind::Group{data:GroupData{child_ids:vec!["path".into()],isolated:false}};assert!(d.validate().unwrap_err().contains("Group contains itself"))}
  #[test]fn rejects_non_finite_object_transforms(){let mut d=sample();d.objects[0].transform.matrix.0[4]=f64::NAN;assert!(d.validate().unwrap_err().contains("Invalid object transform"))}
  #[test]fn rejects_unindexed_objects(){let mut d=sample();d.layers[0].object_ids.clear();assert!(d.validate().unwrap_err().contains("not indexed by its layer"))}
+ #[test]fn rejects_non_finite_gradient_coordinates(){let mut d=sample();d.objects[0].fill=Some(Fill::Gradient{gradient:Gradient::Linear{start:Point{x:f64::NAN,y:0.0},end:Point{x:100.0,y:100.0},stops:vec![GradientStop{offset:0.0,color:ColorValue::Rgb{r:0,g:0,b:0,a:1.0},opacity:1.0}],spread:"pad".into()}});assert!(d.validate().unwrap_err().contains("Invalid stroke geometry"))}
+ #[test]fn rejects_invalid_gradient_stop_alpha(){let mut d=sample();d.objects[0].stroke.paint=Fill::Solid{color:ColorValue::Gray{value:0.5,a:1.5}};assert!(d.validate().unwrap_err().contains("Invalid stroke geometry"))}
 }
