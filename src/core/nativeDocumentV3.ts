@@ -82,6 +82,57 @@ const v3ColorToCss = (fill: V3Fill | null): Color | null => {
   return a >= 1 ? `#${hex}` : `#${hex}${Math.round(a * 255).toString(16).padStart(2, '0')}`;
 };
 
+/**
+ * Audits data that the current bridge cannot represent as first-class YGS3 fields.
+ * This is deliberately conservative: a document with blockers must not be switched
+ * to YGS3 as its sole source of truth yet.
+ */
+export type Ygs3MigrationAudit = {
+  blockers: string[];
+  canBecomeCanonical: boolean;
+};
+
+export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3MigrationAudit {
+  const blockers = new Set<string>();
+  if (doc.colorMode !== 'RGB') blockers.add('文档色彩模式尚未完整映射到 YGS3 原生色彩管理');
+  if (doc.colorManagement) blockers.add('色彩管理配置仍只保存在 YGS2 兼容快照');
+  if (doc.documentSetup) blockers.add('新建文档/印前设置仍只保存在 YGS2 兼容快照');
+  if (doc.packaging) blockers.add('包装尺寸与工艺参数仍只保存在 YGS2 兼容快照');
+  if (doc.guides?.length) blockers.add('参考线尚未纳入 YGS3 原生文档模型');
+  if (doc.spotInks?.length) blockers.add('专色表尚未纳入 YGS3 原生文档模型');
+  if (doc.sourceFiles?.length) blockers.add('原始源文件附件尚未纳入 YGS3 原生资源模型');
+  if (Object.values(doc.adjustments).some(items => items.length > 0)) blockers.add('调整图层参数尚未纳入 YGS3 原生文档模型');
+
+  const supportedBlendModes = new Set(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'difference', 'erase']);
+  for (const layer of doc.layers) {
+    if (layer.kind !== 'vector' && layer.kind !== 'group') blockers.add(`图层类型“${layer.kind}”尚未映射到 YGS3：${layer.id}`);
+    if (layer.fillOpacity !== undefined) blockers.add(`图层填充不透明度尚未映射到 YGS3：${layer.id}`);
+    if (!supportedBlendModes.has(layer.blendMode.toLowerCase())) blockers.add(`图层混合模式尚未映射到 YGS3：${layer.id}`);
+  }
+
+  for (const object of Object.values(doc.objects)) {
+    if (object.name !== object.id) blockers.add(`对象名称尚未映射到 YGS3：${object.id}`);
+    if (object.projectiveTransform) blockers.add(`透视变换尚未映射到 YGS3：${object.id}`);
+    if (object.kind === 'image') {
+      const asset = doc.assets[object.assetId];
+      if (!asset) blockers.add(`图像资源引用缺失：${object.id}`);
+      continue;
+    }
+    const colorNeedsMapping = (value: Color | null | undefined) =>
+      Boolean(value && value !== 'none' && colorToV3(value).type === 'none');
+    if (colorNeedsMapping(object.fill) || colorNeedsMapping(object.stroke)) blockers.add(`非十六进制颜色尚未映射到 YGS3：${object.id}`);
+    if (object.gradient || object.strokeGradient) blockers.add(`渐变扩展属性尚未完整映射到 YGS3：${object.id}`);
+    if (object.filter) blockers.add(`滤镜属性尚未映射到 YGS3：${object.id}`);
+    if (object.compositeMode && object.compositeMode !== 'normal') blockers.add(`对象合成模式尚未映射到 YGS3：${object.id}`);
+    if (object.spotInkId) blockers.add(`对象专色引用尚未映射到 YGS3：${object.id}`);
+    if (object.strokeLinecap || object.strokeLinejoin || object.strokeDasharray || object.strokeMiterlimit !== undefined) {
+      blockers.add(`描边端点/连接/虚线/斜接属性尚未完整映射到 YGS3：${object.id}`);
+    }
+  }
+
+  return { blockers: [...blockers], canBecomeCanonical: blockers.size === 0 };
+}
+
 /** Maps a validated YGS2 application document into the Rust-compatible YGS3 JSON schema. */
 export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
   const objects = Object.values(doc.objects).map((object): NativeDocumentV3Json['objects'][number] => {
