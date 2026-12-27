@@ -50,7 +50,10 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
     let mut warnings = Vec::new();
     let mut next_id = 0usize;
     let (clips, masks) = parse_clip_and_mask_definitions(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings);
-    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients, &clips, &masks, [1.0,0.0,0.0,1.0,0.0,0.0], 1.0, styles(root));
+    let mut root_styles = styles(root);
+    let root_opacity = root_styles.remove("opacity").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
+    let root_matrix = root.attribute("transform").map(parse_transform).unwrap_or([1.0,0.0,0.0,1.0,0.0,0.0]);
+    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients, &clips, &masks, root_matrix, root_opacity, root_styles);
     if objects.is_empty() { warnings.push("SVG 中没有识别到可编辑的基础图形对象。".into()); }
     let document = NativeDocumentV3 {
         magic: "YGS3".into(), schema_version: 3, id: doc_id,
@@ -199,7 +202,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         let id = format!("svg-object-{next_id}");
         let name = child.attribute("id").map(str::to_string).unwrap_or_else(|| format!("{tag} {next_id}"));
         let style_opacity = style.get("opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
-        let opacity = (inherited_opacity * style_opacity).clamp(0.0,1.0);
+        let opacity = (parent_opacity * style_opacity).clamp(0.0,1.0);
         objects.push(NativeObject { id:id.clone(), name, layer_id:layer_id.into(), transform:Transform{matrix:Matrix(matrix),opacity},
             geometry, fill, stroke, clip_path:clip_ref.map(|object_id|ClipPath{object_id,inverted:false}), mask:mask_ref.map(|(object_id,luminance)|Mask{object_id,luminance}), blend_mode:BlendMode::Normal, visible:true, locked:false });
         object_ids.push(id);
