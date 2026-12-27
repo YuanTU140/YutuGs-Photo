@@ -142,7 +142,7 @@ impl NativeDocumentV3 {
    visiting.remove(id);visited.insert(id.to_owned());Ok(())
   }
   let mut visiting=HashSet::new();let mut visited=HashSet::new();
-  for object in &self.objects {if matches!(object.geometry,NativeObjectKind::Group{..}){visit_group(&object.id,&self.objects,&mut visiting,&mut visited)?;}}
+  for object in &self.objects {if matches!(&object.geometry,NativeObjectKind::Group{..}){visit_group(&object.id,&self.objects,&mut visiting,&mut visited)?;}}
   for o in &self.objects{if !lids.contains(o.layer_id.as_str()){return Err(format!("Missing owner layer: {}",o.layer_id))}if let Some(c)=&o.clip_path{if !oids.contains(c.object_id.as_str()){return Err(format!("Missing clip object: {}",c.object_id))}}if let Some(m)=&o.mask{if !oids.contains(m.object_id.as_str()){return Err(format!("Missing mask object: {}",m.object_id))}}match &o.geometry{NativeObjectKind::Image{asset_id,..}=>if !aids.contains(asset_id.as_str()){return Err(format!("Missing image asset: {asset_id}"))},NativeObjectKind::Group{data}=>{for id in &data.child_ids{if !oids.contains(id.as_str()){return Err(format!("Missing group child: {id}"))}}},NativeObjectKind::SymbolInstance{symbol_id}=>if !aids.contains(symbol_id.as_str()){return Err(format!("Missing symbol: {symbol_id}"))},NativeObjectKind::Path{path}=>for s in &path.segments{let ix:Vec<usize>=match s{PathSegment::Move{to}|PathSegment::Line{to}|PathSegment::Quadratic{to,..}=>vec![*to],PathSegment::Cubic{from,to}=>vec![*from,*to]};if ix.iter().any(|i|*i>=path.nodes.len()){return Err(format!("Invalid path node: {}",o.id))}},NativeObjectKind::Text{data}=>if !data.font_size.is_finite()||data.font_size<=0.0{return Err(format!("Invalid font size: {}",o.id))},_=>{}}}
   Ok(())
  }
