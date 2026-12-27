@@ -10,6 +10,8 @@ describe('YGS3 native document schema compatibility', () => {
     layer.visible = false;
     layer.opacity = 0.65;
     layer.blendMode = 'multiply';
+    layer.kind = 'group';
+    layer.fillOpacity = 0.75;
     const object: VectorObject = {
       id: 'styled-rect',
       name: 'Brand panel',
@@ -41,6 +43,7 @@ describe('YGS3 native document schema compatibility', () => {
     expect(native.objects[0].stroke.line_join).toBe('bevel');
     expect(native.objects[0].stroke.dash_array).toEqual([4, 2]);
     expect(native.objects[0].blend_mode).toBe('erase');
+    expect(native.layers[0]).toMatchObject({ kind: 'group', fill_opacity: 0.75 });
 
     const restored = nativeDocumentV3ToYgs2(native);
     const restoredObject = restored.objects[object.id] as VectorObject;
@@ -54,7 +57,7 @@ describe('YGS3 native document schema compatibility', () => {
     expect(restoredObject.strokeDasharray).toBe('4 2');
     expect(restoredObject.strokeMiterlimit).toBe(7);
     expect(restoredObject.compositeMode).toBe('erase');
-    expect(restored.layers[0]).toMatchObject({ name: 'Artwork', visible: false, opacity: 0.65, blendMode: 'multiply' });
+    expect(restored.layers[0]).toMatchObject({ name: 'Artwork', visible: false, opacity: 0.65, blendMode: 'multiply', kind: 'group', fillOpacity: 0.75 });
   });
 
   it('rejects reverse conversion when a new YGS3 object has no legacy representation', () => {
