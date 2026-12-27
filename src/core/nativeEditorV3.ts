@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { NativeDocumentV3Json, V3Fill, V3PathNode } from './nativeDocumentV3';
+import type { NativeDocumentV3Json, V3Color, V3Fill, V3PathNode } from './nativeDocumentV3';
 
 export type NativeEditCommandV3 =
   | { command: 'rename_object'; object_id: string; name: string }
@@ -15,7 +15,14 @@ export type NativeEditCommandV3 =
   | { command: 'set_layer_visibility'; layer_id: string; visible: boolean }
   | { command: 'set_layer_opacity'; layer_id: string; opacity: number }
   | { command: 'rename_layer'; layer_id: string; name: string }
-  | { command: 'move_object_to_layer'; object_id: string; target_layer_id: string; target_index: number };
+  | { command: 'move_object_to_layer'; object_id: string; target_layer_id: string; target_index: number }
+  | { command: 'add_guide'; guide: NonNullable<NativeDocumentV3Json['guides']>[number] }
+  | { command: 'move_guide'; guide_id: string; position: number }
+  | { command: 'set_guide_locked'; guide_id: string; locked: boolean }
+  | { command: 'set_guide_visibility'; guide_id: string; visible: boolean }
+  | { command: 'set_guide_color'; guide_id: string; color: V3Color | null }
+  | { command: 'delete_guide'; guide_id: string }
+  | { command: 'clear_guides' };
 
 const cloneDocument = (document: NativeDocumentV3Json): NativeDocumentV3Json =>
   JSON.parse(JSON.stringify(document)) as NativeDocumentV3Json;
