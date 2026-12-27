@@ -71,7 +71,6 @@ pub enum NativeAssetKind { Image, EmbeddedFont, Pattern, Symbol, IccProfile, Oth
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NativeAsset { pub id:String,pub mime_type:String,pub kind:NativeAssetKind,#[serde(default)] pub data:Vec<u8>,#[serde(default)] pub external_uri:Option<String>,#[serde(default)] pub content_hash:Option<String> }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NativeGuide {
  pub id:String,
  pub axis:String,
