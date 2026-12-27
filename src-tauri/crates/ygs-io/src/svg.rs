@@ -104,7 +104,7 @@ fn color(value: &str) -> Option<ColorValue> {
 
 fn styles(node: Node<'_, '_>) -> HashMap<String, String> {
     let mut result = HashMap::new();
-    for key in ["fill", "stroke", "stroke-width", "opacity", "fill-opacity", "stroke-opacity", "font-family", "font-size", "font-weight", "font-style"] {
+    for key in ["fill", "stroke", "stroke-width", "opacity", "fill-opacity", "stroke-opacity", "font-family", "font-size", "font-weight", "font-style", "fill-rule", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset"] {
         if let Some(value) = node.attribute(key) { result.insert(key.to_string(), value.to_string()); }
     }
     if let Some(style) = node.attribute("style") {
@@ -139,10 +139,16 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         let gradient_id = reference_id(fill_value);
         let mut fill = color(fill_value).map(|color| Fill::Solid { color });
         if fill_value.starts_with("url(") && gradient_id.as_ref().and_then(|id| gradients.get(id)).is_none() { warnings.push(format!("SVG 元素 <{tag}> 使用尚未解析的渐变/图案引用：{fill_value}")); }
-        let stroke_color = style.get("stroke").and_then(|s| color(s));
-        let stroke_width = style.get("stroke-width").and_then(|s| s.parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(1.0);
+        let mut stroke_color = style.get("stroke").and_then(|s| color(s));
+        let stroke_opacity = style.get("stroke-opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
+        if let Some(ColorValue::Rgb{a,..})=stroke_color.as_mut(){*a*=stroke_opacity;}
+        let stroke_width = style.get("stroke-width").and_then(|s|s.trim_end_matches("px").parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(1.0);
+        let dash_array=style.get("stroke-dasharray").filter(|v|v.as_str()!="none").map(|v|v.split(|c:char|c==','||c.is_ascii_whitespace()).filter(|s|!s.is_empty()).filter_map(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()&&*v>=0.0).collect()).unwrap_or_default();
         let stroke = Stroke { paint: stroke_color.map(|color| Fill::Solid { color }).unwrap_or(Fill::None),
-            width: stroke_width, ..Stroke::default() };
+            width: stroke_width, line_cap:style.get("stroke-linecap").cloned().unwrap_or_else(||"butt".into()),
+            line_join:style.get("stroke-linejoin").cloned().unwrap_or_else(||"miter".into()),
+            miter_limit:style.get("stroke-miterlimit").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()&&*v>=0.0).unwrap_or(4.0),
+            dash_array,dash_offset:style.get("stroke-dashoffset").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(0.0) };
         let geometry = match tag {
             "rect" => {
                 let w = number(child,"width",0.0); let h = number(child,"height",0.0);
@@ -198,6 +204,8 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         if let Some(gradient) = gradient_id.as_ref().and_then(|id| gradients.get(id)) {
             fill = Some(Fill::Gradient { gradient: gradient_for_geometry(gradient.gradient.clone(), &geometry, gradient.object_bounding_box) });
         }
+        let fill_opacity=style.get("fill-opacity").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
+        if let Some(paint)=fill.as_mut(){apply_fill_opacity(paint,fill_opacity);}
         *next_id += 1;
         let id = format!("svg-object-{next_id}");
         let name = child.attribute("id").map(str::to_string).unwrap_or_else(|| format!("{tag} {next_id}"));
@@ -683,5 +691,20 @@ mod svg_transform_tests{
         let object=&report.document.objects[0];
         assert_eq!(object.transform.matrix.0,[2.0,0.0,0.0,2.0,10.0,20.0]);
         assert!((object.transform.opacity-0.25).abs()<1e-10);
+    }
+}
+
+
+fn apply_fill_opacity(fill:&mut Fill,opacity:f64){
+    let apply_color=|color:&mut ColorValue|{
+        if let ColorValue::Rgb{a,..}=color{*a=(*a*opacity).clamp(0.0,1.0);}
+    };
+    match fill{
+        Fill::Solid{color}=>apply_color(color),
+        Fill::Gradient{gradient}=>match gradient{
+            Gradient::Linear{stops,..}|Gradient::Radial{stops,..}=>for stop in stops{stop.opacity=(stop.opacity*opacity).clamp(0.0,1.0);apply_color(&mut stop.color);},
+            Gradient::Mesh{patches,..}=>for patch in patches{for color in patch{apply_color(color);}},
+        },
+        _=>{}
     }
 }
