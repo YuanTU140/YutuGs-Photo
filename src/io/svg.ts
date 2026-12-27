@@ -1,13 +1,9 @@
-import { createDocument, createId, identityMatrix, type EditorObject, type PathNode, type PathSegment, type VectorObject, type VectorPath } from '../core/model';
+import { createDocument, createId, type EditorObject, type PathNode, type PathSegment, type VectorObject, type VectorPath } from '../core/model';
 import { ygs2ToNativeDocumentV3, type NativeDocumentV3Json } from '../core/nativeDocumentV3';
 
 const number = (value: string | null, fallback = 0) => {
   const parsed = value === null ? NaN : Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : fallback;
-};
-const style = (element: Element, key: string, fallback: string) => {
-  const inline = (element.getAttribute('style') ?? '').split(';').map(part => part.trim()).find(part => part.startsWith(`${key}:`));
-  return inline ? inline.slice(key.length + 1).trim() : element.getAttribute(key) ?? fallback;
 };
 
 function parsePathData(data: string): VectorPath | null {
@@ -29,7 +25,7 @@ function parsePathData(data: string): VectorPath | null {
       else if(u==='C'){const c1=point(read(),read(),rel),c2=point(read(),read(),rel),end=point(read(),read(),rel);if(previous<0)return null;nodes[previous].outHandle=c1;const n=add(end);nodes[n].inHandle=c2;segments.push({type:'cubic',from:previous,to:n});current=end;previous=n;lastCubic=c2;lastQuad=null;}
       else if(u==='S'){const c1=lastCubic?{x:2*current.x-lastCubic.x,y:2*current.y-lastCubic.y}:{...current},c2=point(read(),read(),rel),end=point(read(),read(),rel);if(previous<0)return null;nodes[previous].outHandle=c1;const n=add(end);nodes[n].inHandle=c2;segments.push({type:'cubic',from:previous,to:n});current=end;previous=n;lastCubic=c2;lastQuad=null;}
       else if(u==='Q'){const controlPoint:{x:number;y:number}=point(read(),read(),rel);const end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control:controlPoint});current=end;previous=n;lastQuad=controlPoint;lastCubic=null;}
-      else if(u==='T'){const control=lastQuad?{x:2*current.x-lastQuad.x,y:2*current.y-lastQuad.y}:{...current},end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control});current=end;previous=n;lastQuad=control;lastCubic=null;}
+      else if(u==='T'){const control:{x:number;y:number}=lastQuad?{x:2*current.x-lastQuad.x,y:2*current.y-lastQuad.y}:{...current};const end=point(read(),read(),rel),n=add(end);segments.push({type:'quadratic',to:n,control});current=end;previous=n;lastQuad=control;lastCubic=null;}
       else return null;
     }
   } catch{return null;}
