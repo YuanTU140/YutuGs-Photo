@@ -578,3 +578,41 @@ fn definition_geometry(node:Node<'_,'_>)->Option<NativeObjectKind>{
         _=>None
     }
 }
+
+
+#[cfg(test)]
+mod svg_effect_tests {
+    use super::*;
+
+    #[test]
+    fn imports_linear_and_radial_gradient_fills() {
+        let source = r##"<svg width="200" height="100"><defs>
+          <linearGradient id="linear"><stop offset="0%" stop-color="#ff0000"/><stop offset="100%" stop-color="#0000ff"/></linearGradient>
+          <radialGradient id="radial"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></radialGradient>
+        </defs><rect x="10" y="20" width="100" height="40" fill="url(#linear)"/>
+        <circle cx="150" cy="50" r="20" fill="url(#radial)"/></svg>"##;
+        let report = import_svg(source, ImportOptions::default()).unwrap();
+        assert_eq!(report.imported_objects, 2);
+        assert!(matches!(report.document.objects[0].fill, Some(Fill::Gradient { gradient: Gradient::Linear { .. } })));
+        assert!(matches!(report.document.objects[1].fill, Some(Fill::Gradient { gradient: Gradient::Radial { .. } })));
+        let Some(Fill::Gradient { gradient: Gradient::Linear { start, end, stops, .. } }) = &report.document.objects[0].fill else { panic!("linear gradient expected"); };
+        assert_eq!(*start, Point { x: 10.0, y: 20.0 });
+        assert_eq!(*end, Point { x: 110.0, y: 20.0 });
+        assert_eq!(stops.len(), 2);
+    }
+
+    #[test]
+    fn imports_clip_path_and_mask_references() {
+        let source = r##"<svg width="100" height="100"><defs>
+          <clipPath id="clip"><path d="M0 0 L50 0 L50 50 Z"/></clipPath>
+          <mask id="mask" mask-type="luminance"><rect x="0" y="0" width="50" height="50" fill="#ffffff"/></mask>
+        </defs><rect id="clipped" width="80" height="80" clip-path="url(#clip)"/>
+        <circle id="masked" cx="40" cy="40" r="20" mask="url(#mask)"/></svg>"##;
+        let report = import_svg(source, ImportOptions::default()).unwrap();
+        let clipped = report.document.objects.iter().find(|o| o.name == "clipped").unwrap();
+        let masked = report.document.objects.iter().find(|o| o.name == "masked").unwrap();
+        assert!(clipped.clip_path.is_some());
+        assert!(masked.mask.as_ref().is_some_and(|mask| mask.luminance));
+        assert!(report.document.validate().is_ok());
+    }
+}
