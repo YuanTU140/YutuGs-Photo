@@ -61,6 +61,21 @@ describe('YGS3 native document schema compatibility', () => {
   });
 
 
+  it('preserves artboard and canvas guides in the native model and roundtrip', () => {
+    const document = createDocument('Guide migration');
+    document.guides = [
+      { id: 'guide-v', axis: 'x', position: 125, locked: true, visible: false, color: '#ff0000', artboardId: document.artboards[0].id, scope: 'artboard' },
+      { id: 'guide-h', axis: 'y', position: 240, locked: false, visible: true, scope: 'canvas' },
+    ];
+    const native = ygs2ToNativeDocumentV3(document);
+    expect(native.guides).toHaveLength(2);
+    expect(native.guides?.[0]).toMatchObject({ axis: 'x', position: 125, locked: true, visible: false, artboard_id: document.artboards[0].id, scope: 'artboard' });
+    expect(native.guides?.[1]).toMatchObject({ axis: 'y', position: 240, scope: 'canvas' });
+    const restored = nativeDocumentV3ToYgs2(native);
+    expect(restored.guides).toEqual(document.guides);
+    expect(auditYgs2DocumentForV3Migration(document).blockers.some(item => item.includes('参考线'))).toBe(false);
+  });
+
   it('preserves text baseline coordinates in the native model and roundtrip', () => {
     const document = createDocument('Text coordinates');
     const layer = document.layers[0];
@@ -140,7 +155,6 @@ describe('YGS3 native document schema compatibility', () => {
     expect(audit.canBecomeCanonical).toBe(false);
     expect(audit.blockers).toEqual(expect.arrayContaining([
       expect.stringContaining('透视变换'),
-      expect.stringContaining('参考线'),
       expect.stringContaining('专色表'),
       expect.stringContaining('色彩管理配置'),
     ]));
