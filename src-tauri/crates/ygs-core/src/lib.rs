@@ -5,8 +5,8 @@
 mod command;
 mod document;
 
-//! Versioned native vector document schema. The legacy Document remains available
-//! for compatibility while new importers target NativeDocumentV3.
+// Versioned native vector document schema. The legacy Document remains available
+// for compatibility while new importers target NativeDocumentV3.
 
 mod document_v3;
 pub use document_v3::{
