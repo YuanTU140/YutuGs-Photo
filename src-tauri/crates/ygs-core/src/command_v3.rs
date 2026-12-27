@@ -1,0 +1,220 @@
+use crate::{
+    NativeDocumentV3, NativeObjectKind, NativePath, PathNode, Transform, Fill,
+};
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EditCommandV3 {
+    RenameObject { object_id: String, name: String },
+    SetObjectVisibility { object_id: String, visible: bool },
+    SetObjectLocked { object_id: String, locked: bool },
+    SetObjectTransform { object_id: String, transform: Transform },
+    SetObjectFill { object_id: String, fill: Option<Fill> },
+    SetPathNode { object_id: String, node_index: usize, node: PathNode },
+    SetLayerVisibility { layer_id: String, visible: bool },
+    SetLayerOpacity { layer_id: String, opacity: f64 },
+    RenameLayer { layer_id: String, name: String },
+    MoveObjectToLayer { object_id: String, target_layer_id: String, target_index: usize },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditErrorV3(pub String);
+
+impl fmt::Display for EditErrorV3 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str(&self.0) }
+}
+impl std::error::Error for EditErrorV3 {}
+
+/// Rust-owned YGS3 editing session. Every command is applied to a candidate
+/// document and validated before it becomes visible to the caller. Snapshot
+/// history is intentionally conservative until command-delta history is added.
+pub struct EditorSessionV3 {
+    document: NativeDocumentV3,
+    undo: Vec<NativeDocumentV3>,
+    redo: Vec<NativeDocumentV3>,
+}
+
+impl EditorSessionV3 {
+    pub fn new(document: NativeDocumentV3) -> Result<Self, EditErrorV3> {
+        document.validate().map_err(EditErrorV3)?;
+        Ok(Self { document, undo: Vec::new(), redo: Vec::new() })
+    }
+
+    pub fn document(&self) -> &NativeDocumentV3 { &self.document }
+    pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
+    pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
+
+    pub fn apply(&mut self, command: EditCommandV3) -> Result<(), EditErrorV3> {
+        let mut next = self.document.clone();
+        match command {
+            EditCommandV3::RenameObject { object_id, name } => {
+                if name.trim().is_empty() { return Err(EditErrorV3("对象名称不能为空".into())); }
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                object.name = name;
+            }
+            EditCommandV3::SetObjectVisibility { object_id, visible } => {
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                object.visible = visible;
+            }
+            EditCommandV3::SetObjectLocked { object_id, locked } => {
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                object.locked = locked;
+            }
+            EditCommandV3::SetObjectTransform { object_id, transform } => {
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                object.transform = transform;
+            }
+            EditCommandV3::SetObjectFill { object_id, fill } => {
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                object.fill = fill;
+            }
+            EditCommandV3::SetPathNode { object_id, node_index, node } => {
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                let NativeObjectKind::Path { path } = &mut object.geometry else {
+                    return Err(EditErrorV3(format!("对象不是可编辑路径：{object_id}")));
+                };
+                let target = path.nodes.get_mut(node_index)
+                    .ok_or_else(|| EditErrorV3(format!("路径节点索引越界：{node_index}")))?;
+                *target = node;
+            }
+            EditCommandV3::SetLayerVisibility { layer_id, visible } => {
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                layer.visible = visible;
+            }
+            EditCommandV3::SetLayerOpacity { layer_id, opacity } => {
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                layer.opacity = opacity;
+            }
+            EditCommandV3::RenameLayer { layer_id, name } => {
+                if name.trim().is_empty() { return Err(EditErrorV3("图层名称不能为空".into())); }
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                layer.name = name;
+            }
+            EditCommandV3::MoveObjectToLayer { object_id, target_layer_id, target_index } => {
+                let old_layer_id = next.objects.iter().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?.layer_id.clone();
+                if !next.layers.iter().any(|item| item.id == target_layer_id) {
+                    return Err(EditErrorV3(format!("目标图层不存在：{target_layer_id}")));
+                }
+                let old_layer = next.layers.iter_mut().find(|item| item.id == old_layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("原图层不存在：{old_layer_id}")))?;
+                let old_index = old_layer.object_ids.iter().position(|id| id == &object_id)
+                    .ok_or_else(|| EditErrorV3(format!("原图层未索引对象：{object_id}")))?;
+                old_layer.object_ids.remove(old_index);
+                let target_layer = next.layers.iter_mut().find(|item| item.id == target_layer_id).unwrap();
+                if target_index > target_layer.object_ids.len() {
+                    return Err(EditErrorV3("目标图层插入位置越界".into()));
+                }
+                target_layer.object_ids.insert(target_index, object_id.clone());
+                let object = next.objects.iter_mut().find(|item| item.id == object_id).unwrap();
+                object.layer_id = target_layer_id;
+            }
+        }
+
+        next.validate().map_err(EditErrorV3)?;
+        self.undo.push(std::mem::replace(&mut self.document, next));
+        self.redo.clear();
+        Ok(())
+    }
+
+    pub fn undo(&mut self) -> Result<bool, EditErrorV3> {
+        if let Some(previous) = self.undo.pop() {
+            self.redo.push(std::mem::replace(&mut self.document, previous));
+            Ok(true)
+        } else { Ok(false) }
+    }
+
+    pub fn redo(&mut self) -> Result<bool, EditErrorV3> {
+        if let Some(next) = self.redo.pop() {
+            self.undo.push(std::mem::replace(&mut self.document, next));
+            Ok(true)
+        } else { Ok(false) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        BlendMode, FillRule, NativeArtboard, NativeLayer, NativeObject, NativePath,
+        NodeKind, PathSegment, Point, Stroke,
+    };
+
+    fn sample() -> NativeDocumentV3 {
+        let object = NativeObject {
+            id: "shape".into(), name: "Shape".into(), layer_id: "layer-a".into(),
+            transform: Transform::default(),
+            geometry: NativeObjectKind::Path { path: NativePath {
+                nodes: vec![PathNode { anchor: Point { x: 0.0, y: 0.0 }, in_handle: None, out_handle: None, kind: NodeKind::Corner }],
+                segments: vec![PathSegment::Move { to: 0 }], closed: false, fill_rule: FillRule::Nonzero,
+            }},
+            fill: None, stroke: Stroke::default(), clip_path: None, mask: None,
+            blend_mode: BlendMode::Normal, visible: true, locked: false,
+        };
+        NativeDocumentV3 {
+            magic: "YGS3".into(), schema_version: 3, id: "doc".into(), name: "Test".into(), color_space: "srgb".into(),
+            artboards: vec![NativeArtboard { id: "board".into(), name: "Board".into(), x: 0.0, y: 0.0, width: 100.0, height: 100.0, layer_ids: vec!["layer-a".into(), "layer-b".into()], background: None }],
+            layers: vec![
+                NativeLayer { id: "layer-a".into(), name: "A".into(), parent_id: None, object_ids: vec!["shape".into()], visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal },
+                NativeLayer { id: "layer-b".into(), name: "B".into(), parent_id: None, object_ids: vec![], visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal },
+            ],
+            objects: vec![object], assets: vec![], source_payloads: Default::default(),
+        }
+    }
+
+    #[test]
+    fn object_edits_are_validated_and_undoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        session.apply(EditCommandV3::RenameObject { object_id: "shape".into(), name: "Renamed".into() }).unwrap();
+        assert_eq!(session.document().objects[0].name, "Renamed");
+        assert!(session.undo().unwrap());
+        assert_eq!(session.document().objects[0].name, "Shape");
+        assert!(session.redo().unwrap());
+        assert_eq!(session.document().objects[0].name, "Renamed");
+    }
+
+    #[test]
+    fn path_node_edits_retain_native_path_geometry() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let node = PathNode { anchor: Point { x: 12.0, y: 34.0 }, in_handle: None, out_handle: None, kind: NodeKind::Corner };
+        session.apply(EditCommandV3::SetPathNode { object_id: "shape".into(), node_index: 0, node }).unwrap();
+        let NativeObjectKind::Path { path } = &session.document().objects[0].geometry else { panic!("expected path") };
+        assert_eq!(path.nodes[0].anchor, Point { x: 12.0, y: 34.0 });
+    }
+
+    #[test]
+    fn moving_object_updates_both_layer_indexes_atomically() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        session.apply(EditCommandV3::MoveObjectToLayer { object_id: "shape".into(), target_layer_id: "layer-b".into(), target_index: 0 }).unwrap();
+        assert!(session.document().layers[0].object_ids.is_empty());
+        assert_eq!(session.document().layers[1].object_ids, vec!["shape"]);
+        assert_eq!(session.document().objects[0].layer_id, "layer-b");
+        assert!(session.undo().unwrap());
+        assert_eq!(session.document().objects[0].layer_id, "layer-a");
+    }
+
+    #[test]
+    fn invalid_commands_do_not_mutate_document_or_history() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let before = session.document().clone();
+        assert!(session.apply(EditCommandV3::SetLayerOpacity { layer_id: "layer-a".into(), opacity: f64::NAN }).is_err());
+        assert_eq!(session.document(), &before);
+        assert!(!session.can_undo());
+    }
+
+    #[test]
+    fn moving_object_to_same_layer_reorders_without_losing_index() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        session.apply(EditCommandV3::MoveObjectToLayer { object_id: "shape".into(), target_layer_id: "layer-a".into(), target_index: 0 }).unwrap();
+        assert_eq!(session.document().layers[0].object_ids, vec!["shape"]);
+    }
+}
