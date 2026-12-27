@@ -695,3 +695,4 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .guide-row .guide-direction{font-size:15px}
 .guide-row button:last-child{font-size:17px}
 .guides-panel .empty-state{padding:18px 8px;text-align:center;color:#8793a4;font-size:11px}
+.transform-panel-angle{display:grid;grid-template-columns:38px minmax(0,1fr) 12px;align-items:center;gap:6px;color:#c5cfdd;font-size:11px}.transform-panel-angle input{height:29px;min-width:0;padding:4px 6px;border:1px solid #485466;border-radius:4px;background:#171c23;color:#f0f3f8;font-variant-numeric:tabular-nums}
