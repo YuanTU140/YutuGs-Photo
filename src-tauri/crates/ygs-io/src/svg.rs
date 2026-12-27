@@ -287,10 +287,9 @@ fn parse_path_data(data: &str, fill_rule: &str) -> Option<NativePath> {
         let upper = command.to_ascii_uppercase();
         if upper == 'Z' {
             let start = subpath_start?;
-            if let Some(last) = path.nodes.last() {
-                if (last.anchor.x-current.x).abs() > 1e-10 || (last.anchor.y-current.y).abs() > 1e-10 {
-                    path.segments.push(PathSegment::Line { to: start });
-                }
+            let start_point=path.nodes[start].anchor;
+            if (start_point.x-current.x).abs() > 1e-10 || (start_point.y-current.y).abs() > 1e-10 {
+                path.segments.push(PathSegment::Line { to: start });
             }
             current = path.nodes[start].anchor;
             current_node = Some(start);
@@ -455,7 +454,8 @@ mod editable_path_tests {
         assert_eq!(path.nodes.len(), 6);
         assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Cubic { .. })));
         assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Quadratic { .. })));
-        assert!(path.closed);
+        assert!(!path.closed, "the first subpath is open while the second is closed");
+        assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Line { to: 3 })), "the closed second subpath must explicitly return to its own start node");
         assert_eq!(path.segments.iter().filter(|segment| matches!(segment, PathSegment::Move { .. })).count(), 2);
     }
 
