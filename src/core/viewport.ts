@@ -8,7 +8,8 @@ export function screenToDocument(point: Point, viewport: Viewport): Point {
   return { x: (point.x - viewport.panX) / viewport.zoom, y: (point.y - viewport.panY) / viewport.zoom };
 }
 export function zoomAt(viewport: Viewport, screenPoint: Point, nextZoom: number): Viewport {
-  const zoom = Math.min(8, Math.max(0.05, nextZoom));
+  // Keep zoom effectively unbounded for practical vector-editor workflows while preventing zero/Infinity math.
+  const zoom = Math.min(1_000_000, Math.max(0.000001, Number.isFinite(nextZoom) ? nextZoom : viewport.zoom));
   const anchor = screenToDocument(screenPoint, viewport);
   return { zoom, panX: screenPoint.x - anchor.x * zoom, panY: screenPoint.y - anchor.y * zoom };
 }
