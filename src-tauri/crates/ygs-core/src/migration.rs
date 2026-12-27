@@ -118,6 +118,8 @@ pub fn migrate_legacy_document(source: &Document) -> Result<MigrationResult, Str
             ColorSpace::Cmyk => "cmyk",
             ColorSpace::Gray => "gray",
         }.into(),
+        units: "px".into(),
+        resolution_dpi: source.artboards.first().map(|board| board.dpi).unwrap_or(300.0),
         artboards, layers, objects, assets, guides: vec![],
         source_payloads: HashMap::new(),
     };
