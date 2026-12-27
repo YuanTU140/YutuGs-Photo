@@ -201,7 +201,7 @@ mod tests {
     use super::*;
     use crate::{
         BlendMode, FillRule, NativeArtboard, NativeLayer, NativeObject, NativePath,
-        NodeKind, PathSegment, Point, Stroke,
+        NodeKind, PathSegment, Point, Stroke, TextData,
     };
 
     fn sample() -> NativeDocumentV3 {
@@ -279,5 +279,40 @@ mod tests {
         let json = serde_json::to_string(&command).unwrap();
         let decoded: EditCommandV3 = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded, command);
+    }
+
+    #[test]
+    fn text_objects_can_be_inserted_edited_deleted_and_undone() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let text = NativeObject {
+            id: "label".into(), name: "Label".into(), layer_id: "layer-a".into(),
+            transform: Transform::default(),
+            geometry: NativeObjectKind::Text { data: TextData {
+                text: "before".into(), font_family: "Arial".into(), font_size: 18.0,
+                font_weight: "normal".into(), font_style: "normal".into(),
+                letter_spacing: 0.0, line_height: 0.0, text_path_id: None, outlined: false,
+            }},
+            fill: None, stroke: Stroke::default(), clip_path: None, mask: None,
+            blend_mode: BlendMode::Normal, visible: true, locked: false,
+        };
+        session.apply(EditCommandV3::InsertObject { object: text, layer_index: 1 }).unwrap();
+        session.apply(EditCommandV3::SetTextContent { object_id: "label".into(), text: "edited".into() }).unwrap();
+        session.apply(EditCommandV3::DeleteObject { object_id: "label".into() }).unwrap();
+        assert!(session.document().objects.iter().all(|item| item.id != "label"));
+        assert!(session.undo().unwrap());
+        let label = session.document().objects.iter().find(|item| item.id == "label").unwrap();
+        let NativeObjectKind::Text { data } = &label.geometry else { panic!("expected text object") };
+        assert_eq!(data.text, "edited");
+        assert!(session.undo().unwrap());
+        let label = session.document().objects.iter().find(|item| item.id == "label").unwrap();
+        let NativeObjectKind::Text { data } = &label.geometry else { panic!("expected text object") };
+        assert_eq!(data.text, "before");
+    }
+
+    #[test]
+    fn cannot_delete_an_object_referenced_by_a_clip_path() {
+        let mut document = sample();
+        document.objects[0].clip_path = Some(crate::ClipPath { object_id: "shape".into(), inverted: false });
+        assert!(EditorSessionV3::new(document).is_err());
     }
 }
