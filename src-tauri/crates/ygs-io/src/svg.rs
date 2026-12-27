@@ -585,6 +585,7 @@ fn parse_clip_and_mask_definitions(root:Node<'_,'_>,layer_id:&str,next_id:&mut u
     for definition in root.descendants().filter(|n|n.is_element()&&matches!(n.tag_name().name(),"clipPath"|"mask")){
         let Some(definition_id)=definition.attribute("id") else{continue};
         let is_clip=definition.tag_name().name()=="clipPath";
+        let definition_matrix=definition.attribute("transform").map(parse_transform).unwrap_or([1.0,0.0,0.0,1.0,0.0,0.0]);
         let mut child_ids=Vec::new();
         for child in definition.children().filter(Node::is_element){
             let Some(geometry)=definition_geometry(child) else{
@@ -595,8 +596,10 @@ fn parse_clip_and_mask_definitions(root:Node<'_,'_>,layer_id:&str,next_id:&mut u
             let style=styles(child);
             let fill=if is_clip{None}else{style.get("fill").and_then(|v|color(v)).map(|color|Fill::Solid{color})};
             let opacity=style.get("opacity").and_then(|v|v.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
+            let child_matrix=child.attribute("transform").map(parse_transform).unwrap_or([1.0,0.0,0.0,1.0,0.0,0.0]);
+            let matrix=multiply_transform(definition_matrix,child_matrix);
             objects.push(NativeObject{id:id.clone(),name:child.attribute("id").unwrap_or(definition_id).to_string(),layer_id:layer_id.into(),
-                transform:Transform{opacity,..Transform::default()},geometry,fill,stroke:Stroke::default(),clip_path:None,mask:None,
+                transform:Transform{matrix:Matrix(matrix),opacity},geometry,fill,stroke:Stroke::default(),clip_path:None,mask:None,
                 blend_mode:BlendMode::Normal,visible:false,locked:true});
             object_ids.push(id.clone());child_ids.push(id);
         }
