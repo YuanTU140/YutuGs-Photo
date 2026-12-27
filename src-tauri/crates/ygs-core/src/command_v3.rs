@@ -218,4 +218,12 @@ mod tests {
         session.apply(EditCommandV3::MoveObjectToLayer { object_id: "shape".into(), target_layer_id: "layer-a".into(), target_index: 0 }).unwrap();
         assert_eq!(session.document().layers[0].object_ids, vec!["shape"]);
     }
+
+    #[test]
+    fn edit_commands_round_trip_through_tauri_json_shape() {
+        let command = EditCommandV3::SetObjectVisibility { object_id: "shape".into(), visible: false };
+        let json = serde_json::to_string(&command).unwrap();
+        let decoded: EditCommandV3 = serde_json::from_str(&json).unwrap();
+        assert_eq!(decoded, command);
+    }
 }
