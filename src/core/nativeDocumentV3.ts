@@ -98,7 +98,10 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       return { ...base, geometry: { kind: 'image', asset_id: image.assetId, x: image.x, y: image.y, width: image.width, height: image.height } };
     }
     const vector = object as VectorObject;
-    if (vector.kind === 'path') {\n      const path = vector.geometry as VectorPath;\n      return { ...base, geometry: { kind: 'path', path: { nodes: path.nodes, segments: path.segments, closed: path.closed, fill_rule: path.fillRule } } };\n    }
+    if (vector.kind === 'path') {
+      const path = vector.geometry as VectorPath;
+      return { ...base, geometry: { kind: 'path', path: { nodes: path.nodes, segments: path.segments, closed: path.closed, fill_rule: path.fillRule } } };
+    }
     if (vector.kind === 'rect') {
       const g = vector.geometry as { x: number; y: number; width: number; height: number };
       return { ...base, geometry: { kind: 'rectangle', ...g, rx: 0, ry: 0 } };
@@ -143,7 +146,10 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     const original = restored.objects[item.id];
     if (!original) continue;
     original.visible = item.visible; original.locked = item.locked; original.opacity = item.transform.opacity;
-    if (item.geometry.kind === 'path' && original.kind === 'path') {\n      const path = item.geometry.path;\n      original.geometry = { nodes: path.nodes, segments: path.segments, closed: path.closed, fillRule: path.fill_rule };\n    }
+    if (item.geometry.kind === 'path' && original.kind === 'path') {
+      const path = item.geometry.path;
+      original.geometry = { nodes: path.nodes, segments: path.segments, closed: path.closed, fillRule: path.fill_rule };
+    }
     else if (item.geometry.kind === 'rectangle' && original.kind === 'rect') original.geometry = { x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height };
     else if (item.geometry.kind === 'ellipse' && original.kind === 'ellipse') original.geometry = { x: item.geometry.cx - item.geometry.rx, y: item.geometry.cy - item.geometry.ry, width: item.geometry.rx * 2, height: item.geometry.ry * 2 };
     else if (item.geometry.kind === 'image' && original.kind === 'image') Object.assign(original, { assetId: item.geometry.asset_id, x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height });
