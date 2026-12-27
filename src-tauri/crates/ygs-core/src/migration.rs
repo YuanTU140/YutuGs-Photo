@@ -76,7 +76,7 @@ pub fn migrate_legacy_document(source: &Document) -> Result<MigrationResult, Str
             }
             GraphicObjectKind::Text { text, font_family, font_size } => NativeObjectKind::Text {
                 data: crate::TextData {
-                    text: text.clone(), font_family: font_family.clone(), font_size: *font_size,
+                    text: text.clone(), font_family: font_family.clone(), font_size: *font_size, x: object.bounds.x, y: object.bounds.y,
                     font_weight: "normal".into(), font_style: "normal".into(),
                     letter_spacing: 0.0, line_height: 0.0, text_path_id: None, outlined: false,
                 },
