@@ -87,7 +87,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
   const objects = Object.values(doc.objects).map((object): NativeDocumentV3Json['objects'][number] => {
     const base = {
       id: object.id, name: object.id, layer_id: object.layerId,
-      transform: { matrix: [...object.transform], opacity: object.opacity },
+      transform: { matrix: [...object.transform] as [number, number, number, number, number, number], opacity: object.opacity },
       fill: 'fill' in object ? colorToV3(object.fill) : null,
       stroke: { paint: 'stroke' in object ? colorToV3(object.stroke) : { type: 'none' } as V3Fill,
         width: 'strokeWidth' in object ? object.strokeWidth : 0, line_cap: 'butt', line_join: 'miter', miter_limit: 4, dash_array: [], dash_offset: 0 },
