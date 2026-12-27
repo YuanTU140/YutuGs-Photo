@@ -102,6 +102,9 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
   if (doc.spotInks?.length) blockers.add('专色表尚未纳入 YGS3 原生文档模型');
   if (doc.sourceFiles?.length) blockers.add('原始源文件附件尚未纳入 YGS3 原生资源模型');
   if (Object.values(doc.adjustments).some(items => items.length > 0)) blockers.add('调整图层参数尚未纳入 YGS3 原生文档模型');
+  for (const artboard of doc.artboards) {
+    if (artboard.background !== 'transparent' && !colorValueToV3(artboard.background)) blockers.add(`画板背景颜色尚未映射到 YGS3：${artboard.id}`);
+  }
 
   const supportedBlendModes = new Set(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'difference', 'erase']);
   for (const layer of doc.layers) {
@@ -160,6 +163,9 @@ const v3FillToLegacy = (fill: V3Fill | null): { color: Color | null; gradient: V
   if (!fill || fill.type === 'none') return { color: null, gradient: null };
   if (fill.type === 'solid') return { color: v3ColorToCss(fill), gradient: null };
   if (fill.type === 'gradient' && fill.gradient.type === 'linear' && fill.gradient.stops.length === 2) {
+    if (fill.gradient.spread !== 'pad' || fill.gradient.stops.some(stop => stop.opacity !== 1)) {
+      throw new Error('当前 YGS2 渐变模型无法无损保存渐变扩展方式或透明度');
+    }
     const [first, last] = fill.gradient.stops;
     const startColor = v3ColorToCss({ type: 'solid', color: first.color });
     const endColor = v3ColorToCss({ type: 'solid', color: last.color });
