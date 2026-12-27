@@ -77,8 +77,8 @@ export function importSvgText(source: string, filename: string) {
   const multiply = (a: number[], b: number[]): [number,number,number,number,number,number] => [a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
   const parseTransform = (value: string | null): [number,number,number,number,number,number] => {
     let result: number[] = [1,0,0,1,0,0]; if (!value) return result as [number,number,number,number,number,number];
-    const re=/([a-zA-Z]+)\\s*\\(([^)]*)\\)/g; let match: RegExpExecArray|null;
-    while((match=re.exec(value))){const v=(match[2].match(/[-+]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:e[-+]?\\d+)?/gi)||[]).map(Number);let m:number[]=[1,0,0,1,0,0];const rad=(v[0]||0)*Math.PI/180;
+    const re=/([a-zA-Z]+)\s*\(([^)]*)\)/g; let match: RegExpExecArray|null;
+    while((match=re.exec(value))){const v=(match[2].match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:e[-+]?\d+)?/gi)||[]).map(Number);let m:number[]=[1,0,0,1,0,0];const rad=(v[0]||0)*Math.PI/180;
       if(match[1]==='matrix'&&v.length===6)m=v;
       else if(match[1]==='translate')m=[1,0,0,1,v[0]||0,v[1]||0];
       else if(match[1]==='scale')m=[v[0]??1,0,0,v[1]??v[0]??1,0,0];
