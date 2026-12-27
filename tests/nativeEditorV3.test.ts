@@ -57,6 +57,23 @@ describe('NativeDocumentV3Controller', () => {
     expect(controller.canRedo).toBe(false);
   });
 
+  it('serializes concurrent edits so later commands see the latest document', async () => {
+    invokeMock.mockImplementation(async (command: string, args: { document?: ReturnType<typeof ygs2ToNativeDocumentV3>; command?: { name?: string } }) => {
+      if (command === 'apply_native_document_v3_command') {
+        return { ...args.document!, name: args.command?.name ?? 'Unnamed' };
+      }
+      return undefined;
+    });
+    const controller = new NativeDocumentV3Controller(ygs2ToNativeDocumentV3(createDocument('Start')));
+    await Promise.all([
+      controller.apply({ command: 'rename_object', object_id: 'shape', name: 'First' }),
+      controller.apply({ command: 'rename_object', object_id: 'shape', name: 'Second' }),
+    ]);
+    expect(controller.document.name).toBe('Second');
+    expect(invokeMock.mock.calls[1][1].document.name).toBe('First');
+    expect((await controller.undo()).name).toBe('First');
+  });
+
   it('validates replacement documents before clearing history', async () => {
     invokeMock.mockResolvedValue(undefined);
     const controller = new NativeDocumentV3Controller(ygs2ToNativeDocumentV3(createDocument('Original')));
