@@ -22,7 +22,8 @@ export type NativeEditCommandV3 =
   | { command: 'set_guide_visibility'; guide_id: string; visible: boolean }
   | { command: 'set_guide_color'; guide_id: string; color: V3Color | null }
   | { command: 'delete_guide'; guide_id: string }
-  | { command: 'clear_guides' };
+  | { command: 'clear_guides' }
+  | { command: 'set_document_units'; units: 'px' | 'mm' | 'cm' | 'in' | 'pt'; resolution_dpi: number };
 
 const cloneDocument = (document: NativeDocumentV3Json): NativeDocumentV3Json =>
   JSON.parse(JSON.stringify(document)) as NativeDocumentV3Json;
