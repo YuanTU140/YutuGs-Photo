@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use ygs_core::{
     BlendMode, ColorValue, Fill, FillRule, NativeArtboard, NativeDocumentV3, NativeLayer,
     NativeObject, NativeObjectKind, NativePath, NodeKind, PathNode, PathSegment, Point,
-    Stroke, Transform, TextData,
+    Stroke, Transform, TextData, Gradient, GradientStop,
 };
 
 pub const SVG_MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -46,9 +46,10 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
         opacity: 1.0, blend_mode: BlendMode::Normal,
     };
     let mut objects = Vec::new();
+    let gradients = parse_gradients(root);
     let mut warnings = Vec::new();
     let mut next_id = 0usize;
-    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings);
+    walk(root, &layer_id, &mut next_id, &mut objects, &mut layer.object_ids, &mut warnings, &gradients);
     if objects.is_empty() { warnings.push("SVG 中没有识别到可编辑的基础图形对象。".into()); }
     let document = NativeDocumentV3 {
         magic: "YGS3".into(), schema_version: 3, id: doc_id,
@@ -111,14 +112,14 @@ fn styles(node: Node<'_, '_>) -> HashMap<String, String> {
 }
 
 fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut Vec<NativeObject>,
-         object_ids: &mut Vec<String>, warnings: &mut Vec<String>) {
+         object_ids: &mut Vec<String>, warnings: &mut Vec<String>, gradients: &HashMap<String, Gradient>) {
     for child in node.children().filter(Node::is_element) {
         let tag = child.tag_name().name();
         if matches!(tag, "defs" | "title" | "desc" | "metadata" | "style") { continue; }
         if matches!(tag, "g" | "a" | "switch") {
             if child.attribute("transform").is_some() { warnings.push("当前导入器尚未应用 SVG 分组 transform；相关子对象按原始坐标导入。".into()); }
             if child.attribute("opacity").is_some() { warnings.push("当前导入器尚未将 SVG 分组 opacity 传播到子对象。".into()); }
-            walk(child, layer_id, next_id, objects, object_ids, warnings);
+            walk(child, layer_id, next_id, objects, object_ids, warnings, gradients);
             continue;
         }
         let style = styles(child);
@@ -126,8 +127,9 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
             warnings.push(format!("SVG 元素 <{tag}> 含 transform/clip/mask 效果；本阶段未完整保留该效果。"));
         }
         let fill_value = style.get("fill").map(String::as_str).unwrap_or("#000000");
-        if fill_value.starts_with("url(") { warnings.push(format!("SVG 元素 <{tag}> 使用渐变或图案填充；本阶段尚未转换该填充。")); }
-        let fill = color(fill_value).map(|color| Fill::Solid { color });
+        let gradient_id = reference_id(fill_value);
+        let mut fill = color(fill_value).map(|color| Fill::Solid { color });
+        if fill_value.starts_with("url(") && gradient_id.as_ref().and_then(|id| gradients.get(id)).is_none() { warnings.push(format!("SVG 元素 <{tag}> 使用尚未解析的渐变/图案引用：{fill_value}")); }
         let stroke_color = style.get("stroke").and_then(|s| color(s));
         let stroke_width = style.get("stroke-width").and_then(|s| s.parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(1.0);
         let stroke = Stroke { paint: stroke_color.map(|color| Fill::Solid { color }).unwrap_or(Fill::None),
@@ -184,6 +186,9 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
             "image" => { warnings.push("SVG 外部/嵌入图片尚未接入资源提取，本次跳过 image 元素。".into()); continue; }
             _ => { warnings.push(format!("暂不支持 SVG 元素 <{tag}>，已跳过。")); continue; }
         };
+        if let Some(gradient) = gradient_id.as_ref().and_then(|id| gradients.get(id)) {
+            fill = Some(Fill::Gradient { gradient: gradient_for_geometry(gradient.clone(), &geometry) });
+        }
         *next_id += 1;
         let id = format!("svg-object-{next_id}");
         let name = child.attribute("id").map(str::to_string).unwrap_or_else(|| format!("{tag} {next_id}"));
@@ -433,4 +438,87 @@ mod editable_path_tests {
         assert!(path.closed);
         assert!(path.segments.iter().any(|segment| matches!(segment, PathSegment::Line { to: 0 })));
     }
+}
+
+
+fn reference_id(value:&str)->Option<String>{
+    let value=value.trim();
+    let inner=value.strip_prefix("url(")?.strip_suffix(')')?.trim().trim_matches(['\'','"']);
+    inner.strip_prefix('#').map(str::to_string)
+}
+
+fn parse_svg_coordinate(value:Option<&str>,default:f64)->f64{
+    let Some(value)=value else{return default};
+    let value=value.trim();
+    if let Some(percent)=value.strip_suffix('%'){percent.trim().parse::<f64>().ok().filter(|v|v.is_finite()).map(|v|v/100.0).unwrap_or(default)}
+    else{value.trim_end_matches("px").parse::<f64>().ok().filter(|v|v.is_finite()).unwrap_or(default)}
+}
+
+fn parse_stop_color(node:Node<'_,'_>)->Option<ColorValue>{
+    let mut value=node.attribute("stop-color").unwrap_or("#000000").trim().to_string();
+    let mut opacity=node.attribute("stop-opacity").and_then(|v|v.parse::<f64>().ok()).unwrap_or(1.0).clamp(0.0,1.0);
+    if let Some(style)=node.attribute("style"){
+        for item in style.split(';'){if let Some((k,v))=item.split_once(':'){match k.trim(){"stop-color"=>value=v.trim().to_string(),"stop-opacity"=>opacity=v.trim().parse::<f64>().unwrap_or(1.0).clamp(0.0,1.0),_=>{}}}}
+    }
+    let mut parsed=color(&value)?;
+    if let ColorValue::Rgb{a,..}=&mut parsed{*a=opacity;}
+    Some(parsed)
+}
+
+fn parse_gradients(root:Node<'_,'_>)->HashMap<String,Gradient>{
+    let mut result=HashMap::new();
+    for node in root.descendants().filter(|n|n.is_element()&&matches!(n.tag_name().name(),"linearGradient"|"radialGradient")){
+        let Some(id)=node.attribute("id") else{continue};
+        let stops:Vec<GradientStop>=node.children().filter(|n|n.is_element()&&n.tag_name().name()=="stop").filter_map(|stop|{
+            let offset=parse_svg_coordinate(stop.attribute("offset"),0.0).clamp(0.0,1.0);
+            let color=parse_stop_color(stop)?;
+            let opacity=match &color{ColorValue::Rgb{a,..}=>*a,_=>1.0};
+            Some(GradientStop{offset,color,opacity})
+        }).collect();
+        if stops.is_empty(){continue;}
+        let spread=node.attribute("spreadMethod").unwrap_or("pad").to_string();
+        let gradient=if node.tag_name().name()=="linearGradient"{
+            Gradient::Linear{start:Point{x:parse_svg_coordinate(node.attribute("x1"),0.0),y:parse_svg_coordinate(node.attribute("y1"),0.0)},
+                end:Point{x:parse_svg_coordinate(node.attribute("x2"),1.0),y:parse_svg_coordinate(node.attribute("y2"),0.0)},stops,spread}
+        }else{
+            let cx=parse_svg_coordinate(node.attribute("cx"),0.5);let cy=parse_svg_coordinate(node.attribute("cy"),0.5);
+            Gradient::Radial{center:Point{x:cx,y:cy},radius_x:parse_svg_coordinate(node.attribute("r"),0.5),
+                radius_y:parse_svg_coordinate(node.attribute("r"),0.5),
+                focus:if node.attribute("fx").is_some()||node.attribute("fy").is_some(){Some(Point{x:parse_svg_coordinate(node.attribute("fx"),cx),y:parse_svg_coordinate(node.attribute("fy"),cy)})}else{None},stops,spread}
+        };
+        result.insert(id.to_string(),gradient);
+    }
+    result
+}
+
+fn geometry_bounds(geometry:&NativeObjectKind)->Option<(f64,f64,f64,f64)>{
+    match geometry{
+        NativeObjectKind::Rectangle{x,y,width,height,..}=>Some((*x,*y,*x+*width,*y+*height)),
+        NativeObjectKind::Ellipse{cx,cy,rx,ry}=>Some((*cx-*rx,*cy-*ry,*cx+*rx,*cy+*ry)),
+        NativeObjectKind::Path{path}=>{
+            let mut points=path.nodes.iter().map(|n|n.anchor);
+            let first=points.next()?;let mut min_x=first.x;let mut max_x=first.x;let mut min_y=first.y;let mut max_y=first.y;
+            for p in points{min_x=min_x.min(p.x);max_x=max_x.max(p.x);min_y=min_y.min(p.y);max_y=max_y.max(p.y);}
+            Some((min_x,min_y,max_x,max_y))
+        }
+        _=>None
+    }
+}
+
+fn gradient_for_geometry(mut gradient:Gradient,geometry:&NativeObjectKind)->Gradient{
+    let Some((x0,y0,x1,y1))=geometry_bounds(geometry) else{return gradient};
+    let width=(x1-x0).max(0.0);let height=(y1-y0).max(0.0);
+    match &mut gradient{
+        Gradient::Linear{start,end,..}=>{
+            *start=Point{x:x0+start.x*width,y:y0+start.y*height};
+            *end=Point{x:x0+end.x*width,y:y0+end.y*height};
+        }
+        Gradient::Radial{center,radius_x,radius_y,focus,..}=>{
+            *center=Point{x:x0+center.x*width,y:y0+center.y*height};
+            *radius_x*=width;*radius_y*=height;
+            if let Some(p)=focus{*p=Point{x:x0+p.x*width,y:y0+p.y*height};}
+        }
+        Gradient::Mesh{..}=>{}
+    }
+    gradient
 }
