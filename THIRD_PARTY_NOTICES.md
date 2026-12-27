@@ -10,4 +10,4 @@ The original license texts are available in the VectorCraft source distribution 
 
 `Copyright (c) 2026 ArtCraft Team and the VectorCraft contributors`
 
-VectorCraft source project: https://github.com/VectorCraft/VectorCraft
+VectorCraft source project: https://github.com/storytold/vectorcraft
