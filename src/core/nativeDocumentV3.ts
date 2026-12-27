@@ -32,7 +32,7 @@ export type V3PathSegment =
   | { type: 'quadratic'; control: { x: number; y: number }; to: number };
 export type V3Path = { nodes: V3PathNode[]; segments: V3PathSegment[]; closed: boolean; fill_rule: 'nonzero' | 'evenodd' };
 export type V3TextData = {
-  text: string; font_family: string; font_size: number; font_weight: string;
+  text: string; font_family: string; font_size: number; x: number; y: number; font_weight: string;
   font_style: string; letter_spacing: number; line_height: number;
   text_path_id: string | null; outlined: boolean;
 };
@@ -231,14 +231,23 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       return { ...base, geometry: { kind: 'ellipse', cx: g.x + g.width / 2, cy: g.y + g.height / 2, rx: g.width / 2, ry: g.height / 2 } };
     }
     const g = vector.geometry as { x: number; y: number; text: string; fontSize: number; fontFamily: string; fontWeight?: string; fontStyle?: string; letterSpacing?: number };
-    return { ...base, geometry: { kind: 'text', data: { text: g.text, font_family: g.fontFamily, font_size: g.fontSize, font_weight: g.fontWeight ?? 'normal', font_style: g.fontStyle ?? 'normal', letter_spacing: g.letterSpacing ?? 0, line_height: 0, text_path_id: null, outlined: false } } };
+    return { ...base, geometry: { kind: 'text', data: { text: g.text, font_family: g.fontFamily, font_size: g.fontSize, x: g.x, y: g.y, font_weight: g.fontWeight ?? 'normal', font_style: g.fontStyle ?? 'normal', letter_spacing: g.letterSpacing ?? 0, line_height: 0, text_path_id: null, outlined: false } } };
   });
 
   const assets = Object.values(doc.assets).map(asset => {
     let data: number[] = [];
-    if (asset.dataUrl?.startsWith('data:')) {
-      const encoded = asset.dataUrl.slice(asset.dataUrl.indexOf(',') + 1);
-      try { data = Array.from(Uint8Array.from(atob(encoded), c => c.charCodeAt(0))); } catch { data = []; }
+    if (asset.dataUrl) {
+      const separator = asset.dataUrl.indexOf(',');
+      if (!asset.dataUrl.startsWith('data:') || separator < 0 || !asset.dataUrl.slice(0, separator).includes(';base64')) {
+        throw new Error(`资源数据 URL 格式不受支持，拒绝静默丢失资源：${asset.id}`);
+      }
+      try {
+        data = Array.from(Uint8Array.from(atob(asset.dataUrl.slice(separator + 1)), c => c.charCodeAt(0)));
+      } catch {
+        throw new Error(`资源数据 URL 解码失败，拒绝生成不完整的 YGS3 资源：${asset.id}`);
+      }
+    } else if (asset.byteLength > 0 && !asset.storageKey) {
+      throw new Error(`资源缺少可读取的数据或外部存储地址：${asset.id}`);
     }
     return { id: asset.id, mime_type: asset.mimeType, kind: 'image' as const, data, external_uri: asset.storageKey || null, content_hash: asset.contentHash || null };
   });
@@ -305,7 +314,7 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     } else if (item.geometry.kind === 'text' && original.kind === 'text') {
       const text = item.geometry.data;
       const geometry = original.geometry as { x: number; y: number; text: string; fontSize: number; fontFamily: string; fontWeight?: string; fontStyle?: string; letterSpacing?: number };
-      Object.assign(geometry, { text: text.text, fontFamily: text.font_family, fontSize: text.font_size, fontWeight: text.font_weight, fontStyle: text.font_style, letterSpacing: text.letter_spacing });
+      Object.assign(geometry, { x: text.x, y: text.y, text: text.text, fontFamily: text.font_family, fontSize: text.font_size, fontWeight: text.font_weight, fontStyle: text.font_style, letterSpacing: text.letter_spacing });
     } else {
       throw new Error(`YGS3 对象类型与 YGS2 兼容对象不一致：${item.id}`);
     }
