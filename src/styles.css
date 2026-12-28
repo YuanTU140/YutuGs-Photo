@@ -332,10 +332,16 @@ body{min-width:1000px;background:var(--studio-bg);color:var(--studio-text);font-
 .tool-dock-group{display:grid;grid-template-columns:repeat(2,22px);justify-content:center;gap:3px;width:100%;padding:0 0 7px;margin:0;border-bottom:1px solid #3a3d45}
 .dock-tool{position:relative;width:23px;height:26px;display:flex;align-items:center;justify-content:center;padding:2px;border:1px solid transparent}
 .dock-tool svg{width:16px;height:16px}
-.dock-tool svg,.right-panel>button svg{fill:currentColor;stroke:currentColor;stroke-width:1.55;filter:drop-shadow(0 1px 0 #090b10) drop-shadow(0 0 1.2px currentColor);paint-order:stroke fill}
-.dock-tool.active svg,.right-panel>button:hover svg{filter:drop-shadow(0 1px 0 #090b10) drop-shadow(0 0 2px currentColor)}
+/* Adobe-style toolbar glyphs: crisp, restrained monochrome symbols without fake 3D fill or glow. */
+.dock-tool svg,.right-panel-rail button svg{fill:none!important;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:none!important;shape-rendering:geometricPrecision}
 .dock-tool svg{width:16px;height:16px}
-.right-panel>button svg{width:17px;height:17px}
+.right-panel-rail button svg{width:17px;height:17px}
+.dock-tool{color:#d1d7e0}
+.dock-tool:hover{background:#343b46;color:#fff}
+.dock-tool.active{background:#3b4657;border-color:#8294ad;color:#fff;box-shadow:inset 0 0 0 1px #667991}
+.right-panel-rail button{color:#c5ceda}
+.right-panel-rail button:hover{background:#343d4a;border-color:#627187;color:#fff}
+.right-panel-rail button:focus-visible,.dock-tool:focus-visible{outline:1px solid #9aadd0;outline-offset:1px}
 .dock-tool-shortcut{position:absolute;right:1px;bottom:0;font-size:6px;line-height:8px;opacity:.75}
 .dock-colors{position:relative;display:flex;align-items:center;justify-content:center;min-height:49px;margin-top:auto;padding-top:8px}
 .dock-color-front{width:23px;height:23px;box-shadow:4px 4px 0 #747983}
