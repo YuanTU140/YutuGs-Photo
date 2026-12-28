@@ -1,6 +1,6 @@
 """ICC-managed print color pipeline for YutuGs-Photo.
 
-Profiles are supplied by the user/printer vendor. No generic CMYK formula is used.
+The bundled CC0 generic CMYK ICC profile provides an offline fallback. Printer-specific ICC profiles remain preferable for production matching.
 The service uses LittleCMS through Pillow ImageCms for ICC transforms.
 """
 from __future__ import annotations
@@ -19,6 +19,32 @@ app = FastAPI(title="YutuGs Print Color Engine", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:1420", "http://tauri.localhost", "https://tauri.localhost"], allow_methods=["GET", "POST"], allow_headers=["*"])
 INTENTS = {"perceptual": 0, "relative-colorimetric": 1, "saturation": 2, "absolute-colorimetric": 3}
 BPC_FLAG = getattr(ImageCms.Flags, "BLACKPOINTCOMPENSATION", 0x2000)
+BUILTIN_PROFILES = {
+    "generic-cmyk": Path(__file__).resolve().parent / "profiles" / "CGATS001Compat-v2-micro.icc",
+}
+
+
+def load_builtin_profile(profile_id: str) -> bytes:
+    path = BUILTIN_PROFILES.get(profile_id)
+    if path is None:
+        raise HTTPException(400, f"未知的内置 ICC 配置文件：{profile_id}")
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise HTTPException(500, f"内置 ICC 配置文件缺失或无法读取：{path.name}") from exc
+    parsed = open_profile(data, "内置输出")
+    if parsed.profile.xcolor_space.strip() != "CMYK":
+        raise HTTPException(500, "内置默认 ICC 配置文件不是 CMYK 色彩空间")
+    return data
+
+
+@app.get("/v1/profiles/builtin")
+def list_builtin_profiles():
+    result = []
+    for profile_id, path in BUILTIN_PROFILES.items():
+        data = load_builtin_profile(profile_id)
+        result.append({"id": profile_id, **profile_info(open_profile(data, "内置输出"), data), "description": "通用兼容 CMYK（CC0）；不是特定印厂/纸张的设备配置"})
+    return result
 
 
 def open_profile(data: bytes, label: str):
@@ -169,7 +195,7 @@ async def separate_svg(
     artwork: UploadFile = File(...), output_profile: UploadFile = File(...), intent: str = Form("relative-colorimetric"),
     black_point_compensation: bool = Form(True), total_ink_limit: float = Form(320), dpi: float = Form(300),
 ):
-    svg_data = await artwork.read(); profile_data = await output_profile.read()
+    svg_data = await artwork.read(); profile_data = await output_profile.read() if output_profile is not None else load_builtin_profile(profile_id)
     if len(svg_data) > 100 * 1024 * 1024: raise HTTPException(413, "SVG 文件超过 100 MB")
     output_icc = open_profile(profile_data, "输出")
     if output_icc.profile.xcolor_space.strip() != "CMYK": raise HTTPException(400, "输出配置文件必须是 CMYK ICC 配置文件")
@@ -255,8 +281,8 @@ def _eps_cmyk(image: Image.Image) -> bytes:
 
 @app.post("/v1/export/cmyk")
 async def export_cmyk_file(
-    artwork: UploadFile = File(...), output_profile: UploadFile = File(...),
-    format: str = Form(...), dpi: float = Form(300), quality: int = Form(92),
+    artwork: UploadFile = File(...), output_profile: Optional[UploadFile] = File(None),
+    format: str = Form(...), profile_id: str = Form("generic-cmyk"), dpi: float = Form(300), quality: int = Form(92),
     intent: str = Form("relative-colorimetric"), black_point_compensation: bool = Form(True),
     total_ink_limit: float = Form(300),
 ):
@@ -295,7 +321,7 @@ async def export_cmyk_file(
     elif target == "pdf":
         jpg_buffer = io.BytesIO()
         converted.save(jpg_buffer, format="JPEG", quality=quality, dpi=(dpi, dpi), icc_profile=profile_data)
-        output.write(_pdf_cmyk_jpeg(jpg_buffer.getvalue(), converted.width, converted.height))
+        output.write(_pdf_cmyk_jpeg(jpg_buffer.getvalue(), converted.width, converted.height, profile_data))
         media_type = "application/pdf"
     elif target == "eps":
         output.write(_eps_cmyk(converted))
@@ -308,6 +334,7 @@ async def export_cmyk_file(
         "X-YutuGs-TAC-Max-Before": str(tac["max_tac_before"]),
         "X-YutuGs-TAC-Max-After": str(tac["max_tac_after"]),
         "X-YutuGs-Color-Mode": "CMYK",
+        "X-YutuGs-ICC-Profile-Id": profile_id if output_profile is None else "user-supplied",
         "X-YutuGs-DPI": str(dpi),
     })
 
