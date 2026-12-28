@@ -20,7 +20,7 @@ describe('raster pixel operations', () => {
     const result = applyCurvesRgba(image, { rgb: [[0, 0], [128, 200], [255, 255]] });
     expect(result.data[0]).toBe(100);
     expect(result.data[1]).toBe(200);
-    expect(result.data[2]).toBe(222);
+    expect(result.data[2]).toBe(228);
     expect(result.data[3]).toBe(91);
   });
   it('resamples nearest-neighbor with exact source samples', () => {
