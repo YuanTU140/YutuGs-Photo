@@ -96,3 +96,19 @@ Replace disabled or placeholder top-menu actions with real editor operations. Me
 5. Raster selection feathering (mask-based, not whole-object blur).
 6. Document image-size/DPI semantics.
 7. Enable each menu item only after its task is integrated and tested.
+
+## Implementation status (2026-12-28)
+
+### Implemented in the first raster pass
+- Pure RGBA processing core: RGB inversion, weighted-luminance desaturation, composite RGB levels, composite RGB curves, alpha-edge feathering, and nearest/bilinear/bicubic resampling.
+- Selected raster objects can be processed through the menu; each result is stored as a new embedded asset and committed through one undoable batch command. Original assets remain available for undo.
+- The current “羽化” action feathers the selected bitmap's existing alpha silhouette and canvas boundary. It is explicitly not presented as vector-path selection feathering.
+- Added deterministic pixel-algorithm tests and history/undo/redo tests for asset replacement.
+
+### Still open before calling Track A complete
+- Preview/cancel controls and dedicated parameter dialogs instead of prompt-based input.
+- Per-channel levels/curves controls and curve-graph interaction.
+- A true selection-mask model and feathering of arbitrary raster selections; vector-path feathering remains separate.
+- Document-level image dimensions/DPI semantics, distinct from artboard resizing.
+- More resampling quality fixtures, large-image performance tests, and Windows runtime validation.
+- Non-destructive adjustment-layer previews and full persistence of editable adjustment parameters.
