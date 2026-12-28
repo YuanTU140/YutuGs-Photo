@@ -1,6 +1,6 @@
 //! Compatibility migration helpers for legacy YGS2/Rust documents.
 use crate::{
-    ColorSpace, Document, GraphicObjectKind, LayerKind, NativeArtboard,
+    Artboard, ColorSpace, Document, GraphicObjectKind, LayerKind, NativeArtboard,
     NativeAsset, NativeAssetKind, NativeDocumentV3, NativeLayer, NativeObject,
     NativeObjectKind, Stroke, Transform, BlendMode, Fill, ColorValue, NativeLayerKind,
 };
