@@ -38,3 +38,28 @@ def test_total_ink_report_includes_post_limit_coverage():
     assert report['max_tac_before'] > 220
     assert report['max_tac_after'] <= 220.1
     assert result.mode == 'CMYK'
+
+
+def test_bundled_cc0_cmyk_profile_is_valid_and_usable():
+    from app import load_builtin_profile
+    data = load_builtin_profile("generic-cmyk")
+    output = open_profile(data, "bundled")
+    assert output.profile.xcolor_space.strip() == "CMYK"
+    source = ImageCms.createProfile("sRGB")
+    rgb = Image.new("RGB", (4, 4), (180, 90, 35))
+    converted = convert_rgb_to_cmyk(rgb, source, output, 1, True)
+    assert converted.mode == "CMYK"
+    assert converted.size == (4, 4)
+
+
+def test_cmyk_pdf_embeds_icc_based_output_profile():
+    from app import load_builtin_profile, _pdf_cmyk_jpeg
+    profile_data = load_builtin_profile("generic-cmyk")
+    image = Image.new("CMYK", (2, 2), (30, 80, 110, 40))
+    jpeg = io.BytesIO()
+    image.save(jpeg, format="JPEG", quality=95, icc_profile=profile_data)
+    pdf = _pdf_cmyk_jpeg(jpeg.getvalue(), 2, 2, profile_data)
+    assert b"/ColorSpace [/ICCBased 6 0 R]" in pdf
+    assert b"/N 4 /Alternate /DeviceCMYK" in pdf
+    assert profile_data in pdf
+    assert b"startxref" in pdf and b"%%EOF" in pdf
