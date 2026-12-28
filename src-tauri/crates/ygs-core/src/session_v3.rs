@@ -139,6 +139,7 @@ mod tests {
                 blend_mode: BlendMode::Normal,
                 kind: NativeLayerKind::Vector,
                 fill_opacity: None,
+                psd: None,
             }],
             objects: vec![],
             assets: vec![],
