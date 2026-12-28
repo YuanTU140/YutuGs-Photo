@@ -48,7 +48,7 @@ export type V3Geometry =
 
 export type V3PsdLayerMetadata = {
   source_layer_id: number | null; section_type: string | null; blend_key: string | null;
-  clipping: boolean; transparency_protected: boolean; position_protected: boolean; composite_protected: boolean;
+  clipping: boolean; clipping_base_layer_id: string | null; transparency_protected: boolean; position_protected: boolean; composite_protected: boolean;
   source_bounds: { left:number; top:number; right:number; bottom:number } | null;
   user_mask: { bounds: { left:number; top:number; right:number; bottom:number } | null; default_color:number; disabled:boolean; inverted:boolean; relative:boolean; density:number|null; feather:number|null; channel_asset_id:string|null } | null;
   vector_mask: Record<string, unknown> | null; effects: Record<string, unknown> | null; text_engine_data: string | null;
@@ -62,7 +62,7 @@ const psdMetadataToV3 = (metadata: PsdLayerMetadata | null | undefined): V3PsdLa
   if (!metadata) return null;
   return {
     source_layer_id: metadata.sourceLayerId ?? null, section_type: metadata.sectionType ?? null, blend_key: metadata.blendKey ?? null,
-    clipping: metadata.clipping, transparency_protected: metadata.transparencyProtected, position_protected: metadata.positionProtected,
+    clipping: metadata.clipping, clipping_base_layer_id: metadata.clippingBaseLayerId ?? null, transparency_protected: metadata.transparencyProtected, position_protected: metadata.positionProtected,
     composite_protected: metadata.compositeProtected, source_bounds: metadata.sourceBounds ?? null,
     user_mask: metadata.userMask ? {
       bounds: metadata.userMask.bounds ?? null, default_color: metadata.userMask.defaultColor,
@@ -405,7 +405,7 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     original.blendMode = layer.blend_mode;
     original.psd = layer.psd ? {
       sourceLayerId: layer.psd.source_layer_id, sectionType: layer.psd.section_type, blendKey: layer.psd.blend_key,
-      clipping: layer.psd.clipping, transparencyProtected: layer.psd.transparency_protected, positionProtected: layer.psd.position_protected,
+      clipping: layer.psd.clipping, clippingBaseLayerId: layer.psd.clipping_base_layer_id ?? undefined, transparencyProtected: layer.psd.transparency_protected, positionProtected: layer.psd.position_protected,
       compositeProtected: layer.psd.composite_protected, sourceBounds: layer.psd.source_bounds,
       userMask: layer.psd.user_mask ? { bounds: layer.psd.user_mask.bounds, defaultColor: layer.psd.user_mask.default_color,
         disabled: layer.psd.user_mask.disabled, inverted: layer.psd.user_mask.inverted, relative: layer.psd.user_mask.relative,
