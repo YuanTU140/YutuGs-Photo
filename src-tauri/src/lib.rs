@@ -97,8 +97,8 @@ struct NativeEngineInfo {
 fn get_native_engine_info() -> NativeEngineInfo {
     NativeEngineInfo {
         version: ygs_core::ENGINE_VERSION,
-        document_model: "YGS2-Rust",
-        capabilities: vec!["document-validation", "layer-commands", "undo-redo", "json-serialization"],
+        document_model: "YGS2-main/YGS3-session",
+        capabilities: vec!["document-validation", "layer-commands", "undo-redo", "json-serialization", "ygs3-session-registry", "ygs3-native-file-persistence"],
     }
 }
 
