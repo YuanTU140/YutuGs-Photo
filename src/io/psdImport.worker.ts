@@ -8,7 +8,10 @@ type WorkerLayer = {
   [key: string]: unknown;
 };
 
-const workerScope = self as unknown as DedicatedWorkerGlobalScope;
+const workerScope = self as unknown as {
+  onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;
+  postMessage: (message: unknown, transfer?: Transferable[]) => void;
+};
 
 initializeCanvas(((width: number, height: number) => {
   return new OffscreenCanvas(width, height);
