@@ -253,10 +253,11 @@ describe('pen tool path operations', () => {
     ]);
   });
 
-  it('converts corner points to symmetric points and back', () => {
+  it('converts an open endpoint to a one-sided direction handle and back', () => {
     const path = convertPathAnchorAt(linePath(), { x: 0, y: 0 });
-    expect(path?.nodes[0].kind).toBe('symmetric');
-    expect(path?.nodes[0].inHandle).not.toBeNull();
+    expect(path?.nodes[0].kind).toBe('smooth');
+    expect(path?.nodes[0].inHandle).toBeNull();
+    expect(path?.nodes[0].outHandle).not.toBeNull();
     const corner = convertPathAnchorAt(path!, { x: 0, y: 0 });
     expect(corner?.nodes[0].kind).toBe('corner');
     expect(corner?.nodes[0].outHandle).toBeNull();
