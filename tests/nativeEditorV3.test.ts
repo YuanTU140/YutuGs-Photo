@@ -5,82 +5,76 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeMock }));
 
 import { createDocument } from '../src/core/model';
 import { ygs2ToNativeDocumentV3 } from '../src/core/nativeDocumentV3';
-import { NativeDocumentV3Controller } from '../src/core/nativeEditorV3';
+import { NativeDocumentV3Controller, type NativeSessionSnapshotV3 } from '../src/core/nativeEditorV3';
 
-describe('NativeDocumentV3Controller', () => {
+describe('persistent Rust YGS3 session controller', () => {
   beforeEach(() => invokeMock.mockReset());
 
-  it('commits Rust-validated edits and maintains undo/redo snapshots', async () => {
-    invokeMock.mockImplementation(async (command: string, args: { document?: ReturnType<typeof ygs2ToNativeDocumentV3> }) => {
-      if (command === 'apply_native_document_v3_command') {
-        return { ...args.document!, name: 'Edited by Rust' };
-      }
-      return undefined;
+  it('delegates open, apply, undo, redo, refresh and close to one Rust session ID', async () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('Session test'));
+    const snapshot = (canUndo = false, canRedo = false): NativeSessionSnapshotV3 => ({
+      sessionId: 'tab-1',
+      document,
+      canUndo,
+      canRedo,
     });
+    invokeMock
+      .mockResolvedValueOnce(snapshot())
+      .mockResolvedValueOnce(snapshot(true))
+      .mockResolvedValueOnce(snapshot(false, true))
+      .mockResolvedValueOnce(snapshot(true))
+      .mockResolvedValueOnce(snapshot(true))
+      .mockResolvedValueOnce(true);
 
-    const initial = ygs2ToNativeDocumentV3(createDocument('Before'));
-    const controller = new NativeDocumentV3Controller(initial);
-    const updated = await controller.apply({
-      command: 'set_layer_visibility',
-      layer_id: initial.layers[0].id,
-      visible: false,
-    });
-
-    expect(updated.name).toBe('Edited by Rust');
-    expect(controller.canUndo).toBe(true);
-    expect(controller.canRedo).toBe(false);
-
-    const undone = await controller.undo();
-    expect(undone.name).toBe('Before');
+    const controller = await NativeDocumentV3Controller.open('tab-1', document);
+    expect(controller.sessionId).toBe('tab-1');
     expect(controller.canUndo).toBe(false);
+
+    await controller.apply({
+      command: 'rename_layer',
+      layer_id: document.layers[0].id,
+      name: 'Edited layer',
+    });
+    expect(controller.canUndo).toBe(true);
+
+    await controller.undo();
     expect(controller.canRedo).toBe(true);
 
-    const redone = await controller.redo();
-    expect(redone.name).toBe('Edited by Rust');
-    expect(controller.canUndo).toBe(true);
+    await controller.redo();
     expect(controller.canRedo).toBe(false);
-    expect(invokeMock).toHaveBeenCalledWith('validate_native_document_v3', { document: initial });
-  });
 
-  it('does not change history when the native edit command fails', async () => {
-    invokeMock.mockRejectedValueOnce(new Error('native validation failed'));
-    const controller = new NativeDocumentV3Controller(ygs2ToNativeDocumentV3(createDocument('Stable')));
+    const refreshed = await controller.refresh();
+    expect(refreshed.sessionId).toBe('tab-1');
 
-    await expect(controller.apply({
-      command: 'set_layer_visibility',
-      layer_id: 'missing-layer',
-      visible: false,
-    })).rejects.toThrow('native validation failed');
-
-    expect(controller.document.name).toBe('Stable');
-    expect(controller.canUndo).toBe(false);
-    expect(controller.canRedo).toBe(false);
-  });
-
-  it('serializes concurrent edits so later commands see the latest document', async () => {
-    invokeMock.mockImplementation(async (command: string, args: { document?: ReturnType<typeof ygs2ToNativeDocumentV3>; command?: { name?: string } }) => {
-      if (command === 'apply_native_document_v3_command') {
-        return { ...args.document!, name: args.command?.name ?? 'Unnamed' };
-      }
-      return undefined;
-    });
-    const controller = new NativeDocumentV3Controller(ygs2ToNativeDocumentV3(createDocument('Start')));
-    await Promise.all([
-      controller.apply({ command: 'rename_object', object_id: 'shape', name: 'First' }),
-      controller.apply({ command: 'rename_object', object_id: 'shape', name: 'Second' }),
+    await controller.close();
+    expect(invokeMock.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      'create_native_document_v3_session',
+      'apply_native_document_v3_session_command',
+      'undo_native_document_v3_session',
+      'redo_native_document_v3_session',
+      'snapshot_native_document_v3_session',
+      'close_native_document_v3_session',
     ]);
-    expect(controller.document.name).toBe('Second');
-    expect(invokeMock.mock.calls[1][1].document.name).toBe('First');
-    expect((await controller.undo()).name).toBe('First');
+    await expect(controller.refresh()).rejects.toThrow('YGS3 session is closed');
   });
 
-  it('validates replacement documents before clearing history', async () => {
-    invokeMock.mockResolvedValue(undefined);
-    const controller = new NativeDocumentV3Controller(ygs2ToNativeDocumentV3(createDocument('Original')));
+  it('replaces the opened document through Rust and clears the session history', async () => {
+    const original = ygs2ToNativeDocumentV3(createDocument('Original'));
     const replacement = ygs2ToNativeDocumentV3(createDocument('Replacement'));
+    const initial: NativeSessionSnapshotV3 = { sessionId: 'tab-2', document: original, canUndo: true, canRedo: false };
+    const replaced: NativeSessionSnapshotV3 = { sessionId: 'tab-2', document: replacement, canUndo: false, canRedo: false };
+    invokeMock.mockResolvedValueOnce(initial).mockResolvedValueOnce(replaced);
+
+    const controller = await NativeDocumentV3Controller.open('tab-2', original);
     const result = await controller.replace(replacement);
     expect(result.name).toBe('Replacement');
     expect(controller.canUndo).toBe(false);
-    expect(controller.canRedo).toBe(false);
+    expect(invokeMock.mock.calls[1][0]).toBe('replace_native_document_v3_session_document');
+  });
+
+  it('rejects empty session IDs before invoking Tauri', async () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('Invalid session'));
+    await expect(NativeDocumentV3Controller.open('  ', document)).rejects.toThrow('session ID');
+    expect(invokeMock).not.toHaveBeenCalled();
   });
 });
