@@ -290,6 +290,7 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
   const targetIndex = segment.to;
   // A closing segment ends at node 0; append its inserted node instead of shifting the whole path.
   const insertIndex = targetIndex === 0 && path.closed ? path.nodes.length : targetIndex;
+  const endIndex = targetIndex >= insertIndex ? targetIndex + 1 : targetIndex;
   const nodes = path.nodes.map(node => ({ ...node }));
   const shiftedSegments = path.segments.map(item => {
     if (item.type === 'move' || item.type === 'line' || item.type === 'quadratic') {
@@ -321,7 +322,7 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
     inserted = { anchor: mid, inHandle: d, outHandle: e, kind: 'smooth' };
     replacement = [
       { type: 'cubic', from: segment.from, to: insertIndex },
-      { type: 'cubic', from: insertIndex, to: targetIndex },
+      { type: 'cubic', from: insertIndex, to: endIndex },
     ];
   } else if (segment.type === 'quadratic') {
     const startIndex = starts[best.segmentIndex];
@@ -333,10 +334,10 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
     inserted = { anchor: lerp(q0, q1, best.t), inHandle: null, outHandle: null, kind: 'corner' };
     replacement = [
       { type: 'quadratic', to: insertIndex, control: q0 },
-      { type: 'quadratic', to: targetIndex, control: q1 },
+      { type: 'quadratic', to: endIndex, control: q1 },
     ];
   } else {
-    replacement = [{ type: 'line', to: insertIndex }, { type: 'line', to: targetIndex }];
+    replacement = [{ type: 'line', to: insertIndex }, { type: 'line', to: endIndex }];
   }
   nodes.splice(insertIndex, 0, inserted);
   const segments = [...shiftedSegments];
