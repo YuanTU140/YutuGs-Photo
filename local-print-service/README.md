@@ -4,7 +4,7 @@
 
 ## 启动
 
-Windows 桌面版在用户切换到 CMYK 导出时会静默启动内部色彩引擎，不再显示“启动本地印前服务”按钮，也不要求用户手动上传默认 ICC。服务仅监听本机 `127.0.0.1:8767`。开发环境可使用下方命令手动启动。CairoSVG 仍依赖 Cairo 原生运行库；当前安装包未捆绑 Cairo/GTK DLL，如缺少 `cairo-2.dll`，需安装匹配架构的 Cairo/GTK 运行库。
+Windows 桌面版在用户切换到 CMYK 导出时会静默启动内部色彩引擎，不再显示“启动本地印前服务”按钮，也不要求用户手动上传默认 ICC。服务仅监听本机 `127.0.0.1:8767`。开发环境可使用下方命令手动启动。CMYK 导出由应用内 Chromium 渲染画板 PNG，不再依赖 Cairo/CairoSVG 原生运行库。仅辅助 SVG 软打样/分色 API 使用可选的 `requirements-svg.txt`，需另行安装 Cairo/GTK 运行库。
 
 ```powershell
 py -m venv .venv
@@ -20,7 +20,7 @@ uvicorn app:app --host 127.0.0.1 --port 8767
 - ICC/ICM 配置文件解析与描述、色彩空间、SHA-256 检查。
 - 带源配置文件/嵌入配置文件的 RGB→CMYK ICC 转换，支持四种渲染意图和黑点补偿。
 - CMYK TIFF 输出并嵌入输出 ICC。
-- SVG 默认按 sRGB 栅格化后 CMYK 输出、C/M/Y/K 四个灰度分色 TIFF 和 JSON 报告。
+- CMYK 文件导出由应用 WebView 按当前界面渲染为 PNG，再通过 LittleCMS 转换；辅助 SVG 软打样/分色 API 需可选 CairoSVG 依赖。
 - ICC 软打样预览（输出 RGB 预览图）。
 - 总墨量报告及可选保黑 CMY 比例限制。
 
@@ -42,7 +42,7 @@ uvicorn app:app --host 127.0.0.1 --port 8767
 2. 四色分色以 SVG 栅格化图像为输入，不保留可编辑矢量透明度、PDF/X-4 对象、专色对象或陷印。
 3. 总墨量限制采用保黑比例缩减 CMY 的通用后处理，并报告限制前/后的最高与平均 TAC；这不等同于印厂专用 DeviceLink ICC 的黑版生成和分色策略。正式生产应使用印厂提供的 DeviceLink/输出配置文件并做打样确认。
 4. 本服务尚不生成 PDF/X-1a、PDF/X-4，也不提供专色、白墨、烫金、网点角度、陷印、网花和 RIP 控制。不能宣称为完整商业印前 RIP。
-5. SVG 内嵌图像的独立 ICC 源配置、SVG 滤镜与浏览器渲染一致性尚未完成；当前 SVG 栅格化按 sRGB 处理。
+5. SVG 内嵌图像的独立 ICC 源配置、SVG 滤镜与浏览器渲染一致性尚未完成；当前导出栅格化由应用 WebView 执行，并按 sRGB 处理。
 6. ICC 配置文件由用户自行提供，需确认其授权允许在项目工作流中使用。
 
 ## 接口
