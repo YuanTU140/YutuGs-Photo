@@ -34,7 +34,7 @@ def load_builtin_profile(profile_id: str) -> bytes:
         data = path.read_bytes()
     except OSError as exc:
         raise HTTPException(500, f"内置 ICC 配置文件缺失或无法读取：{path.name}") from exc
-    git_blob_hash = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\\0" + data).hexdigest()
+    git_blob_hash = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
     if git_blob_hash != BUILTIN_PROFILE_GIT_BLOB_SHA1.get(profile_id):
         raise HTTPException(500, "内置 ICC 配置文件完整性校验失败，请重新安装软件")
     parsed = open_profile(data, "内置输出")
