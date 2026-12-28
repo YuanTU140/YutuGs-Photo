@@ -163,7 +163,7 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
     const segment = path.segments[segmentIndex];
     if (segment.type === 'move') continue;
     let coarse: { t: number; point: Point; distance: number } | null = null;
-    for (let sample = 0; sample <= 40; sample++) {
+    for (let sample = 1; sample < 40; sample++) {
       const t = sample / 40;
       const candidate = segmentPoint(path, segmentIndex, t);
       if (!candidate) continue;
@@ -194,15 +194,17 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
   const segment = path.segments[best.segmentIndex];
   if (segment.type === 'move') return null;
   const targetIndex = segment.to;
+  // A closing segment ends at node 0; append its inserted node instead of shifting the whole path.
+  const insertIndex = targetIndex === 0 && path.closed ? path.nodes.length : targetIndex;
   const nodes = path.nodes.map(node => ({ ...node }));
   const shiftedSegments = path.segments.map(item => {
     if (item.type === 'move' || item.type === 'line' || item.type === 'quadratic') {
-      return { ...item, to: item.to >= targetIndex ? item.to + 1 : item.to } as PathSegment;
+      return { ...item, to: item.to >= insertIndex ? item.to + 1 : item.to } as PathSegment;
     }
     return {
       ...item,
-      from: item.from >= targetIndex ? item.from + 1 : item.from,
-      to: item.to >= targetIndex ? item.to + 1 : item.to,
+      from: item.from >= insertIndex ? item.from + 1 : item.from,
+      to: item.to >= insertIndex ? item.to + 1 : item.to,
     } as PathSegment;
   });
   let inserted: PathNode = { anchor: best.point, inHandle: null, outHandle: null, kind: 'corner' };
@@ -224,8 +226,8 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
     nodes[targetIndex] = { ...end, inHandle: c };
     inserted = { anchor: mid, inHandle: d, outHandle: e, kind: 'smooth' };
     replacement = [
-      { type: 'cubic', from: segment.from, to: targetIndex },
-      { type: 'cubic', from: targetIndex, to: targetIndex + 1 },
+      { type: 'cubic', from: segment.from, to: insertIndex },
+      { type: 'cubic', from: insertIndex, to: targetIndex },
     ];
   } else if (segment.type === 'quadratic') {
     const startIndex = starts[best.segmentIndex];
@@ -236,13 +238,13 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
     const q1 = lerp(segment.control, end.anchor, best.t);
     inserted = { anchor: lerp(q0, q1, best.t), inHandle: null, outHandle: null, kind: 'corner' };
     replacement = [
-      { type: 'quadratic', to: targetIndex, control: q0 },
-      { type: 'quadratic', to: targetIndex + 1, control: q1 },
+      { type: 'quadratic', to: insertIndex, control: q0 },
+      { type: 'quadratic', to: targetIndex, control: q1 },
     ];
   } else {
-    replacement = [{ type: 'line', to: targetIndex }, { type: 'line', to: targetIndex + 1 }];
+    replacement = [{ type: 'line', to: insertIndex }, { type: 'line', to: targetIndex }];
   }
-  nodes.splice(targetIndex, 0, inserted);
+  nodes.splice(insertIndex, 0, inserted);
   const segments = [...shiftedSegments];
   segments.splice(best.segmentIndex, 1, ...replacement);
   return { ...path, nodes, segments };
