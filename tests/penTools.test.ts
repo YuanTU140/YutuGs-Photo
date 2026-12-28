@@ -176,6 +176,19 @@ describe('pen tool path operations', () => {
     expect(fitted?.segments.at(-1)).toEqual({ type: 'cubic', from: fitted!.nodes.length - 1, to: 0 });
   });
 
+  it('keeps Illustrator smooth handles collinear while preserving opposite handle length', () => {
+    const path: VectorPath = {
+      nodes: [{ anchor: { x: 0, y: 0 }, inHandle: { x: -12, y: 0 }, outHandle: { x: 20, y: 0 }, kind: 'smooth' }],
+      segments: [{ type: 'move', to: 0 }],
+      closed: false,
+      fillRule: 'nonzero',
+    };
+    const moved = setPathNodeHandle(path, 0, 'out', { x: 0, y: 30 });
+    expect(moved.nodes[0].outHandle).toEqual({ x: 0, y: 30 });
+    expect(moved.nodes[0].inHandle?.x).toBeCloseTo(0);
+    expect(moved.nodes[0].inHandle?.y).toBeCloseTo(-12);
+  });
+
   it('converts a corner anchor into a smooth point by dragging its direction handle', () => {
     const path: VectorPath = {
       nodes: [{ anchor: { x: 10, y: 10 }, inHandle: null, outHandle: null, kind: 'corner' }],
