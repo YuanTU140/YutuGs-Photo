@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCurvesRgba, applyLevelsRgba, desaturateRgba, invertRgba, resampleRgba, type RgbaPixels } from '../src/core/rasterEffects';
+import { applyCurvesRgba, applyLevelsRgba, desaturateRgba, featherAlphaRgba, invertRgba, resampleRgba, type RgbaPixels } from '../src/core/rasterEffects';
 
 const pixel = (values: number[]): RgbaPixels => ({ width: values.length / 4, height: 1, data: new Uint8ClampedArray(values) });
 
@@ -22,6 +22,15 @@ describe('raster pixel operations', () => {
     expect(result.data[1]).toBe(200);
     expect(result.data[2]).toBe(228);
     expect(result.data[3]).toBe(91);
+  });
+  it('feathers alpha at transparent and canvas edges without changing RGB', () => {
+    const image: RgbaPixels = { width: 3, height: 1, data: new Uint8ClampedArray([10,20,30,255,40,50,60,255,70,80,90,255]) };
+    const result = featherAlphaRgba(image, 2);
+    expect(result.data[3]).toBeLessThan(255);
+    expect(result.data[7]).toBe(255);
+    expect(result.data[11]).toBeLessThan(255);
+    expect(Array.from(result.data.filter((_, index) => index % 4 !== 3))).toEqual([10,20,30,40,50,60,70,80,90]);
+    expect(Array.from(featherAlphaRgba(image, 0).data)).toEqual(Array.from(image.data));
   });
   it('resamples nearest-neighbor with exact source samples', () => {
     const result = resampleRgba(pixel([10, 20, 30, 255, 200, 210, 220, 128]), 4, 1, 'nearest');
