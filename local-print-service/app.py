@@ -19,10 +19,10 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:1420", "http
 INTENTS = {"perceptual": 0, "relative-colorimetric": 1, "saturation": 2, "absolute-colorimetric": 3}
 BPC_FLAG = getattr(ImageCms.Flags, "BLACKPOINTCOMPENSATION", 0x2000)
 BUILTIN_PROFILES = {
-    "generic-cmyk": Path(__file__).resolve().parent / "profiles" / "CGATS001Compat-v2-micro.icc",
+    "generic-cmyk": Path(__file__).resolve().parent / "profiles" / "Argyll-Generic-CMYK.icm",
 }
-BUILTIN_PROFILE_SHA256 = {
-    "generic-cmyk": "73e1ba37d2bad5bab2a964f40a9eed96209666efc067c3322626214bbef234a0",
+BUILTIN_PROFILE_GIT_BLOB_SHA1 = {
+    "generic-cmyk": "7f070779e4bac0e8037cd72944245e5c0ae62e09",
 }
 
 
@@ -34,7 +34,8 @@ def load_builtin_profile(profile_id: str) -> bytes:
         data = path.read_bytes()
     except OSError as exc:
         raise HTTPException(500, f"内置 ICC 配置文件缺失或无法读取：{path.name}") from exc
-    if hashlib.sha256(data).hexdigest() != BUILTIN_PROFILE_SHA256.get(profile_id):
+    git_blob_hash = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\\0" + data).hexdigest()
+    if git_blob_hash != BUILTIN_PROFILE_GIT_BLOB_SHA1.get(profile_id):
         raise HTTPException(500, "内置 ICC 配置文件完整性校验失败，请重新安装软件")
     parsed = open_profile(data, "内置输出")
     if parsed.profile.xcolor_space.strip() != "CMYK":
