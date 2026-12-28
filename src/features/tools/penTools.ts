@@ -356,7 +356,8 @@ export function removePathAnchorAt(path: VectorPath, point: Point, tolerance = 1
       distance = candidate;
     }
   }
-  if (index < 0 || (path.closed && index === 0)) return null;
+  if (index < 0) return null;
+  const wrapsStart = path.closed && index === 0;
 
   const starts = segmentStartIndices(path.segments);
   const incomingIndex = path.segments.findIndex((segment, i) => segment.type !== 'move' && segment.to === index);
@@ -393,7 +394,7 @@ export function removePathAnchorAt(path: VectorPath, point: Point, tolerance = 1
     const segment = path.segments[i];
     if (i === outgoingIndex) continue;
     if (i === incomingIndex) {
-      if (merged) segments.push(merged);
+      if (merged && !wrapsStart) segments.push(merged);
       continue;
     }
     if (segment.type === 'move') {
@@ -410,6 +411,7 @@ export function removePathAnchorAt(path: VectorPath, point: Point, tolerance = 1
       segments.push({ ...segment, to: remap(segment.to) });
     }
   }
+  if (wrapsStart && merged) segments.push(merged);
   if (!segments.length || segments[0].type !== 'move') return null;
   return { ...path, nodes, segments };
 }
