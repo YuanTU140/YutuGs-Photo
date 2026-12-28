@@ -397,6 +397,36 @@ fn apply_native_document_v3_command(
     Ok(session.document().clone())
 }
 
+/// Create one long-lived Rust-owned YGS3 session for a document tab.
+#[tauri::command]
+fn create_native_document_v3_session(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String, document: ygs_core::NativeDocumentV3) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
+    state.create(session_id, document).map_err(|error| error.to_string())
+}
+#[tauri::command]
+fn apply_native_document_v3_session_command(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String, command: ygs_core::EditCommandV3) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
+    state.apply(&session_id, command).map_err(|error| error.to_string())
+}
+#[tauri::command]
+fn undo_native_document_v3_session(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
+    state.undo(&session_id).map_err(|error| error.to_string())
+}
+#[tauri::command]
+fn redo_native_document_v3_session(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
+    state.redo(&session_id).map_err(|error| error.to_string())
+}
+#[tauri::command]
+fn snapshot_native_document_v3_session(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
+    state.snapshot(&session_id).map_err(|error| error.to_string())
+}
+#[tauri::command]
+fn replace_native_document_v3_session_document(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String, document: ygs_core::NativeDocumentV3) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
+    state.replace(&session_id, document).map_err(|error| error.to_string())
+}
+#[tauri::command]
+fn close_native_document_v3_session(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String) -> Result<bool, String> {
+    state.close(&session_id).map_err(|error| error.to_string())
+}
+
 /// Validate a document using the native Rust document model.
 #[tauri::command]
 fn validate_native_document(document: ygs_core::Document) -> Result<(), String> {
@@ -407,6 +437,7 @@ fn validate_native_document(document: ygs_core::Document) -> Result<(), String> 
 pub fn run() {
     tauri::Builder::default()
         .manage(LocalServiceProcesses::default())
+        .manage(ygs_core::NativeSessionRegistryV3::default())
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
             get_local_ai_bootstrap_status,
@@ -422,6 +453,13 @@ pub fn run() {
             validate_native_document,
             validate_native_document_v3,
             apply_native_document_v3_command,
+            create_native_document_v3_session,
+            apply_native_document_v3_session_command,
+            undo_native_document_v3_session,
+            redo_native_document_v3_session,
+            snapshot_native_document_v3_session,
+            replace_native_document_v3_session_document,
+            close_native_document_v3_session,
             import_svg_to_native_document_v3
         ])
         .setup(|app| {
