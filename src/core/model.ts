@@ -33,7 +33,7 @@ export type VectorObject = BaseObject & {
   filter?: { kind: 'gaussian-blur' | 'brightness' | 'hue-rotate'; amount: number } | null;
   gradient?: { startColor: Color; endColor: Color; angle?: number } | null; strokeGradient?: { startColor: Color; endColor: Color; angle?: number } | null;
 };
-export type RasterObject = BaseObject & { kind: 'image'; assetId: Id; x: number; y: number; width: number; height: number };
+export type RasterObject = BaseObject & { kind: 'image'; assetId: Id; x: number; y: number; width: number; height: number; /** Embedded grayscale layer-mask image asset; white reveals and black conceals. */ maskAssetId?: Id | null };
 export type EditorObject = VectorObject | RasterObject;
 export type PsdLayerBounds = { left: number; top: number; right: number; bottom: number };
 export type PsdChannelMetadata = { channelId: number; assetId?: Id | null; compression?: 'raw' | 'rle' | 'zip' | 'zip_prediction' | string | null; bitDepth?: 1 | 8 | 16 | 32 | null; byteLength?: number | null };
