@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { auditPsdLayerTree, classifyPsdLayer, normalizePsdOpacity } from '../src/io/psd';
+
+describe('PSD layer import preparation', () => {
+  it('normalizes ag-psd byte opacity instead of clamping it to one', () => {
+    expect(normalizePsdOpacity(255)).toBe(1);
+    expect(normalizePsdOpacity(128)).toBeCloseTo(128 / 255);
+    expect(normalizePsdOpacity(0)).toBe(0);
+    expect(normalizePsdOpacity(0.5)).toBe(0.5);
+  });
+
+  it('distinguishes group, adjustment and pixel layers', () => {
+    expect(classifyPsdLayer({ children: [] })).toBe('group');
+    expect(classifyPsdLayer({ adjustment: { type: 'levels' } })).toBe('adjustment');
+    expect(classifyPsdLayer({ canvas: {} })).toBe('pixel');
+  });
+
+  it('audits nested PSD structures and reports unsupported editable features', () => {
+    const audit = auditPsdLayerTree([
+      {
+        name: '组',
+        children: [
+          { name: '文字', text: { text: 'hello' }, left: 0, top: 0, right: 100, bottom: 40 },
+          { name: '蒙版层', mask: { disabled: false }, vectorMask: { paths: [] }, effects: { dropShadow: {} }, clipping: true },
+          { name: '智能对象', smartObject: { id: 'source' } },
+          { name: '曲线', adjustment: { type: 'curves' } },
+        ],
+      },
+    ]);
+    expect(audit.total).toBe(5);
+    expect(audit.groups).toBe(1);
+    expect(audit.maxDepth).toBe(1);
+    expect(audit.textLayers).toBe(1);
+    expect(audit.userMasks).toBe(1);
+    expect(audit.vectorMasks).toBe(1);
+    expect(audit.layerEffects).toBe(1);
+    expect(audit.clippingLayers).toBe(1);
+    expect(audit.smartObjects).toBe(1);
+    expect(audit.adjustmentLayers).toBe(1);
+    expect(audit.warnings).toHaveLength(7);
+  });
+
+  it('rejects excessive nesting, layer counts and unsafe layer bounds', () => {
+    expect(() => auditPsdLayerTree([{ children: [{ children: [{ children: [] }] }] }], 500, 1)).toThrow(/嵌套/);
+    expect(() => auditPsdLayerTree([{ name: '1' }, { name: '2' }], 1)).toThrow(/图层数量/);
+    expect(() => auditPsdLayerTree([{ left: 0, top: 0, right: 20000, bottom: 20000 }])).toThrow(/边界/);
+  });
+});
