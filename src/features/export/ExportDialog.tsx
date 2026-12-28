@@ -9,6 +9,34 @@ type BuiltinProfile = { id: string; description: string; color_space: string; sh
 const SERVICE = 'http://127.0.0.1:8767';
 const DEFAULT_PROFILE = 'generic-cmyk';
 
+async function rasterizeSvgForPrint(svg:string,dpi:number):Promise<Blob> {
+  const sourceUrl=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+  try {
+    const image=new Image();
+    await new Promise<void>((resolve,reject)=>{
+      image.onload=()=>resolve();
+      image.onerror=()=>reject(new Error('画板 SVG 无法在软件渲染引擎中正确栅格化。'));
+      image.src=sourceUrl;
+    });
+    const scale=dpi/96;
+    const width=Math.max(1,Math.round(image.naturalWidth*scale));
+    const height=Math.max(1,Math.round(image.naturalHeight*scale));
+    if(width*height>100_000_000) throw new Error('当前 DPI 下导出像素超过 1 亿，请降低分辨率或缩小画板。');
+    const canvas=document.createElement('canvas');
+    canvas.width=width; canvas.height=height;
+    const context=canvas.getContext('2d');
+    if(!context) throw new Error('无法创建导出画布。');
+    context.fillStyle='#ffffff';
+    context.fillRect(0,0,width,height);
+    context.drawImage(image,0,0,width,height);
+    const blob=await new Promise<Blob>((resolve,reject)=>{
+      canvas.toBlob(result=>result?resolve(result):reject(new Error('画板 PNG 栅格化失败。')),'image/png');
+    });
+    return blob;
+  } finally { URL.revokeObjectURL(sourceUrl); }
+}
+
+
 export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
   const [format,setFormat] = useState<ExportFormat>('pdf');
   const [mode,setMode] = useState<'RGB'|'CMYK'>('RGB');
@@ -70,7 +98,8 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
     setBusy(true); setMessage('正在使用内置 ICC 执行色彩转换并生成文件…');
     try {
       const body = new FormData();
-      body.append('artwork',new Blob([svg],{type:'image/svg+xml'}),`${fileName}.svg`);
+      const rasterArtwork=await rasterizeSvgForPrint(svg,dpi);
+      body.append('artwork',rasterArtwork,`${fileName}.png`);
       body.append('profile_id',DEFAULT_PROFILE);
       body.append('format',format); body.append('dpi',String(dpi)); body.append('quality',String(quality));
       body.append('intent',intent); body.append('black_point_compensation',String(bpc)); body.append('total_ink_limit',String(tac));
