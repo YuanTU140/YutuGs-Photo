@@ -412,7 +412,7 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
         density: layer.psd.user_mask.density, feather: layer.psd.user_mask.feather, channelAssetId: layer.psd.user_mask.channel_asset_id } : null,
       vectorMask: layer.psd.vector_mask, effects: layer.psd.effects, textEngineData: layer.psd.text_engine_data,
       smartObject: layer.psd.smart_object, adjustment: layer.psd.adjustment, fillData: layer.psd.fill_data,
-      additionalChannels: layer.psd.additional_channels.map(channel => ({ channelId:channel.channel_id, assetId:channel.asset_id,
+      additionalChannels: layer.psd.additional_channels.map(channel => ({ channelId:channel.channel_id, assetId:channel.asset_id ?? undefined,
         compression:channel.compression, bitDepth:channel.bit_depth as 1|8|16|32|null, byteLength:channel.byte_length })),
       taggedBlocks: layer.psd.tagged_blocks.map(block => ({ signature:block.signature, key:block.key, payloadBase64:block.payload_base64 })),
       unknownData: layer.psd.unknown_data.map(block => ({ signature:block.signature, key:block.key, payloadBase64:block.payload_base64 })),
