@@ -40,20 +40,76 @@ function simplifyRdp(points: Point[], tolerance: number): Point[] {
 }
 
 export function createThreePointCurvePath(start: Point, end: Point, through: Point): VectorPath {
-  // Equal cubic controls make the curve pass through the third point at t = 0.5.
-  const control = {
-    x: (through.x - (start.x + end.x) * 0.125) / 0.75,
-    y: (through.y - (start.y + end.y) * 0.125) / 0.75,
+  const determinant = 2 * (
+    start.x * (end.y - through.y) +
+    end.x * (through.y - start.y) +
+    through.x * (start.y - end.y)
+  );
+  if (Math.abs(determinant) < 1e-7) {
+    const control = {
+      x: 2 * through.x - (start.x + end.x) * 0.5,
+      y: 2 * through.y - (start.y + end.y) * 0.5,
+    };
+    return {
+      nodes: [
+        { anchor: { ...start }, inHandle: null, outHandle: null, kind: 'corner' },
+        { anchor: { ...end }, inHandle: null, outHandle: null, kind: 'corner' },
+      ],
+      segments: [{ type: 'move', to: 0 }, { type: 'quadratic', to: 1, control }],
+      closed: false,
+      fillRule: 'nonzero',
+    };
+  }
+
+  const startSquared = start.x * start.x + start.y * start.y;
+  const endSquared = end.x * end.x + end.y * end.y;
+  const throughSquared = through.x * through.x + through.y * through.y;
+  const center = {
+    x: (startSquared * (end.y - through.y) + endSquared * (through.y - start.y) + throughSquared * (start.y - end.y)) / determinant,
+    y: (startSquared * (through.x - end.x) + endSquared * (start.x - through.x) + throughSquared * (end.x - start.x)) / determinant,
   };
-  return {
-    nodes: [
-      { anchor: { ...start }, inHandle: null, outHandle: control, kind: 'smooth' },
-      { anchor: { ...end }, inHandle: control, outHandle: null, kind: 'smooth' },
-    ],
-    segments: [{ type: 'move', to: 0 }, { type: 'cubic', from: 0, to: 1 }],
-    closed: false,
-    fillRule: 'nonzero',
-  };
+  const radius = Math.hypot(start.x - center.x, start.y - center.y);
+  const startAngle = Math.atan2(start.y - center.y, start.x - center.x);
+  const endAngle = Math.atan2(end.y - center.y, end.x - center.x);
+  const throughAngle = Math.atan2(through.y - center.y, through.x - center.x);
+  const positiveSweep = (angle: number) => ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const ccwSweep = positiveSweep(endAngle - startAngle);
+  const throughSweep = positiveSweep(throughAngle - startAngle);
+  const sweep = throughSweep <= ccwSweep + 1e-7 ? ccwSweep : ccwSweep - Math.PI * 2;
+  const count = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
+  const delta = sweep / count;
+  const nodes: PathNode[] = Array.from({ length: count + 1 }, (_, index) => {
+    const angle = startAngle + delta * index;
+    return {
+      anchor: {
+        x: center.x + Math.cos(angle) * radius,
+        y: center.y + Math.sin(angle) * radius,
+      },
+      inHandle: null,
+      outHandle: null,
+      kind: 'smooth',
+    };
+  });
+  nodes[0].anchor = { ...start };
+  nodes[nodes.length - 1].anchor = { ...end };
+  const segments: PathSegment[] = [{ type: 'move', to: 0 }];
+  for (let index = 0; index < count; index++) {
+    const angleA = startAngle + delta * index;
+    const angleB = angleA + delta;
+    const factor = (4 / 3) * Math.tan(delta / 4);
+    const tangentA = { x: -Math.sin(angleA) * radius, y: Math.cos(angleA) * radius };
+    const tangentB = { x: -Math.sin(angleB) * radius, y: Math.cos(angleB) * radius };
+    nodes[index].outHandle = {
+      x: nodes[index].anchor.x + factor * tangentA.x,
+      y: nodes[index].anchor.y + factor * tangentA.y,
+    };
+    nodes[index + 1].inHandle = {
+      x: nodes[index + 1].anchor.x - factor * tangentB.x,
+      y: nodes[index + 1].anchor.y - factor * tangentB.y,
+    };
+    segments.push({ type: 'cubic', from: index, to: index + 1 });
+  }
+  return { nodes, segments, closed: false, fillRule: 'nonzero' };
 }
 
 export function smoothPathNodes(nodes: PathNode[], closed = false): PathNode[] {
