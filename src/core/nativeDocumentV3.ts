@@ -119,6 +119,7 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
     if (object.kind === 'image') {
       const asset = doc.assets[object.assetId];
       if (!asset) blockers.add(`图像资源引用缺失：${object.id}`);
+      else if (asset.byteLength > 0 && !asset.dataUrl && !asset.storageKey) blockers.add(`图像资源缺少可迁移的数据或存储地址：${asset.id}`);
       continue;
     }
     const colorNeedsMapping = (value: Color | null | undefined) =>
@@ -126,6 +127,16 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
     if (colorNeedsMapping(object.fill) || colorNeedsMapping(object.stroke)) blockers.add(`非十六进制颜色尚未映射到 YGS3：${object.id}`);
     if (object.filter) blockers.add(`滤镜属性尚未映射到 YGS3：${object.id}`);
     if (object.spotInkId) blockers.add(`对象专色引用尚未映射到 YGS3：${object.id}`);
+  }
+
+  // Run the real projection as part of the audit. Static field checks alone
+  // are insufficient: malformed paints, dash arrays or embedded assets can
+  // still make conversion throw even when no known blocker was recorded.
+  try {
+    ygs2ToNativeDocumentV3(doc);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    blockers.add(`YGS2→YGS3 实际转换失败：${detail}`);
   }
 
   return { blockers: [...blockers], canBecomeCanonical: blockers.size === 0 };
