@@ -31,6 +31,20 @@ describe('raster layer mask commands', () => {
     expect(restored.document.assets[mask.id]).toEqual(mask);
   });
 
+  it('deletes selected pixels by replacing the raster asset and supports undo and redo', () => {
+    const { document, image } = fixture();
+    const history = createHistory(document);
+    const replacement: RasterAsset = { id: 'pixels-after-delete', mimeType: 'image/png', byteLength: 2, contentHash: '', storageKey: 'embedded:pixels-after-delete', width: 2, height: 2, dataUrl: 'data:image/png;base64,AQ==' };
+    const changed = dispatch(history, { type: 'raster.assets.replace', replacements: [{ objectId: image.id, asset: replacement }] });
+    expect((changed.document.objects[image.id] as RasterObject).assetId).toBe(replacement.id);
+    expect(changed.document.assets[replacement.id]).toEqual(replacement);
+    const reverted = undo(changed);
+    expect((reverted.document.objects[image.id] as RasterObject).assetId).toBe('source');
+    expect(reverted.document.assets.source).toBeDefined();
+    const restored = redo(reverted);
+    expect((restored.document.objects[image.id] as RasterObject).assetId).toBe(replacement.id);
+  });
+
   it('persists the mask reference and embedded mask asset through YGS save and reopen', async () => {
     const { document, image } = fixture();
     const mask: RasterAsset = { id: 'mask', mimeType: 'image/png', byteLength: 1, contentHash: '', storageKey: 'embedded:mask', width: 2, height: 2, dataUrl: 'data:image/png;base64,AA==' };
