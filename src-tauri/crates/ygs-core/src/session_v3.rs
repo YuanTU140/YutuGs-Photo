@@ -102,3 +102,98 @@ impl NativeSessionRegistryV3 {
         Ok(self.lock()?.len())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{BlendMode, NativeArtboard, NativeLayer, NativeLayerKind};
+
+    fn document(id: &str, name: &str) -> NativeDocumentV3 {
+        NativeDocumentV3 {
+            magic: "YGS3".into(),
+            schema_version: 3,
+            id: id.into(),
+            name: name.into(),
+            color_space: "srgb".into(),
+            units: "px".into(),
+            resolution_dpi: 300.0,
+            artboards: vec![NativeArtboard {
+                id: format!("{id}-board"),
+                name: "Artboard".into(),
+                x: 0.0,
+                y: 0.0,
+                width: 100.0,
+                height: 100.0,
+                layer_ids: vec![format!("{id}-layer")],
+                background: None,
+            }],
+            layers: vec![NativeLayer {
+                id: format!("{id}-layer"),
+                name: "Layer".into(),
+                parent_id: None,
+                object_ids: vec![],
+                visible: true,
+                locked: false,
+                opacity: 1.0,
+                blend_mode: BlendMode::Normal,
+                kind: NativeLayerKind::Vector,
+                fill_opacity: None,
+            }],
+            objects: vec![],
+            assets: vec![],
+            guides: vec![],
+            source_payloads: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn sessions_are_isolated_and_keep_independent_undo_redo() {
+        let registry = NativeSessionRegistryV3::default();
+        registry.create("tab-a".into(), document("doc-a", "Document A")).unwrap();
+        registry.create("tab-b".into(), document("doc-b", "Document B")).unwrap();
+
+        let changed = registry.apply("tab-a", EditCommandV3::RenameLayer {
+            layer_id: "doc-a-layer".into(),
+            name: "Changed A".into(),
+        }).unwrap();
+        assert!(changed.can_undo);
+        assert_eq!(changed.document.layers[0].name, "Changed A");
+        assert_eq!(registry.snapshot("tab-b").unwrap().document.layers[0].name, "Layer");
+
+        let undone = registry.undo("tab-a").unwrap();
+        assert_eq!(undone.document.layers[0].name, "Layer");
+        assert!(undone.can_redo);
+        let redone = registry.redo("tab-a").unwrap();
+        assert_eq!(redone.document.layers[0].name, "Changed A");
+        assert!(!redone.can_redo);
+        assert_eq!(registry.session_count().unwrap(), 2);
+    }
+
+    #[test]
+    fn replace_resets_history_and_close_does_not_close_other_tabs() {
+        let registry = NativeSessionRegistryV3::default();
+        registry.create("tab-a".into(), document("doc-a", "Document A")).unwrap();
+        registry.create("tab-b".into(), document("doc-b", "Document B")).unwrap();
+        registry.apply("tab-a", EditCommandV3::RenameLayer {
+            layer_id: "doc-a-layer".into(),
+            name: "Changed".into(),
+        }).unwrap();
+
+        let reopened = registry.replace("tab-a", document("doc-a-reopened", "Reopened")).unwrap();
+        assert_eq!(reopened.document.name, "Reopened");
+        assert!(!reopened.can_undo);
+        assert!(!reopened.can_redo);
+        assert!(registry.close("tab-a").unwrap());
+        assert_eq!(registry.snapshot("tab-b").unwrap().document.name, "Document B");
+        assert_eq!(registry.session_count().unwrap(), 1);
+    }
+
+    #[test]
+    fn duplicate_or_unknown_session_ids_are_rejected() {
+        let registry = NativeSessionRegistryV3::default();
+        registry.create("tab-a".into(), document("doc-a", "Document A")).unwrap();
+        assert!(registry.create("tab-a".into(), document("doc-b", "Document B")).is_err());
+        assert!(registry.snapshot("missing").is_err());
+        assert!(registry.create("  ".into(), document("doc-c", "Document C")).is_err());
+    }
+}
