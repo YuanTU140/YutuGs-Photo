@@ -62,7 +62,55 @@ fn true_value()->bool{true}
 #[serde(rename_all="snake_case")]
 pub enum NativeLayerKind { Raster, #[default] Vector, Text, Adjustment, Group }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct NativeLayer { pub id:String,pub name:String,#[serde(default)] pub parent_id:Option<String>,#[serde(default)] pub object_ids:Vec<String>,#[serde(default="true_value")] pub visible:bool,#[serde(default)] pub locked:bool,#[serde(default="one")] pub opacity:f64,#[serde(default)] pub blend_mode:BlendMode,#[serde(default)] pub kind:NativeLayerKind,#[serde(default)] pub fill_opacity:Option<f64> }
+#[serde(rename_all="snake_case")]
+pub struct PsdLayerBounds { pub left:f64, pub top:f64, pub right:f64, pub bottom:f64 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub struct PsdChannelMetadata { pub channel_id:i16, #[serde(default)] pub asset_id:Option<String>, #[serde(default)] pub compression:Option<String>, #[serde(default)] pub bit_depth:Option<u16>, #[serde(default)] pub byte_length:Option<u64> }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub struct PsdTaggedBlock { pub signature:String, pub key:String, #[serde(default)] pub payload_base64:Option<String> }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub struct PsdMaskMetadata {
+    #[serde(default)] pub bounds:Option<PsdLayerBounds>,
+    #[serde(default)] pub default_color:u8,
+    #[serde(default)] pub disabled:bool,
+    #[serde(default)] pub inverted:bool,
+    #[serde(default)] pub relative:bool,
+    #[serde(default)] pub density:Option<f64>,
+    #[serde(default)] pub feather:Option<f64>,
+    #[serde(default)] pub channel_asset_id:Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all="snake_case")]
+pub struct PsdLayerMetadata {
+    #[serde(default)] pub source_layer_id:Option<i32>,
+    #[serde(default)] pub section_type:Option<String>,
+    #[serde(default)] pub blend_key:Option<String>,
+    #[serde(default)] pub clipping:bool,
+    #[serde(default)] pub transparency_protected:bool,
+    #[serde(default)] pub position_protected:bool,
+    #[serde(default)] pub composite_protected:bool,
+    #[serde(default)] pub source_bounds:Option<PsdLayerBounds>,
+    #[serde(default)] pub user_mask:Option<PsdMaskMetadata>,
+    #[serde(default)] pub vector_mask:Option<serde_json::Value>,
+    #[serde(default)] pub effects:Option<serde_json::Value>,
+    #[serde(default)] pub text_engine_data:Option<String>,
+    #[serde(default)] pub smart_object:Option<serde_json::Value>,
+    #[serde(default)] pub adjustment:Option<serde_json::Value>,
+    #[serde(default)] pub fill_data:Option<serde_json::Value>,
+    #[serde(default)] pub additional_channels:Vec<PsdChannelMetadata>,
+    #[serde(default)] pub tagged_blocks:Vec<PsdTaggedBlock>,
+    #[serde(default)] pub unknown_data:Vec<PsdTaggedBlock>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeLayer { pub id:String,pub name:String,#[serde(default)] pub parent_id:Option<String>,#[serde(default)] pub object_ids:Vec<String>,#[serde(default="true_value")] pub visible:bool,#[serde(default)] pub locked:bool,#[serde(default="one")] pub opacity:f64,#[serde(default)] pub blend_mode:BlendMode,#[serde(default)] pub kind:NativeLayerKind,#[serde(default)] pub fill_opacity:Option<f64>,#[serde(default)] pub psd:Option<PsdLayerMetadata> }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NativeArtboard { pub id:String,pub name:String,pub x:f64,pub y:f64,pub width:f64,pub height:f64,#[serde(default)] pub layer_ids:Vec<String>,#[serde(default)] pub background:Option<ColorValue> }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -134,7 +182,13 @@ impl NativeDocumentV3 {
   for object in &self.objects {
    if !assigned.contains(object.id.as_str()){return Err(format!("Object is not indexed by its layer: {}",object.id))}
   }
-  for l in &self.layers {if !l.opacity.is_finite()||!(0.0..=1.0).contains(&l.opacity)||l.fill_opacity.is_some_and(|value|!value.is_finite()||!(0.0..=1.0).contains(&value)){return Err(format!("Invalid layer opacity: {}",l.id))}if let Some(p)=&l.parent_id{if !lids.contains(p.as_str()){return Err(format!("Missing parent layer: {p}"))}}for id in &l.object_ids{if !oids.contains(id.as_str()){return Err(format!("Missing object: {id}"))}}}
+  for l in &self.layers {if let Some(psd)=&l.psd {
+    let valid_bounds=|bounds:&PsdLayerBounds|[bounds.left,bounds.top,bounds.right,bounds.bottom].iter().all(|v|v.is_finite())&&bounds.right>=bounds.left&&bounds.bottom>=bounds.top;
+    if psd.source_bounds.as_ref().is_some_and(|b|!valid_bounds(b))||psd.user_mask.as_ref().and_then(|m|m.bounds.as_ref()).is_some_and(|b|!valid_bounds(b)) { return Err(format!("Invalid PSD layer bounds: {}",l.id)); }
+    if psd.user_mask.as_ref().is_some_and(|m|m.density.is_some_and(|v|!unit(v))||m.feather.is_some_and(|v|!v.is_finite()||v<0.0)) { return Err(format!("Invalid PSD mask parameters: {}",l.id)); }
+    if psd.additional_channels.iter().any(|c|c.byte_length.is_some_and(|n|n>2_147_483_648)||c.bit_depth.is_some_and(|d|!matches!(d,1|8|16|32))) { return Err(format!("Invalid PSD channel metadata: {}",l.id)); }
+    if psd.tagged_blocks.iter().chain(psd.unknown_data.iter()).any(|b|b.signature.len()!=4||b.key.trim().is_empty()) { return Err(format!("Invalid PSD tagged block: {}",l.id)); }
+  } if !l.opacity.is_finite()||!(0.0..=1.0).contains(&l.opacity)||l.fill_opacity.is_some_and(|value|!value.is_finite()||!(0.0..=1.0).contains(&value)){return Err(format!("Invalid layer opacity: {}",l.id))}if let Some(p)=&l.parent_id{if !lids.contains(p.as_str()){return Err(format!("Missing parent layer: {p}"))}}for id in &l.object_ids{if !oids.contains(id.as_str()){return Err(format!("Missing object: {id}"))}}}
   for b in &self.artboards{if ![b.x,b.y,b.width,b.height].iter().all(|v|v.is_finite())||b.width<=0.0||b.height<=0.0||b.background.as_ref().is_some_and(|color|!valid_color(color)){return Err(format!("Invalid artboard: {}",b.id))}for id in &b.layer_ids{if !lids.contains(id.as_str()){return Err(format!("Missing layer: {id}"))}}}
   let board_ids:HashSet<&str>=self.artboards.iter().map(|board|board.id.as_str()).collect();
   for guide in &self.guides{
