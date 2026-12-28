@@ -158,3 +158,51 @@ export class NativeDocumentV3Controller {
     });
   }
 }
+
+
+/** Frontend owner for one Rust session per open document tab. */
+export class NativeDocumentV3SessionManager {
+  private readonly sessions = new Map<string, NativeDocumentV3Controller>();
+
+  async openTab(tabId: string, document: NativeDocumentV3Json): Promise<NativeDocumentV3Controller> {
+    if (this.sessions.has(tabId)) throw new Error(`YGS3 tab session already exists: ${tabId}`);
+    const controller = await NativeDocumentV3Controller.open(tabId, document);
+    this.sessions.set(tabId, controller);
+    return controller;
+  }
+
+  async openFileTab(tabId: string, file: Blob): Promise<NativeDocumentV3Controller> {
+    if (this.sessions.has(tabId)) throw new Error(`YGS3 tab session already exists: ${tabId}`);
+    const controller = await NativeDocumentV3Controller.openFile(tabId, file);
+    this.sessions.set(tabId, controller);
+    return controller;
+  }
+
+  get(tabId: string): NativeDocumentV3Controller | undefined {
+    return this.sessions.get(tabId);
+  }
+
+  async saveTab(tabId: string): Promise<Blob> {
+    const controller = this.sessions.get(tabId);
+    if (!controller) throw new Error(`YGS3 tab session not found: ${tabId}`);
+    return controller.saveBlob();
+  }
+
+  async closeTab(tabId: string): Promise<boolean> {
+    const controller = this.sessions.get(tabId);
+    if (!controller) return false;
+    await controller.close();
+    this.sessions.delete(tabId);
+    return true;
+  }
+
+  async closeAll(): Promise<void> {
+    const entries = [...this.sessions.entries()];
+    await Promise.all(entries.map(async ([tabId, controller]) => {
+      await controller.close();
+      this.sessions.delete(tabId);
+    }));
+  }
+
+  get size(): number { return this.sessions.size; }
+}
