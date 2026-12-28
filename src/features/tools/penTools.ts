@@ -384,7 +384,7 @@ export function removePathAnchorAt(path: VectorPath, point: Point, tolerance = 1
   const wrapsStart = path.closed && index === 0;
 
   const starts = segmentStartIndices(path.segments);
-  const incomingIndex = path.segments.findIndex((segment, i) => segment.type !== 'move' && segment.to === index);
+  const incomingIndex = path.segments.findIndex(segment => segment.type !== 'move' && segment.to === index);
   const outgoingIndex = starts.findIndex((start, i) => start === index && path.segments[i].type !== 'move');
   const incoming = incomingIndex >= 0 ? path.segments[incomingIndex] : null;
   const outgoing = outgoingIndex >= 0 ? path.segments[outgoingIndex] : null;
