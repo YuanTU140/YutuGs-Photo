@@ -5,7 +5,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeMock }));
 
 import { createDocument } from '../src/core/model';
 import { ygs2ToNativeDocumentV3 } from '../src/core/nativeDocumentV3';
-import { NativeDocumentV3Controller, type NativeSessionSnapshotV3 } from '../src/core/nativeEditorV3';
+import { NativeDocumentV3Controller, NativeDocumentV3SessionManager, type NativeSessionSnapshotV3 } from '../src/core/nativeEditorV3';
 import { decodeNativeYgs3, encodeNativeYgs3 } from '../src/persistence/ygs3';
 
 describe('persistent Rust YGS3 session controller', () => {
@@ -97,5 +97,31 @@ describe('persistent Rust YGS3 session controller', () => {
       'create_native_document_v3_session',
       'snapshot_native_document_v3_session',
     ]);
+  });
+
+  it('keeps separate controllers for multiple tabs and closes only the requested tab', async () => {
+    const docA = ygs2ToNativeDocumentV3(createDocument('Tab A'));
+    const docB = ygs2ToNativeDocumentV3(createDocument('Tab B'));
+    const snapshot = (sessionId: string, document: typeof docA): NativeSessionSnapshotV3 => ({
+      sessionId, document, canUndo: false, canRedo: false,
+    });
+    invokeMock
+      .mockResolvedValueOnce(snapshot('tab-a', docA))
+      .mockResolvedValueOnce(snapshot('tab-b', docB))
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true);
+
+    const manager = new NativeDocumentV3SessionManager();
+    const tabA = await manager.openTab('tab-a', docA);
+    const tabB = await manager.openTab('tab-b', docB);
+    expect(manager.size).toBe(2);
+    expect(manager.get('tab-a')).toBe(tabA);
+    expect(manager.get('tab-b')).toBe(tabB);
+
+    expect(await manager.closeTab('tab-a')).toBe(true);
+    expect(manager.size).toBe(1);
+    expect(manager.get('tab-b')).toBe(tabB);
+    await manager.closeAll();
+    expect(manager.size).toBe(0);
   });
 });
