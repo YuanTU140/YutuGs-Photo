@@ -171,6 +171,67 @@ describe('YGS3 native document schema compatibility', () => {
     expect(audit.blockers.some(item => item.includes('描边端点'))).toBe(false);
   });
 
+  it('reports real YGS2-to-YGS3 projection failures as migration blockers instead of throwing', () => {
+    const document = createDocument('Projection failure audit');
+    const layer = document.layers[0];
+    const object: VectorObject = {
+      id: 'malformed-dash',
+      name: 'Malformed dash',
+      kind: 'rect',
+      geometry: { x: 0, y: 0, width: 20, height: 20 },
+      transform: identityMatrix(),
+      opacity: 1,
+      visible: true,
+      locked: false,
+      layerId: layer.id,
+      fill: '#ffffff',
+      stroke: '#000000',
+      strokeWidth: 2,
+      strokeDasharray: '4 nope',
+    };
+    document.objects[object.id] = object;
+    layer.objectIds.push(object.id);
+
+    expect(() => auditYgs2DocumentForV3Migration(document)).not.toThrow();
+    const audit = auditYgs2DocumentForV3Migration(document);
+    expect(audit.canBecomeCanonical).toBe(false);
+    expect(audit.blockers.some(item => item.includes('YGS2→YGS3 实际转换失败') && item.includes('虚线'))).toBe(true);
+  });
+
+  it('blocks image objects whose raster bytes have neither embedded data nor a storage reference', () => {
+    const document = createDocument('Missing raster payload');
+    const layer = document.layers[0];
+    document.assets['asset-missing-payload'] = {
+      id: 'asset-missing-payload',
+      mimeType: 'image/png',
+      byteLength: 128,
+      contentHash: '',
+      storageKey: '',
+      width: 10,
+      height: 10,
+    };
+    document.objects['image-missing-payload'] = {
+      id: 'image-missing-payload',
+      name: 'Missing image bytes',
+      kind: 'image',
+      assetId: 'asset-missing-payload',
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      transform: identityMatrix(),
+      opacity: 1,
+      visible: true,
+      locked: false,
+      layerId: layer.id,
+    };
+    layer.objectIds.push('image-missing-payload');
+
+    const audit = auditYgs2DocumentForV3Migration(document);
+    expect(audit.canBecomeCanonical).toBe(false);
+    expect(audit.blockers).toContain('图像资源缺少可迁移的数据或存储地址：asset-missing-payload');
+  });
+
   it('does not report a document as migration-safe while YGS2-only print metadata remains', () => {
     const audit = auditYgs2DocumentForV3Migration(createDocument('Baseline'));
     expect(audit.canBecomeCanonical).toBe(false);
