@@ -59,11 +59,12 @@ Implemented in the current branch:
 - Tauri commands create, apply, undo, redo, snapshot, replace and close a specific session.
 - Replacing a document validates it before mutation and clears only that session's undo/redo history.
 - The frontend `NativeDocumentV3Controller.open(sessionId, document)` binds to the Rust session and delegates all edits/history/snapshots to it. It serializes calls per controller and rejects use after close.
+- Added a checksummed `.ygs3` persistence envelope (`magic=YGS3`, schema version 3, SHA-256 payload checksum) that embeds native asset bytes. Controller helpers `openFile` and `saveBlob` reopen/save the authoritative Rust session snapshot.
 - Rust tests cover two-tab isolation, independent undo/redo, replacement/history reset, duplicate IDs, unknown IDs and closing one session without affecting another. Frontend tests cover command routing and controller lifecycle.
 
 Not yet complete:
 - The React tab store still uses YGS2 `HistoryState` as the live editing model. The new Rust sessions/controller are infrastructure, not yet the canvas source of truth.
-- Existing `.ygs` save/open remains the YGS2 format. Native session snapshot retrieval is available, but App save/open has not yet been migrated to a versioned YGS3 persistence envelope.
+- Existing App `.ygs` save/open remains the YGS2 format. The new `.ygs3` file serializer and controller-level open/save APIs are implemented and tested, but the App file dialogs and current document tab model have not yet been switched to them.
 - Canvas rendering, hit testing, selection, path-node editing, layer panels and all existing commands are not yet routed through the YGS3 session.
 - Closing/reopening tabs in the current App does not yet create/restore/close the corresponding Rust session automatically.
 
