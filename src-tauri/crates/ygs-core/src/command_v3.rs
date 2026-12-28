@@ -276,8 +276,8 @@ mod tests {
             magic: "YGS3".into(), schema_version: 3, id: "doc".into(), name: "Test".into(), color_space: "srgb".into(), units: "px".into(), resolution_dpi: 300.0,
             artboards: vec![NativeArtboard { id: "board".into(), name: "Board".into(), x: 0.0, y: 0.0, width: 100.0, height: 100.0, layer_ids: vec!["layer-a".into(), "layer-b".into()], background: None }],
             layers: vec![
-                NativeLayer { id: "layer-a".into(), name: "A".into(), parent_id: None, object_ids: vec!["shape".into()], visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal, kind: crate::NativeLayerKind::Vector, fill_opacity: None },
-                NativeLayer { id: "layer-b".into(), name: "B".into(), parent_id: None, object_ids: vec![], visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal, kind: crate::NativeLayerKind::Vector, fill_opacity: None },
+                NativeLayer { id: "layer-a".into(), name: "A".into(), parent_id: None, object_ids: vec!["shape".into()], visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal, kind: crate::NativeLayerKind::Vector, fill_opacity: None, psd: None },
+                NativeLayer { id: "layer-b".into(), name: "B".into(), parent_id: None, object_ids: vec![], visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal, kind: crate::NativeLayerKind::Vector, fill_opacity: None, psd: None },
             ],
             objects: vec![object], assets: vec![], guides: vec![], source_payloads: Default::default(),
         }
