@@ -1,0 +1,13 @@
+ArgyllCMS Generic CMYK ICC Profile
+
+File: Argyll-Generic-CMYK.icm
+Origin: Argyll Color Management System, by Graeme W. Gill.
+The profile is identified by the Krita project as "public domain, created by Greame [sic] Gill":
+https://github.com/KDE/krita/blob/master/krita/data/profiles/licenses.txt
+
+The profile author explicitly released this profile into the public domain:
+https://github.com/imbo/imbo/blob/c44e8fba13e088cce3bc4f845cbf437d9a04c220/data/profiles/argyllcms_cmyk.LICENSE
+
+Author's description: a generic CMYK response based on a chemical proof measurement set; its B2A conversions are set up for an sRGB source.
+
+The profile is provided as-is, without warranty. It is a generic fallback profile and does not characterize any particular press, ink set, paper stock, or print provider. Do not represent it as Japan Color, FOGRA, GRACoL, or a printer-certified profile.
