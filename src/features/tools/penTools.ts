@@ -184,6 +184,15 @@ export function fitFreehandPath(points: Point[], tolerance = 1.5, closed = false
   return { nodes, segments, closed, fillRule: 'nonzero' };
 }
 
+export function constrainPenHandle(anchor: Point, point: Point, angleStep = Math.PI / 4): Point {
+  const dx = point.x - anchor.x;
+  const dy = point.y - anchor.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-6 || !Number.isFinite(angleStep) || angleStep <= 0) return { ...point };
+  const angle = Math.round(Math.atan2(dy, dx) / angleStep) * angleStep;
+  return { x: anchor.x + Math.cos(angle) * length, y: anchor.y + Math.sin(angle) * length };
+}
+
 export function setPathNodeDirection(path: VectorPath, index: number, handlePoint: Point): VectorPath {
   const source = path.nodes[index];
   if (!source) return path;
