@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   applyCurvesRgba, applyLevelsRgba, featherAlphaRgba, resampleRgba,
-  type LevelsChannel, type ResamplingMethod, type RgbaPixels,
+  type CurvePoint, type LevelsChannel, type ResamplingMethod, type RgbaPixels,
 } from '../../core/rasterEffects';
 
 export type RasterAdjustmentSettings =
   | { kind: 'levels'; channel: LevelsChannel; black: number; white: number; gamma: number }
-  | { kind: 'curves'; channel: LevelsChannel; midpoint: number }
+  | { kind: 'curves'; channel: LevelsChannel; points: readonly CurvePoint[] }
   | { kind: 'feather'; radius: number }
   | { kind: 'resize'; width: number; height: number; method: ResamplingMethod };
 
@@ -29,10 +29,9 @@ const CHANNELS: Array<{ value: LevelsChannel; label: string }> = [
 function processPreview(image: RgbaPixels, settings: RasterAdjustmentSettings): RgbaPixels {
   if (settings.kind === 'levels') return applyLevelsRgba(image, settings);
   if (settings.kind === 'curves') {
-    const curve = [[0, 0], [128, settings.midpoint], [255, 255]] as const;
     return applyCurvesRgba(image, settings.channel === 'rgb'
-      ? { rgb: curve }
-      : { [settings.channel]: curve });
+      ? { rgb: settings.points }
+      : { [settings.channel]: settings.points });
   }
   if (settings.kind === 'feather') return featherAlphaRgba(image, settings.radius);
   return resampleRgba(image, settings.width, settings.height, settings.method);
@@ -43,7 +42,8 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
   const [black, setBlack] = useState(0);
   const [white, setWhite] = useState(255);
   const [gamma, setGamma] = useState(1);
-  const [midpoint, setMidpoint] = useState(128);
+  const [curvePoints, setCurvePoints] = useState<CurvePoint[]>([[0, 0], [128, 128], [255, 255]]);
+  const [draggedPoint, setDraggedPoint] = useState<number | null>(null);
   const [radius, setRadius] = useState(8);
   const [width, setWidth] = useState(sourceWidth);
   const [height, setHeight] = useState(sourceHeight);
@@ -55,10 +55,10 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
 
   const settings = useMemo<RasterAdjustmentSettings>(() => {
     if (mode === 'levels') return { kind: mode, channel, black, white, gamma };
-    if (mode === 'curves') return { kind: mode, channel, midpoint };
+    if (mode === 'curves') return { kind: mode, channel, points: curvePoints };
     if (mode === 'feather') return { kind: mode, radius };
     return { kind: mode, width, height, method };
-  }, [mode, channel, black, white, gamma, midpoint, radius, width, height, method]);
+  }, [mode, channel, black, white, gamma, curvePoints, radius, width, height, method]);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,9 +124,26 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
           </>}
           {mode === 'curves' && <>
             <label>调整通道<select value={channel} onChange={event => setChannel(event.target.value as LevelsChannel)}>{CHANNELS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-            <div className="raster-curve-editor"><svg viewBox="0 0 256 256" role="img" aria-label="曲线预览网格"><path d="M0 64H256 M0 128H256 M0 192H256 M64 0V256 M128 0V256 M192 0V256" className="curve-grid"/><path d={`M0 256 L128 ${256 - midpoint} L256 0`} className="curve-line"/><circle cx="128" cy={256 - midpoint} r="5" className="curve-point"/></svg></div>
-            <label>中间调输出 <output>{midpoint}</output><input type="range" min="0" max="255" value={midpoint} onChange={event => setMidpoint(Number(event.target.value))} /></label>
-            <small>当前通道使用端点固定的三点曲线；后续可在曲线图上添加多个控制点。</small>
+            <div className="raster-curve-editor"><svg viewBox="0 0 256 256" role="img" aria-label="曲线编辑图" onPointerDown={event => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              const x = Math.max(0, Math.min(255, (event.clientX - rect.left) / rect.width * 255));
+              const y = Math.max(0, Math.min(255, 255 - (event.clientY - rect.top) / rect.height * 255));
+              let index = curvePoints.findIndex((point, i) => i > 0 && i < curvePoints.length - 1 && Math.hypot(point[0] - x, point[1] - y) < 18);
+              if (index < 0) { if (curvePoints.length >= 16) return; const next = [...curvePoints, [x, y] as CurvePoint].sort((a, b) => a[0] - b[0]); index = next.findIndex(point => point[0] === x && point[1] === y); setCurvePoints(next); }
+              setDraggedPoint(index); event.currentTarget.setPointerCapture(event.pointerId);
+            }} onPointerMove={event => {
+              if (draggedPoint === null || draggedPoint === 0 || draggedPoint === curvePoints.length - 1) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              const rawX = Math.max(0, Math.min(255, (event.clientX - rect.left) / rect.width * 255));
+              const y = Math.max(0, Math.min(255, 255 - (event.clientY - rect.top) / rect.height * 255));
+              const x = Math.max(curvePoints[draggedPoint - 1][0] + 1, Math.min(curvePoints[draggedPoint + 1][0] - 1, rawX));
+              setCurvePoints(points => points.map((point, index) => index === draggedPoint ? [x, y] : point));
+            }} onPointerUp={() => setDraggedPoint(null)} onPointerCancel={() => setDraggedPoint(null)}>
+              <path d="M0 64H256 M0 128H256 M0 192H256 M64 0V256 M128 0V256 M192 0V256" className="curve-grid"/>
+              <path d={curvePoints.map((point, index) => (index ? "L " : "M ") + point[0] + " " + (255 - point[1])).join(" ")} className="curve-line"/>
+              {curvePoints.map((point, index) => <circle key={index} cx={point[0]} cy={255 - point[1]} r={index === draggedPoint ? 7 : 5} className={index === draggedPoint ? "curve-point active" : "curve-point"}/>)}
+            </svg></div>
+            <div className="raster-curve-actions"><small>点击曲线添加控制点；拖动节点调整曲线。最多 16 个控制点。</small><button type="button" onClick={() => setCurvePoints([[0, 0], [128, 128], [255, 255]])}>重置曲线</button></div>
           </>}
           {mode === 'feather' && <>
             <label>透明边缘羽化半径 <output>{radius} px</output><input type="range" min="0" max="128" value={radius} onChange={event => setRadius(Number(event.target.value))} /></label>
