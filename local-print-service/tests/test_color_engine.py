@@ -41,7 +41,7 @@ def test_total_ink_report_includes_post_limit_coverage():
     assert result.mode == 'CMYK'
 
 
-def test_bundled_cc0_cmyk_profile_is_valid_and_usable():
+def test_bundled_public_domain_cmyk_output_profile_is_valid_and_usable():
     from app import load_builtin_profile
     data = load_builtin_profile("generic-cmyk")
     output = open_profile(data, "bundled")
