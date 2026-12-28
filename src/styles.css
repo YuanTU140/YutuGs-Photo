@@ -770,3 +770,15 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 
 .pixel-selection-outline{position:absolute;z-index:900;pointer-events:none;border:1px dashed #fff;outline:1px dashed rgba(0,0,0,.8);background:rgba(68,150,235,.08);box-sizing:border-box}
 .pixel-selection-outline.ellipse{border-radius:50%}
+
+
+/* Pen tool family flyout and canvas contextual tool palettes */
+.pen-tools-flyout{left:76px;top:160px;min-width:224px}
+.pen-tools-flyout button,.pen-context-menu button{display:flex;align-items:center;gap:9px}
+.pen-tools-flyout button svg,.pen-context-menu button svg{flex:0 0 15px;color:#aebbd0}
+.pen-tools-flyout button.active,.pen-context-menu button.active{background:#51446e;color:#fff}
+.pen-context-menu{position:absolute;z-index:20000;min-width:205px;max-height:min(70vh,480px);overflow:auto;padding:8px;background:#242a34;border:1px solid #596579;border-radius:7px;box-shadow:0 14px 36px #000b;display:grid;gap:3px}
+.pen-context-menu b{font-size:11px;color:#b9c5d6;padding:5px 7px 7px;border-bottom:1px solid #3b4554;margin-bottom:3px}
+.pen-context-menu button{width:100%;text-align:left;padding:7px 9px;border:0;border-radius:4px;background:transparent;color:#e7edf7;font-size:11px;cursor:pointer}
+.pen-context-menu button:hover{background:#3b4657}
+.pen-context-menu button.active{background:#51446e;color:#fff}
