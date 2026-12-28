@@ -13,3 +13,11 @@
 | python-multipart | multipart 文件上传 | Apache-2.0 |
 
 发布正式 Windows 安装包前，必须针对锁定依赖版本生成 SBOM、收集所有 wheel/原生 DLL 的许可文本，审查 LGPL 动态链接/可替换性义务，并检查 Cairo、LittleCMS、NumPy 二进制的实际打包内容。不得将本表视为完整许可验收。
+
+## 随软件分发的内置 ICC 配置文件
+
+| 文件 | 来源 | 许可 | 用途与限制 |
+|---|---|---|---|
+| `profiles/CGATS001Compat-v2-micro.icc` | Mozilla PDF.js 上游资产，原始项目 saucecontrol/Compact-ICC-Profiles | CC0 1.0 Universal | 可随软件复制、分发和嵌入；仅作为通用 CMYK 兼容转换默认配置，不代表任何具体印刷机、纸张、油墨或印厂条件 |
+
+许可全文见 `profiles/LICENSE-CC0-1.0.txt`。上游资产 SHA-256：`73e1ba37d2bad5bab2a964f40a9eed96209666efc067c3322626214bbef234a0`。该 ICC 文件不得被宣传为 Japan Color、FOGRA 或印厂认证配置。
