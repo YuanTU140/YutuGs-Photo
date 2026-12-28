@@ -204,6 +204,35 @@ describe('pen tool path operations', () => {
     expect(linked.nodes[0].inHandle).toEqual({ x: -5, y: 5 });
   });
 
+  it('deletes the first anchor of a closed path and preserves its closure', () => {
+    const square: VectorPath = {
+      nodes: [
+        { anchor: { x: 0, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
+        { anchor: { x: 100, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
+        { anchor: { x: 100, y: 100 }, inHandle: null, outHandle: null, kind: 'corner' },
+        { anchor: { x: 0, y: 100 }, inHandle: null, outHandle: null, kind: 'corner' },
+      ],
+      segments: [
+        { type: 'move', to: 0 },
+        { type: 'line', to: 1 },
+        { type: 'line', to: 2 },
+        { type: 'line', to: 3 },
+        { type: 'line', to: 0 },
+      ],
+      closed: true,
+      fillRule: 'nonzero',
+    };
+    const removed = removePathAnchorAt(square, { x: 0, y: 0 });
+    expect(removed?.nodes).toHaveLength(3);
+    expect(removed?.closed).toBe(true);
+    expect(removed?.segments).toEqual([
+      { type: 'move', to: 0 },
+      { type: 'line', to: 1 },
+      { type: 'line', to: 2 },
+      { type: 'line', to: 0 },
+    ]);
+  });
+
   it('converts corner points to symmetric points and back', () => {
     const path = convertPathAnchorAt(linePath(), { x: 0, y: 0 });
     expect(path?.nodes[0].kind).toBe('symmetric');
