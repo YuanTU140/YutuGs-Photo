@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { NativeDocumentV3Json, V3Color, V3Fill, V3PathNode } from './nativeDocumentV3';
+import type { NativeDocumentV3Json, V3Color, V3Fill, V3PathNode, V3PsdLayerMetadata } from './nativeDocumentV3';
 import { decodeNativeYgs3, encodeNativeYgs3 } from '../persistence/ygs3';
 
 export type NativeEditCommandV3 =
@@ -16,6 +16,7 @@ export type NativeEditCommandV3 =
   | { command: 'set_layer_visibility'; layer_id: string; visible: boolean }
   | { command: 'set_layer_opacity'; layer_id: string; opacity: number }
   | { command: 'rename_layer'; layer_id: string; name: string }
+  | { command: 'set_layer_psd_metadata'; layer_id: string; metadata: V3PsdLayerMetadata | null }
   | { command: 'move_object_to_layer'; object_id: string; target_layer_id: string; target_index: number }
   | { command: 'add_guide'; guide: NonNullable<NativeDocumentV3Json['guides']>[number] }
   | { command: 'move_guide'; guide_id: string; position: number }
