@@ -41,6 +41,27 @@ describe('pen tool path operations', () => {
     expect(path?.segments).toEqual([{ type: 'move', to: 0 }, { type: 'line', to: 1 }, { type: 'line', to: 2 }]);
   });
 
+  it('splits a cubic segment into two cubic segments when adding an anchor', () => {
+    const cubic: VectorPath = {
+      nodes: [
+        { anchor: { x: 0, y: 0 }, inHandle: null, outHandle: { x: 0, y: 100 }, kind: 'smooth' },
+        { anchor: { x: 100, y: 0 }, inHandle: { x: 100, y: 100 }, outHandle: null, kind: 'smooth' },
+      ],
+      segments: [{ type: 'move', to: 0 }, { type: 'cubic', from: 0, to: 1 }],
+      closed: false,
+      fillRule: 'nonzero',
+    };
+    const split = addPathAnchorAt(cubic, { x: 50, y: 75 }, 8);
+    expect(split?.nodes).toHaveLength(3);
+    expect(split?.segments).toEqual([
+      { type: 'move', to: 0 },
+      { type: 'cubic', from: 0, to: 1 },
+      { type: 'cubic', from: 1, to: 2 },
+    ]);
+    expect(split?.nodes[1].anchor.x).toBeCloseTo(50);
+    expect(split?.nodes[1].anchor.y).toBeCloseTo(75);
+  });
+
   it('deletes an anchor and rebuilds the open path', () => {
     const inserted = addPathAnchorAt(linePath(), { x: 50, y: 0 })!;
     const removed = removePathAnchorAt(inserted, { x: 50, y: 0 });
