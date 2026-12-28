@@ -140,10 +140,11 @@ export function removePathAnchorAt(path: VectorPath, point: Point, tolerance = 1
 
 export function convertPathAnchorAt(path: VectorPath, point: Point, tolerance = 18): VectorPath | null {
   let index = -1, distance = tolerance;
-  path.nodes.forEach((node, i) => {
+  for (let i = 0; i < path.nodes.length; i++) {
+    const node = path.nodes[i];
     const d = Math.hypot(node.anchor.x - point.x, node.anchor.y - point.y);
     if (d < distance) { index = i; distance = d; }
-  });
+  }
   if (index < 0) return null;
   const nodes = path.nodes.map(node => ({ ...node }));
   const node = nodes[index];
