@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  applyCurvesRgba, applyLevelsRgba, featherAlphaRgba, resampleRgba,
+  applyCurvesRgba, applyLevelsRgba, featherAlphaRgba, featherSelectionMask, blendRgbaWithSelectionMask, resampleRgba,
   type CurvePoint, type LevelsChannel, type ResamplingMethod, type RgbaPixels,
 } from '../../core/rasterEffects';
 
@@ -15,6 +15,8 @@ type Props = {
   sourceUrl: string;
   sourceWidth: number;
   sourceHeight: number;
+  selectionMask?: Uint8Array;
+  selectionFeatherRadius?: number;
   onApply: (settings: RasterAdjustmentSettings) => void;
   onClose: () => void;
 };
@@ -26,18 +28,28 @@ const CHANNELS: Array<{ value: LevelsChannel; label: string }> = [
   { value: 'blue', label: '蓝色通道' },
 ];
 
-function processPreview(image: RgbaPixels, settings: RasterAdjustmentSettings): RgbaPixels {
+function processPreview(image: RgbaPixels, settings: RasterAdjustmentSettings, selectionMask?: Uint8Array, selectionFeatherRadius = 0): RgbaPixels {
   if (settings.kind === 'levels') return applyLevelsRgba(image, settings);
   if (settings.kind === 'curves') {
     return applyCurvesRgba(image, settings.channel === 'rgb'
       ? { rgb: settings.points }
       : { [settings.channel]: settings.points });
   }
-  if (settings.kind === 'feather') return featherAlphaRgba(image, settings.radius);
-  return resampleRgba(image, settings.width, settings.height, settings.method);
+  if (settings.kind === 'feather') {
+    if (!selectionMask) return featherAlphaRgba(image, settings.radius);
+    const mask = featherSelectionMask(selectionMask, image.width, image.height, settings.radius);
+    const data = new Uint8ClampedArray(image.data);
+    for (let i = 0; i < mask.length; i++) data[i * 4 + 3] = Math.round(data[i * 4 + 3] * mask[i] / 255);
+    return { ...image, data };
+  }
+  if (settings.kind === 'resize') return resampleRgba(image, settings.width, settings.height, settings.method);
+  const processed = settings.kind === 'levels' ? applyLevelsRgba(image, settings) : applyCurvesRgba(image, settings.channel === 'rgb' ? { rgb: settings.points } : { [settings.channel]: settings.points });
+  if (!selectionMask) return processed;
+  const mask = featherSelectionMask(selectionMask, image.width, image.height, selectionFeatherRadius);
+  return { ...processed, data: blendRgbaWithSelectionMask(image.data, processed.data, mask) };
 }
 
-export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, sourceHeight, onApply, onClose }: Props) {
+export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, sourceHeight, selectionMask, selectionFeatherRadius = 0, onApply, onClose }: Props) {
   const [channel, setChannel] = useState<LevelsChannel>('rgb');
   const [black, setBlack] = useState(0);
   const [white, setWhite] = useState(255);
@@ -83,7 +95,7 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
         }
         const peak = Math.max(1, ...bins);
         if (!cancelled) setHistogram(bins.map(value => value / peak));
-        const result = processPreview({ width: canvas.width, height: canvas.height, data: pixels.data }, settings);
+        const result = processPreview({ width: canvas.width, height: canvas.height, data: pixels.data }, settings, selectionMask, selectionFeatherRadius);
         canvas.width = result.width;
         canvas.height = result.height;
         const output = canvas.getContext('2d');
@@ -98,7 +110,7 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
       }
     }, 140);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [sourceUrl, settings]);
+  }, [sourceUrl, settings, selectionMask, selectionFeatherRadius]);
 
   const title = mode === 'levels' ? '色阶' : mode === 'curves' ? '曲线' : mode === 'feather' ? '羽化' : '图像大小 / 重采样';
   const valid = mode !== 'levels' || (black < white && gamma >= 0.01 && gamma <= 10);
@@ -147,7 +159,7 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
           </>}
           {mode === 'feather' && <>
             <label>透明边缘羽化半径 <output>{radius} px</output><input type="range" min="0" max="128" value={radius} onChange={event => setRadius(Number(event.target.value))} /></label>
-            <p>当前仅对位图已有 Alpha 轮廓及画布边界进行羽化，不会把矢量路径或选区转换成蒙版。</p>
+            <p>{selectionMask ? '当前对矩形/椭圆选框生成的像素选区蒙版进行羽化；应用后保留选区，后续位图调整仅作用于选区范围。' : '未建立像素选区时，对位图已有 Alpha 轮廓及画布边界进行羽化。'}</p>
           </>}
           {mode === 'resize' && <>
             <label>像素宽度<input type="number" min="1" max="100000" value={width} onChange={event => setWidth(Number(event.target.value))} /></label>
