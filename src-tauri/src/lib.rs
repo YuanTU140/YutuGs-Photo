@@ -454,7 +454,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
             get_local_ai_bootstrap_status,
-            start_local_ai_service,\n            start_local_print_service,\n            get_local_print_service_status,
+            start_local_ai_service,
+            start_local_print_service,
+            get_local_print_service_status,
             test_cloud_ai_connection,
             request_cloud_ai_image,
             update_workspace_tray,
