@@ -20,6 +20,8 @@ pub enum EditCommandV3 {
     SetLayerOpacity { layer_id: String, opacity: f64 },
     RenameLayer { layer_id: String, name: String },
     SetLayerPsdMetadata { layer_id: String, metadata: Option<PsdLayerMetadata> },
+    SetLayerPsdUserMask { layer_id: String, mask: Option<crate::PsdMaskMetadata> },
+    SetLayerPsdClipping { layer_id: String, clipping: bool, base_layer_id: Option<String> },
     MoveObjectToLayer { object_id: String, target_layer_id: String, target_index: usize },
     AddGuide { guide: NativeGuide },
     MoveGuide { guide_id: String, position: f64 },
@@ -177,6 +179,27 @@ impl EditorSessionV3 {
                 let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
                     .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
                 layer.psd = metadata;
+            }
+            EditCommandV3::SetLayerPsdUserMask { layer_id, mask } => {
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                let metadata = layer.psd.get_or_insert_with(PsdLayerMetadata::default);
+                metadata.user_mask = mask;
+            }
+            EditCommandV3::SetLayerPsdClipping { layer_id, clipping, base_layer_id } => {
+                if clipping {
+                    let base = base_layer_id.as_ref().ok_or_else(|| EditErrorV3("剪贴图层必须指定基底图层".into()))?;
+                    if base == &layer_id || !next.layers.iter().any(|item| item.id == *base) {
+                        return Err(EditErrorV3("剪贴基底图层不存在或不能引用自身".into()));
+                    }
+                } else if base_layer_id.is_some() {
+                    return Err(EditErrorV3("取消剪贴时不能保留基底图层引用".into()));
+                }
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                let metadata = layer.psd.get_or_insert_with(PsdLayerMetadata::default);
+                metadata.clipping = clipping;
+                metadata.clipping_base_layer_id = base_layer_id;
             }
             EditCommandV3::MoveObjectToLayer { object_id, target_layer_id, target_index } => {
                 let old_layer_id = next.objects.iter().find(|item| item.id == object_id)
