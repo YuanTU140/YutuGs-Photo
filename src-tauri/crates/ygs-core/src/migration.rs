@@ -41,7 +41,7 @@ pub fn migrate_legacy_document(source: &Document) -> Result<MigrationResult, Str
         opacity: layer.opacity,
         blend_mode: BlendMode::Normal,
         kind: match layer.kind { LayerKind::Raster => NativeLayerKind::Raster, LayerKind::Vector => NativeLayerKind::Vector, LayerKind::Text => NativeLayerKind::Text, LayerKind::Adjustment => NativeLayerKind::Adjustment, LayerKind::Group => NativeLayerKind::Group },
-        fill_opacity: None,
+        fill_opacity: None, psd: None,
     }).collect();
 
     let artboards: Vec<NativeArtboard> = source.artboards.iter().map(|board| NativeArtboard {
