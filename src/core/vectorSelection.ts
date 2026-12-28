@@ -36,9 +36,7 @@ function flattenPath(path: VectorPath, steps = 24): Point[] {
   return points;
 }
 
-export function pointInVectorPath(point: Point, path: VectorPath): boolean {
-  if (!path.closed) return false;
-  const polygon = flattenPath(path);
+function pointInPolygon(point: Point, polygon: Point[], fillRule: VectorPath['fillRule']): boolean {
   if (polygon.length < 3) return false;
   let winding = 0;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
@@ -48,7 +46,11 @@ export function pointInVectorPath(point: Point, path: VectorPath): boolean {
       if (point.x < crossX) winding += b.y > a.y ? 1 : -1;
     }
   }
-  return path.fillRule === 'evenodd' ? Math.abs(winding) % 2 === 1 : winding !== 0;
+  return fillRule === 'evenodd' ? Math.abs(winding) % 2 === 1 : winding !== 0;
+}
+
+export function pointInVectorPath(point: Point, path: VectorPath): boolean {
+  return path.closed && pointInPolygon(point, flattenPath(path), path.fillRule);
 }
 
 /** Rasterizes a closed document-space path into a grayscale layer-mask buffer. White reveals; black conceals. */
@@ -61,12 +63,14 @@ export function rasterizePathSelectionMask(width: number, height: number, object
     throw new Error('目标图像对象的几何数据无效');
   }
   const mask = new Uint8Array(width * height);
+  const polygon = flattenPath(path);
+  if (polygon.length < 3) throw new Error('钢笔选区路径无法形成有效区域');
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const local = { x: object.x + (x + 0.5) / width * object.width, y: object.y + (y + 0.5) / height * object.height };
       const affine = applyMatrix(local, object.transform);
       const documentPoint = object.projectiveTransform ? applyProjective(affine, object.projectiveTransform) : affine;
-      const inside = pointInVectorPath(documentPoint, path);
+      const inside = pointInPolygon(documentPoint, polygon, path.fillRule);
       mask[y * width + x] = (inverted ? !inside : inside) ? 255 : 0;
     }
   }
