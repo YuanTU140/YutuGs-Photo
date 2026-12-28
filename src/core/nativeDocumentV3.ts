@@ -1,4 +1,4 @@
-import type { YgsDocument, VectorObject, RasterObject, VectorPath, Color } from './model';
+import type { YgsDocument, VectorObject, RasterObject, VectorPath, Color, PsdLayerMetadata } from './model';
 
 export type V3Color =
   | { space: 'rgb'; r: number; g: number; b: number; a: number }
@@ -46,11 +46,46 @@ export type V3Geometry =
   | { kind: 'symbol_instance'; symbol_id: string }
   | { kind: 'unknown'; format: string; payload: string };
 
+export type V3PsdLayerMetadata = {
+  source_layer_id: number | null; section_type: string | null; blend_key: string | null;
+  clipping: boolean; transparency_protected: boolean; position_protected: boolean; composite_protected: boolean;
+  source_bounds: { left:number; top:number; right:number; bottom:number } | null;
+  user_mask: { bounds: { left:number; top:number; right:number; bottom:number } | null; default_color:number; disabled:boolean; inverted:boolean; relative:boolean; density:number|null; feather:number|null; channel_asset_id:string|null } | null;
+  vector_mask: Record<string, unknown> | null; effects: Record<string, unknown> | null; text_engine_data: string | null;
+  smart_object: Record<string, unknown> | null; adjustment: Record<string, unknown> | null; fill_data: Record<string, unknown> | null;
+  additional_channels: Array<{ channel_id:number; asset_id:string|null; compression:string|null; bit_depth:number|null; byte_length:number|null }>;
+  tagged_blocks: Array<{ signature:string; key:string; payload_base64:string|null }>;
+  unknown_data: Array<{ signature:string; key:string; payload_base64:string|null }>;
+};
+
+const psdMetadataToV3 = (metadata: PsdLayerMetadata | null | undefined): V3PsdLayerMetadata | null => {
+  if (!metadata) return null;
+  return {
+    source_layer_id: metadata.sourceLayerId ?? null, section_type: metadata.sectionType ?? null, blend_key: metadata.blendKey ?? null,
+    clipping: metadata.clipping, transparency_protected: metadata.transparencyProtected, position_protected: metadata.positionProtected,
+    composite_protected: metadata.compositeProtected, source_bounds: metadata.sourceBounds ?? null,
+    user_mask: metadata.userMask ? {
+      bounds: metadata.userMask.bounds ?? null, default_color: metadata.userMask.defaultColor,
+      disabled: metadata.userMask.disabled, inverted: metadata.userMask.inverted, relative: metadata.userMask.relative,
+      density: metadata.userMask.density ?? null, feather: metadata.userMask.feather ?? null,
+      channel_asset_id: metadata.userMask.channelAssetId ?? null,
+    } : null,
+    vector_mask: metadata.vectorMask ?? null, effects: metadata.effects ?? null, text_engine_data: metadata.textEngineData ?? null,
+    smart_object: metadata.smartObject ?? null, adjustment: metadata.adjustment ?? null, fill_data: metadata.fillData ?? null,
+    additional_channels: metadata.additionalChannels.map(channel => ({
+      channel_id: channel.channelId, asset_id: channel.assetId ?? null, compression: channel.compression ?? null,
+      bit_depth: channel.bitDepth ?? null, byte_length: channel.byteLength ?? null,
+    })),
+    tagged_blocks: metadata.taggedBlocks.map(block => ({ signature:block.signature, key:block.key, payload_base64:block.payloadBase64 ?? null })),
+    unknown_data: metadata.unknownData.map(block => ({ signature:block.signature, key:block.key, payload_base64:block.payloadBase64 ?? null })),
+  };
+};
+
 export type NativeDocumentV3Json = {
   magic: 'YGS3'; schema_version: 3; id: string; name: string; color_space: string;
   units?: 'px' | 'mm' | 'cm' | 'in' | 'pt'; resolution_dpi?: number;
   artboards: Array<{ id: string; name: string; x: number; y: number; width: number; height: number; layer_ids: string[]; background: V3Color | null }>;
-  layers: Array<{ id: string; name: string; parent_id: string | null; object_ids: string[]; visible: boolean; locked: boolean; opacity: number; fill_opacity: number | null; blend_mode: string; kind: 'raster' | 'vector' | 'text' | 'adjustment' | 'group' }>;
+  layers: Array<{ id: string; name: string; parent_id: string | null; object_ids: string[]; visible: boolean; locked: boolean; opacity: number; fill_opacity: number | null; blend_mode: string; kind: 'raster' | 'vector' | 'text' | 'adjustment' | 'group'; psd?: V3PsdLayerMetadata | null }>;
   objects: Array<{
     id: string; name: string; layer_id: string;
     transform: { matrix: [number, number, number, number, number, number]; opacity: number };
@@ -285,6 +320,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       fill_opacity: l.fillOpacity ?? null,
       blend_mode: l.blendMode || 'normal',
       kind: l.kind === 'pixel' ? 'raster' : l.kind,
+      psd: psdMetadataToV3(l.psd),
     })),
     objects,
     assets,
