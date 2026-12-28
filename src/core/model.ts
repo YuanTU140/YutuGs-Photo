@@ -41,7 +41,7 @@ export type PsdTaggedBlock = { signature: string; key: string; payloadBase64?: s
 export type PsdMaskMetadata = { bounds?: PsdLayerBounds | null; defaultColor: number; disabled: boolean; inverted: boolean; relative: boolean; density?: number | null; feather?: number | null; channelAssetId?: Id | null };
 export type PsdLayerMetadata = {
   sourceLayerId?: number | null; sectionType?: 'open_folder' | 'closed_folder' | 'bounding_divider' | 'pixel' | 'unknown' | string | null;
-  blendKey?: string | null; clipping: boolean; transparencyProtected: boolean; positionProtected: boolean; compositeProtected: boolean;
+  blendKey?: string | null; clipping: boolean; clippingBaseLayerId?: Id | null; transparencyProtected: boolean; positionProtected: boolean; compositeProtected: boolean;
   sourceBounds?: PsdLayerBounds | null; userMask?: PsdMaskMetadata | null; vectorMask?: Record<string, unknown> | null;
   effects?: Record<string, unknown> | null; textEngineData?: string | null; smartObject?: Record<string, unknown> | null;
   adjustment?: Record<string, unknown> | null; fillData?: Record<string, unknown> | null;
