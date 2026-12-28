@@ -78,11 +78,11 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
     setMessage('正在启动本地印前服务。首次启动需要准备独立 Python 环境并安装色彩处理依赖，请耐心等待。');
     try {
       await invoke('start_local_print_service');
-      for (let attempt = 0; attempt < 90; attempt++) {
+      for (let attempt = 0; attempt < 300; attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 1000));
         if (await checkService()) { setMessage('本地印前服务已连接。现在可以验证 ICC 配置文件。'); return; }
       }
-      throw new Error('服务启动时间超过 90 秒。请检查 Windows 网络连接及本地服务日志。');
+      throw new Error('服务启动时间超过 300 秒。请检查 Windows 网络连接及本地服务日志。');
     } catch (error) {
       setServiceState('error');
       setMessage(error instanceof Error ? error.message : String(error));
