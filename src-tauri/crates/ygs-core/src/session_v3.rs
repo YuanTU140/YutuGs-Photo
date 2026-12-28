@@ -107,6 +107,7 @@ impl NativeSessionRegistryV3 {
 mod tests {
     use super::*;
     use crate::{BlendMode, NativeArtboard, NativeLayer, NativeLayerKind};
+    use std::collections::HashMap;
 
     fn document(id: &str, name: &str) -> NativeDocumentV3 {
         NativeDocumentV3 {
