@@ -24,12 +24,13 @@ describe('raster pixel operations', () => {
     expect(result.data[3]).toBe(91);
   });
   it('feathers alpha at transparent and canvas edges without changing RGB', () => {
-    const image: RgbaPixels = { width: 3, height: 1, data: new Uint8ClampedArray([10,20,30,255,40,50,60,255,70,80,90,255]) };
+    const values = Array.from({ length: 9 }, (_, i) => [i, i + 1, i + 2, 255]).flat();
+    const image: RgbaPixels = { width: 3, height: 3, data: new Uint8ClampedArray(values) };
     const result = featherAlphaRgba(image, 2);
     expect(result.data[3]).toBeLessThan(255);
-    expect(result.data[7]).toBe(255);
-    expect(result.data[11]).toBeLessThan(255);
-    expect(Array.from(result.data.filter((_, index) => index % 4 !== 3))).toEqual([10,20,30,40,50,60,70,80,90]);
+    expect(result.data[19]).toBe(255);
+    expect(result.data[35]).toBeLessThan(255);
+    expect(Array.from(result.data.filter((_, index) => index % 4 !== 3))).toEqual(Array.from(image.data).filter((_, index) => index % 4 !== 3));
     expect(Array.from(featherAlphaRgba(image, 0).data)).toEqual(Array.from(image.data));
   });
   it('resamples nearest-neighbor with exact source samples', () => {
