@@ -46,6 +46,10 @@ def test_bundled_cc0_cmyk_profile_is_valid_and_usable():
     data = load_builtin_profile("generic-cmyk")
     output = open_profile(data, "bundled")
     assert output.profile.xcolor_space.strip() == "CMYK"
+    assert data[12:16] == b"prtr" and data[16:20] == b"CMYK"
+    tag_count = int.from_bytes(data[128:132], "big")
+    tag_signatures = {data[132 + index * 12:136 + index * 12] for index in range(tag_count)}
+    assert b"B2A0" in tag_signatures
     assert len(data) == 961644
     assert hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest() == "7f070779e4bac0e8037cd72944245e5c0ae62e09"
     source = ImageCms.createProfile("sRGB")
