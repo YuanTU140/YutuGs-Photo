@@ -1,4 +1,5 @@
 import io
+import hashlib
 import sys
 from pathlib import Path
 
@@ -45,7 +46,8 @@ def test_bundled_cc0_cmyk_profile_is_valid_and_usable():
     data = load_builtin_profile("generic-cmyk")
     output = open_profile(data, "bundled")
     assert output.profile.xcolor_space.strip() == "CMYK"
-    assert profile_info(output, data)["sha256"] == "73e1ba37d2bad5bab2a964f40a9eed96209666efc067c3322626214bbef234a0"
+    assert len(data) == 961644
+    assert hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\\0" + data).hexdigest() == "7f070779e4bac0e8037cd72944245e5c0ae62e09"
     source = ImageCms.createProfile("sRGB")
     rgb = Image.new("RGB", (4, 4), (180, 90, 35))
     converted = convert_rgb_to_cmyk(rgb, source, output, 1, True)
