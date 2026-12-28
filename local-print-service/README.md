@@ -43,7 +43,7 @@ uvicorn app:app --host 127.0.0.1 --port 8767
 3. 总墨量限制采用保黑比例缩减 CMY 的通用后处理，并报告限制前/后的最高与平均 TAC；这不等同于印厂专用 DeviceLink ICC 的黑版生成和分色策略。正式生产应使用印厂提供的 DeviceLink/输出配置文件并做打样确认。
 4. 本服务尚不生成 PDF/X-1a、PDF/X-4，也不提供专色、白墨、烫金、网点角度、陷印、网花和 RIP 控制。不能宣称为完整商业印前 RIP。
 5. SVG 内嵌图像的独立 ICC 源配置、SVG 滤镜与浏览器渲染一致性尚未完成；当前导出栅格化由应用 WebView 执行，并按 sRGB 处理。
-6. ICC 配置文件由用户自行提供，需确认其授权允许在项目工作流中使用。
+6. 普通 CMYK 导出默认使用随软件分发的 Argyll 公有领域通用 ICC；高级分色/软打样 API 可接受用户提供的专用配置文件，用户需确认其授权和印刷条件。
 
 ## 接口
 
@@ -54,11 +54,11 @@ uvicorn app:app --host 127.0.0.1 --port 8767
 - `POST /v1/separations/svg`: `artwork` SVG 文本文件和 `output_profile`; 返回包含 CMYK TIFF、四个分色 TIFF、ICC 和报告的 ZIP。
 
 
-## YutuGs-Photo 导出对话框的 CMYK 文件输出
+## YutuGs-Visual Communication 导出对话框的 CMYK 文件输出
 
-1. 启动本服务（默认 `http://127.0.0.1:8766`）。
-2. 在 YutuGs-Photo 选择“文件 → 导出… → CMYK”。
-3. 选择印厂提供的 CMYK ICC/ICM 文件，设置 DPI、渲染意图、黑点补偿和总墨量上限。
-4. 当前服务可输出 CMYK JPG、PSD v1（单一合成层）、PDF（单页 CMYK 位图）、EPS Level 2（CMYK 位图）和 TIFF。
+1. 在软件中选择“文件 → 导出… → CMYK”。
+2. 软件自动启动内部色彩引擎，并从安装包内读取 Argyll 通用 CMYK ICC；不显示服务启动按钮，也不要求手动选择 ICC 文件。
+3. 设置 DPI、渲染意图、黑点补偿和总墨量上限后导出。
+4. 支持 CMYK JPG、PSD v1（单一合成层）、PDF（单页 CMYK 位图并嵌入 ICCBased 输出配置）、EPS（CMYK 位图并嵌入 ICC DSC 信息）和 TIFF。
 
 CMYK PNG/SVG 不属于标准格式能力，应用会拒绝伪造 CMYK 文件。当前 CMYK 导出以 SVG 画板栅格化结果为输入，不保留矢量对象、多图层或可编辑文字。AI/CDR 原生编码器不包含在此服务中。
