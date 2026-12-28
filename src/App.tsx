@@ -273,6 +273,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, [doc]);
   useEffect(()=>{setDocumentTabs(current=>current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab));},[activeDocumentTabId,history,viewport,activeArtboardId,selection]);
+  useEffect(()=>{setPenPathSelection(null);},[activeDocumentTabId]);
   const switchDocumentTab=(id:string)=>{if(id===activeDocumentTabId)return;setDocumentTabs(current=>current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab));const target=documentTabs.find(tab=>tab.id===id);if(!target)return;setActiveDocumentTabId(id);setHistory({type:'restore',state:target.history});setViewport(target.viewport);setActiveArtboardId(target.activeArtboardId);setSelection(target.selection);setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);};
   const addDocumentTab=(document:ReturnType<typeof createDocument>)=>{const nextTab={id:createId('tab'),history:createHistory(document),viewport:defaultViewport(),activeArtboardId:document.artboards[0]?.id??null,selection:emptySelection()};setDocumentTabs(current=>[...current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab),nextTab]);setActiveDocumentTabId(nextTab.id);setHistory({type:'restore',state:nextTab.history});setViewport(nextTab.viewport);setActiveArtboardId(nextTab.activeArtboardId);setSelection(emptySelection());setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);};
   const closeDocumentTab=(id:string)=>{const target=documentTabs.find(tab=>tab.id===id);if(!target)return;if(target.history.past.length&&!window.confirm('该文档可能包含未保存的修改，确定关闭吗？'))return;if(documentTabs.length===1){const blank=createHistory(createDocument());const only={id:createId('tab'),history:blank,viewport:defaultViewport(),activeArtboardId:null,selection:emptySelection()};setDocumentTabs([only]);setActiveDocumentTabId(only.id);setHistory({type:'restore',state:blank});setViewport(defaultViewport());setActiveArtboardId(null);setSelection(emptySelection());return;}const remaining=documentTabs.filter(tab=>tab.id!==id);setDocumentTabs(remaining);if(id===activeDocumentTabId){const next=remaining[Math.max(0,documentTabs.findIndex(tab=>tab.id===id)-1)];setActiveDocumentTabId(next.id);setHistory({type:'restore',state:next.history});setViewport(next.viewport);setActiveArtboardId(next.activeArtboardId);setSelection(next.selection);}};
@@ -465,6 +466,7 @@ ${error instanceof Error ? error.message : String(error)}`);
       lastPenClickRef.current={time:now,point};
     }
     if(activeTool==='pen-ps-convert-point'){
+      if(penPathSelection?.artboardId===artboard.id){const updated=convertPathAnchorAt(penPathSelection.path,point,14/viewport.zoom);if(updated)setPenPathSelection(current=>current?{...current,path:updated}:current);else window.alert('请点击闭合路径上的锚点以转换角点和平滑点。');return;}
       const target=selection.objectIds.map(id=>doc.objects[id]).find((o):o is import('./core/model').VectorObject=>Boolean(o&&o.kind==='path'));
       if(!target){window.alert('请先选择一条矢量路径，再使用转换点工具。');return;}
       const geometry=target.geometry as import('./core/model').VectorPath;
@@ -478,6 +480,7 @@ ${error instanceof Error ? error.message : String(error)}`);
     }
     const penEditTool=['pen-ps-add-anchor','pen-ps-delete-anchor','pen-ai-add-anchor','pen-ai-delete-anchor'].includes(activeTool);
     if(penEditTool){
+      if(penPathSelection?.artboardId===artboard.id){const geometry=penPathSelection.path;const tolerance=14/viewport.zoom;const updated=activeTool.endsWith('add-anchor')?addPathAnchorAt(geometry,point,tolerance):removePathAnchorAt(geometry,point,tolerance);if(updated)setPenPathSelection(current=>current?{...current,path:updated}:current);else window.alert(activeTool.endsWith('add-anchor')?'请点击闭合路径线段附近以添加锚点。':'请点击一个现有锚点以删除。');return;}
       const target=selection.objectIds.map(id=>doc.objects[id]).find((o):o is import('./core/model').VectorObject=>Boolean(o&&o.kind==='path'));
       if(!target){window.alert('请先选择一条矢量路径，再使用锚点编辑工具。');return;}
       const unprojected=target.projectiveTransform?applyProjective(point,invertProjective(target.projectiveTransform)):point;
