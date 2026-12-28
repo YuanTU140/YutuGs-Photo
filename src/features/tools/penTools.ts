@@ -404,7 +404,10 @@ export function removePathAnchorAt(path: VectorPath, point: Point, tolerance = 1
       merged = {
         type: 'quadratic',
         to: remap(outgoingEnd),
-        control: lerp(incoming.control, outgoing.control, 0.5),
+        control: {
+          x: 2 * removed.anchor.x - (previous.anchor.x + next.anchor.x) * 0.5,
+          y: 2 * removed.anchor.y - (previous.anchor.y + next.anchor.y) * 0.5,
+        },
       };
     } else {
       previous.outHandle = previous.outHandle ?? lerp(previous.anchor, removed.anchor, 1 / 3);
