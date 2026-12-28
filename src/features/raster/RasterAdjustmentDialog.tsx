@@ -51,6 +51,7 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
   const [previewUrl, setPreviewUrl] = useState(sourceUrl);
   const [previewError, setPreviewError] = useState('');
   const [previewing, setPreviewing] = useState(false);
+  const [histogram, setHistogram] = useState<number[]>(Array.from({ length: 64 }, () => 0));
 
   const settings = useMemo<RasterAdjustmentSettings>(() => {
     if (mode === 'levels') return { kind: mode, channel, black, white, gamma };
@@ -75,6 +76,13 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
         context.drawImage(bitmap, 0, 0);
         bitmap.close();
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+        const bins = Array.from({ length: 64 }, () => 0);
+        for (let i = 0; i < pixels.data.length; i += 4) {
+          const luminance = pixels.data[i] * 0.2126 + pixels.data[i + 1] * 0.7152 + pixels.data[i + 2] * 0.0722;
+          bins[Math.min(63, Math.floor(luminance / 4))] += 1;
+        }
+        const peak = Math.max(1, ...bins);
+        if (!cancelled) setHistogram(bins.map(value => value / peak));
         const result = processPreview({ width: canvas.width, height: canvas.height, data: pixels.data }, settings);
         canvas.width = result.width;
         canvas.height = result.height;
@@ -94,7 +102,7 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
 
   const title = mode === 'levels' ? '色阶' : mode === 'curves' ? '曲线' : mode === 'feather' ? '羽化' : '图像大小 / 重采样';
   const valid = mode !== 'levels' || (black < white && gamma >= 0.01 && gamma <= 10);
-  const dimensionsValid = mode !== 'resize' || (Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0 && width * height <= 100_000_000);
+  const dimensionsValid = mode !== 'resize' || (Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0 && width * height <= 40_000_000);
 
   return <div className="modal-backdrop raster-adjustment-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="raster-adjustment-dialog" role="dialog" aria-modal="true" aria-label={title}>
@@ -112,7 +120,7 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
             <label>输入黑场 <output>{black}</output><input type="range" min="0" max={Math.max(0, white - 1)} value={black} onChange={event => setBlack(Number(event.target.value))} /></label>
             <label>输入白场 <output>{white}</output><input type="range" min={Math.min(255, black + 1)} max="255" value={white} onChange={event => setWhite(Number(event.target.value))} /></label>
             <label>中间调 Gamma <output>{gamma.toFixed(2)}</output><input type="range" min="0.1" max="3" step="0.01" value={gamma} onChange={event => setGamma(Number(event.target.value))} /></label>
-            <div className="raster-adjustment-histogram"><span>0</span><div className="raster-adjustment-histogram-bars">{Array.from({ length: 64 }, (_, index) => <i key={index} style={{ height: `${12 + ((index * 37 + index * index * 13) % 74)}%` }} />)}</div><span>255</span></div>
+            <div className="raster-adjustment-histogram"><span>0</span><div className="raster-adjustment-histogram-bars">{Array.from({ length: 64 }, (_, index) => <i key={index} style={{ height: `${Math.max(2, histogram[index] * 100)}%` }} />)}</div><span>255</span></div>
           </>}
           {mode === 'curves' && <>
             <label>调整通道<select value={channel} onChange={event => setChannel(event.target.value as LevelsChannel)}>{CHANNELS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
@@ -128,7 +136,7 @@ export default function RasterAdjustmentDialog({ mode, sourceUrl, sourceWidth, s
             <label>像素宽度<input type="number" min="1" max="100000" value={width} onChange={event => setWidth(Number(event.target.value))} /></label>
             <label>像素高度<input type="number" min="1" max="100000" value={height} onChange={event => setHeight(Number(event.target.value))} /></label>
             <label>重采样算法<select value={method} onChange={event => setMethod(event.target.value as ResamplingMethod)}><option value="bicubic">两次立方（平滑）</option><option value="bilinear">双线性（柔和）</option><option value="nearest">最近邻（像素风）</option></select></label>
-            {!dimensionsValid && <small className="raster-adjustment-error">尺寸必须为正整数，且总像素不能超过 1 亿。</small>}
+            {!dimensionsValid && <small className="raster-adjustment-error">尺寸必须为正整数，且总像素不能超过 4000 万。</small>}
           </>}
         </div>
       </div>
