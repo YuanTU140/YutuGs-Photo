@@ -9,7 +9,7 @@ import { MousePointer2, PenTool, Square, Circle, Hand, ZoomIn, ZoomOut, Layers3,
 import PreferencesDialog, { type EditorPreferences } from './features/preferences/PreferencesDialog';
 import { createDocument, createId, identityMatrix } from './core/model';
 import type { EditorObject, Id, Point, RasterAsset } from './core/model';
-import { applyCurvesRgba, applyLevelsRgba, desaturateRgba, featherAlphaRgba, invertRgba, resampleRgba, type RgbaPixels, type ResamplingMethod } from './core/rasterEffects';
+import { applyCurvesRgba, applyLevelsRgba, desaturateRgba, featherAlphaRgba, invertRgba, resampleRgba, type RgbaPixels } from './core/rasterEffects';
 import type { EditorCommand } from './core/commands';
 import RasterAdjustmentDialog, { type RasterAdjustmentSettings } from './features/raster/RasterAdjustmentDialog';
 import DocumentImageSizeDialog from './features/raster/DocumentImageSizeDialog';
