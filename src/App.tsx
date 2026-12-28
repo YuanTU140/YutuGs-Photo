@@ -805,7 +805,7 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
   const applyBoolean=(op:'union'|'subtract'|'intersect'|'exclude')=>{if(selection.objectIds.length!==2){window.alert('路径布尔运算需要恰好选择两个对象');return;}const [a,b]=selection.objectIds.map(id=>doc.objects[id]);if(!a||!b||a.kind==='image'||b.kind==='image'){window.alert('请选择两个矢量对象');return;}try{const geometry=booleanPath(a as import('./core/model').VectorObject,b as import('./core/model').VectorObject,op);const layer=doc.layers.find(item=>item.id===a.layerId);if(!layer) return;const result:EditorObject={id:createId('boolean'),name:`路径${({union:'联合',subtract:'减去',intersect:'相交',exclude:'排除'} as const)[op]}`,kind:'path',geometry,transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:(a as import('./core/model').VectorObject).fill??activeColor,stroke:null,strokeWidth:0};setHistory({type:'command',command:{type:'object.add',object:result}});setHistory({type:'command',command:{type:'object.delete',ids:[a.id,b.id]}});setSelection({objectIds:[result.id],activeObjectId:result.id,artboardId:artboard.id});}catch(error){window.alert(`路径布尔运算失败：${error instanceof Error?error.message:String(error)}`);}};
   const applySelectedRasterPixels=async(label:string,processor:(image:RgbaPixels)=>RgbaPixels)=>{
     const targets=selectedObjects.filter((object):object is Extract<EditorObject,{kind:'image'}>=>object.kind==='image');
-    if(!targets.length){window.alert(`请先选择一个或多个位图对象，再执行${label}。`);return;}
+    if(!targets.length){window.alert(`请先选择一个或多个位图对象，再执行${label}。`);return false;}
     try{
       const replacements:Array<{objectId:string;asset:RasterAsset}>=[];
       for(const object of targets){
@@ -827,7 +827,8 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
         replacements.push({objectId:object.id,asset:{...source,id:assetId,mimeType:blob.type||'image/png',byteLength:blob.size,contentHash:'',storageKey:`embedded:${assetId}`,width:processed.width,height:processed.height,dataUrl}});
       }
       setHistory({type:'command',command:{type:'raster.assets.replace',replacements}});
-    }catch(error){window.alert(`${label}失败：${error instanceof Error?error.message:String(error)}`);}
+      return true;
+    }catch(error){window.alert(`${label}失败：${error instanceof Error?error.message:String(error)}`);return false;}
   };
   const openRasterAdjustment=(mode:RasterAdjustmentSettings['kind'])=>{
     const targets=selectedObjects.filter((object):object is Extract<EditorObject,{kind:'image'}>=>object.kind==='image');
@@ -854,8 +855,8 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
       processor=image=>resampleRgba(image,settings.width,settings.height,settings.method);
       label='图像大小 / 位图重采样';
     }
-    await applySelectedRasterPixels(label,processor);
-    setRasterDialog(null);
+    const applied=await applySelectedRasterPixels(label,processor);
+    if(applied)setRasterDialog(null);
   };
   const applySelectedFilter=(kind:'gaussian-blur'|'brightness'|'hue-rotate',amount:number)=>{if(!Number.isFinite(amount)||(kind==='gaussian-blur'&&amount<0)||(kind==='brightness'&&amount<0)||(kind==='hue-rotate'&&(amount<0||amount>360))){window.alert(kind==='hue-rotate'?'色相角度必须在 0–360 之间':'滤镜数值必须是有效的非负数');return;}const targets=selection.objectIds.map(id=>doc.objects[id]).filter((object):object is Extract<EditorObject,{kind:'path'|'rect'|'ellipse'|'text'}>=>Boolean(object)&&object.kind!=='image');if(!targets.length){window.alert('此滤镜目前仅支持矢量对象，请选择路径、形状或文字对象');return;}for(const object of targets)setHistory({type:'command',command:{type:'object.update',id:object.id,patch:{filter:{kind,amount}}}});};
   const promptSelectedFilter=(kind:'gaussian-blur'|'brightness'|'hue-rotate',title:string,initial:number)=>{const raw=window.prompt(title,String(initial));if(raw===null)return;const value=Number(raw);if(!Number.isFinite(value)){window.alert('请输入有效的滤镜数值');return;}applySelectedFilter(kind,value);};
