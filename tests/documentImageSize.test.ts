@@ -18,7 +18,7 @@ describe('document-wide image size', () => {
     };
     const next = applyDocumentImageSize(doc, { width: 200, height: 160, resolutionDpi: 300, resample: true });
     expect(next.artboards[0]).toMatchObject({ x: 0, y: 0, width: 200, height: 160 });
-    expect(next.objects.image).toMatchObject({ x: 20, y: 24, width: 60, height: 40 });
+    expect(next.objects.image).toMatchObject({ x: 10, y: 12, width: 30, height: 20, transform: [2, 0, 0, 2, 0, 0] });
     expect(next.resolutionDpi).toBe(300);
     expect(doc.artboards[0].width).toBe(100);
   });
@@ -31,7 +31,7 @@ describe('document-wide image size', () => {
     expect(next.artboards[0].height).toBe(800);
   });
 
-  it('scales vector path anchors and handles with the document', () => {
+  it('scales vector object transforms while preserving local path node geometry', () => {
     const doc = createDocument('path', 100, 100);
     const layerId = doc.layers[0].id;
     doc.objects.path = {
@@ -42,6 +42,6 @@ describe('document-wide image size', () => {
     const next = applyDocumentImageSize(doc, { width: 200, height: 300, resolutionDpi: 300, resample: true });
     const path = next.objects.path;
     expect(path.kind).toBe('path');
-    if (path.kind === 'path') expect(path.geometry).toMatchObject({ nodes: [{ anchor: { x: 20, y: 60 }, outHandle: { x: 24, y: 66 } }] });
+    if (path.kind === 'path') { expect(path.transform).toEqual([2, 0, 0, 3, 0, 0]); expect(path.geometry).toMatchObject({ nodes: [{ anchor: { x: 10, y: 20 }, outHandle: { x: 12, y: 22 } }] }); }
   });
 });
