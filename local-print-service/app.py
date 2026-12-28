@@ -43,7 +43,7 @@ def list_builtin_profiles():
     result = []
     for profile_id, path in BUILTIN_PROFILES.items():
         data = load_builtin_profile(profile_id)
-        result.append({"id": profile_id, **profile_info(open_profile(data, "内置输出"), data), "description": "通用兼容 CMYK（CC0）；不是特定印厂/纸张的设备配置"})
+        result.append({"id": profile_id, **profile_info(open_profile(data, "内置输出"), data), "usage_note": "通用兼容 CMYK（CC0）；不是特定印厂/纸张的设备配置"})
     return result
 
 
