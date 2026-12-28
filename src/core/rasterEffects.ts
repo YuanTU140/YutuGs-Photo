@@ -95,6 +95,47 @@ export function applyCurvesRgba(image: RgbaPixels, curves: RgbCurves): RgbaPixel
   return out;
 }
 
+/** Feather the alpha silhouette and canvas boundary; RGB values are untouched. Radius is measured in source pixels. */
+export function featherAlphaRgba(image: RgbaPixels, radius: number): RgbaPixels {
+  assertPixels(image);
+  if (!Number.isFinite(radius) || radius < 0 || radius > 512) throw new Error('Feather radius must be between 0 and 512 pixels');
+  const out = clonePixels(image);
+  if (radius === 0) return out;
+  const count = image.width * image.height;
+  const distance = new Float32Array(count);
+  const far = image.width + image.height + 1;
+  for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+    const p = y * image.width + x;
+    const alpha = image.data[p * 4 + 3];
+    distance[p] = alpha === 0 ? 0 : Math.min(far, x + 1, y + 1, image.width - x, image.height - y);
+  }
+  const diagonal = Math.SQRT2;
+  for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+    const p = y * image.width + x;
+    if (x > 0) distance[p] = Math.min(distance[p], distance[p - 1] + 1);
+    if (y > 0) {
+      distance[p] = Math.min(distance[p], distance[p - image.width] + 1);
+      if (x > 0) distance[p] = Math.min(distance[p], distance[p - image.width - 1] + diagonal);
+      if (x + 1 < image.width) distance[p] = Math.min(distance[p], distance[p - image.width + 1] + diagonal);
+    }
+  }
+  for (let y = image.height - 1; y >= 0; y--) for (let x = image.width - 1; x >= 0; x--) {
+    const p = y * image.width + x;
+    if (x + 1 < image.width) distance[p] = Math.min(distance[p], distance[p + 1] + 1);
+    if (y + 1 < image.height) {
+      distance[p] = Math.min(distance[p], distance[p + image.width] + 1);
+      if (x > 0) distance[p] = Math.min(distance[p], distance[p + image.width - 1] + diagonal);
+      if (x + 1 < image.width) distance[p] = Math.min(distance[p], distance[p + image.width + 1] + diagonal);
+    }
+  }
+  for (let p = 0; p < count; p++) {
+    const t = Math.max(0, Math.min(1, distance[p] / radius));
+    const smooth = t * t * (3 - 2 * t);
+    out.data[p * 4 + 3] = clampByte(out.data[p * 4 + 3] * smooth);
+  }
+  return out;
+}
+
 function cubicWeight(value: number): number {
   const x = Math.abs(value);
   if (x < 1) return (4 - 6 * x * x + 3 * x * x * x) / 6;
