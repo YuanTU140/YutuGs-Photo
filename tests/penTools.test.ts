@@ -22,19 +22,23 @@ const linePath = (): VectorPath => ({
 });
 
 describe('pen tool path operations', () => {
-  it('creates a three-point curve that passes through the requested midpoint', () => {
-    const path = createThreePointCurvePath({ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 30 });
-    expect(path.nodes).toHaveLength(2);
-    expect(path.segments[1].type).toBe('cubic');
-    const control = path.nodes[0].outHandle!;
-    const endControl = path.nodes[1].inHandle!;
-    expect(control).toEqual(endControl);
-    const midpoint = {
-      x: 0.125 * 0 + 0.375 * control.x + 0.375 * endControl.x + 0.125 * 100,
-      y: 0.375 * control.y + 0.375 * endControl.y,
-    };
-    expect(midpoint.x).toBeCloseTo(50);
-    expect(midpoint.y).toBeCloseTo(30);
+  it('creates a three-point circular arc that passes through the requested point', () => {
+    const start = { x: 0, y: 0 }, end = { x: 100, y: 0 }, through = { x: 50, y: 30 };
+    const path = createThreePointCurvePath(start, end, through);
+    expect(path.nodes.length).toBeGreaterThan(2);
+    expect(path.segments.slice(1).every(segment => segment.type === 'cubic')).toBe(true);
+    let closest = Number.POSITIVE_INFINITY;
+    for (let index = 1; index < path.nodes.length; index++) {
+      const from = path.nodes[index - 1], to = path.nodes[index];
+      const p0 = from.anchor, p1 = from.outHandle!, p2 = to.inHandle!, p3 = to.anchor;
+      for (let sample = 0; sample <= 100; sample++) {
+        const t = sample / 100, u = 1 - t;
+        const x = u ** 3 * p0.x + 3 * u ** 2 * t * p1.x + 3 * u * t ** 2 * p2.x + t ** 3 * p3.x;
+        const y = u ** 3 * p0.y + 3 * u ** 2 * t * p1.y + 3 * u * t ** 2 * p2.y + t ** 3 * p3.y;
+        closest = Math.min(closest, Math.hypot(x - through.x, y - through.y));
+      }
+    }
+    expect(closest).toBeLessThan(0.08);
   });
 
   it('inserts an anchor on a line without losing the original endpoints', () => {
