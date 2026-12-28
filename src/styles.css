@@ -46,7 +46,10 @@
 .pathfinder-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px 0}.pathfinder-actions button{padding:7px;border:1px solid #485267;border-radius:5px;background:#303744;color:#e0e6ef;font-size:11px;cursor:pointer}.pathfinder-actions button:disabled{opacity:.35;cursor:not-allowed}.pathfinder-note{display:block;margin:0 0 12px;color:#8794a8;font-size:9px;line-height:1.5}
 
 /* 1.1.4-alpha transform controls */
-.transform-panel{display:grid;gap:8px;margin:8px 0 14px;padding:10px;border:1px solid #485267;border-radius:7px;background:#1b222c;color:#dce4ef}.transform-mode-row,.transform-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.transform-mode-row{grid-template-columns:repeat(3,minmax(0,1fr))}.transform-mode-row button,.transform-action-grid button{padding:7px 5px;border:1px solid #485267;border-radius:5px;background:#303847;color:#dce4ef;font-size:10px;cursor:pointer}.transform-mode-row button.active{background:#57457f;border-color:#9076ca;color:#fff}.transform-panel small{color:#94a1b3;font-size:9px;line-height:1.6}
+.transform-panel{display:grid;gap:8px;margin:8px 0 14px;padding:10px;border:1px solid #485267;border-radius:7px;background:#1b222c;color:#dce4ef}.transform-mode-row,.transform-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.transform-mode-row{grid-template-columns:repeat(3,minmax(0,1fr))}.transform-mode-row button,.transform-action-grid button{padding:7px 5px;border:1px solid #485267;border-radius:5px;background:#303847;color:#dce4ef;font-size:10px;cursor:pointer}.transform-mode-row button.active{background:#57457f;border-color:#9076ca;color:#fff}.transform-panel-spacing{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:7px;margin:10px 0;padding:8px;border:1px solid #414958;border-radius:5px;background:#292e38;color:#cbd2de;font-size:11px}
+.transform-panel-spacing span{color:#8994a5;font-size:10px}
+.transform-panel-spacing input{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box}
+.transform-panel small{color:#94a1b3;font-size:9px;line-height:1.6}
 
 /* Expanded Photoshop / Illustrator style new-document setup */
 .new-document-dialog-expanded{width:min(1120px,97vw);}
@@ -329,6 +332,10 @@ body{min-width:1000px;background:var(--studio-bg);color:var(--studio-text);font-
 .tool-dock-group{display:grid;grid-template-columns:repeat(2,22px);justify-content:center;gap:3px;width:100%;padding:0 0 7px;margin:0;border-bottom:1px solid #3a3d45}
 .dock-tool{position:relative;width:23px;height:26px;display:flex;align-items:center;justify-content:center;padding:2px;border:1px solid transparent}
 .dock-tool svg{width:16px;height:16px}
+.dock-tool svg,.right-panel>button svg{fill:currentColor;stroke:currentColor;stroke-width:1.55;filter:drop-shadow(0 1px 0 #090b10) drop-shadow(0 0 1.2px currentColor);paint-order:stroke fill}
+.dock-tool.active svg,.right-panel>button:hover svg{filter:drop-shadow(0 1px 0 #090b10) drop-shadow(0 0 2px currentColor)}
+.dock-tool svg{width:16px;height:16px}
+.right-panel>button svg{width:17px;height:17px}
 .dock-tool-shortcut{position:absolute;right:1px;bottom:0;font-size:6px;line-height:8px;opacity:.75}
 .dock-colors{position:relative;display:flex;align-items:center;justify-content:center;min-height:49px;margin-top:auto;padding-top:8px}
 .dock-color-front{width:23px;height:23px;box-shadow:4px 4px 0 #747983}
