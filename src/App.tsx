@@ -26,6 +26,7 @@ import { emptySelection, getSelectionBounds, selectByPoint, selectInRectangle } 
 import type { SelectionState } from './core/model';
 import SvgArtboard from './renderer/SvgArtboard';
 import { importSvgText } from './io/svg';
+import { auditPsdLayerTree, normalizePsdOpacity } from './io/psd';
 import { encodeYgs, decodeYgs } from './persistence/ygs';
 import AiWorkspace from './features/ai/AiWorkspace';
 import PrintColorWorkspace from './features/print/PrintColorWorkspace';
@@ -644,18 +645,18 @@ ${error instanceof Error ? error.message : String(error)}`);
     if(file.size>250*1024*1024)throw new Error('PSD 文件超过 250 MB 安全上限');
     const psd=readPsd(await file.arrayBuffer(),{skipLayerImageData:false,skipCompositeImageData:false,totalMemoryLimit:512*1024*1024});
     if(!psd.width||!psd.height||psd.width>10000||psd.height>10000||psd.width*psd.height>100000000)throw new Error('PSD 文档尺寸无效或超过 10000 × 10000 / 1 亿像素安全上限');
-    let layerCount=0;
-    const validatePsdLayers=(items:any[]):void=>{for(const item of items){layerCount++;if(layerCount>500)throw new Error('PSD 图层数量超过 500 层安全上限');const w=Number(item.right??0)-Number(item.left??0),h=Number(item.bottom??0)-Number(item.top??0);if(w>10000||h>10000||w*h>100000000)throw new Error('PSD 单个图层尺寸超过安全上限');if(Array.isArray(item.children))validatePsdLayers(item.children);}};
-    validatePsdLayers(psd.children??[]);
-    const next=createDocument(file.name.replace(/\.psd$/i,''),psd.width,psd.height);
+    const sourceLayers=psd.children??[];
+    const audit=auditPsdLayerTree(sourceLayers);
+    const next=createDocument(file.name.replace(/\\.psd$/i,''),psd.width,psd.height);
     const board=next.artboards[0];board.background='transparent';board.layerIds=[];
     next.layers=[];next.objects={};next.assets={};
     const sourceReader=new FileReader();
     const sourceDataUrl:string=await new Promise((resolve,reject)=>{sourceReader.onload=()=>resolve(String(sourceReader.result));sourceReader.onerror=()=>reject(sourceReader.error);sourceReader.readAsDataURL(file);});
     const addLayer=async(source:any,parentId:string|null):Promise<void>=>{
       const id=createId('psd-layer'),hasChildren=Array.isArray(source.children),children=hasChildren?source.children:[];
-      const hasPixels=Boolean(source.canvas&&source.canvas.width&&source.canvas.height);
-      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层') as string,visible:!source.hidden,locked:Boolean(source.transparencyProtected),opacity:Math.max(0,Math.min(1,Number(source.opacity??1))),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(hasChildren?'group':(source.adjustment||source.adjustmentLayer)?'adjustment':'pixel') as 'group'|'pixel'|'adjustment'|'vector'};
+      const hasPixels=!hasChildren&&Boolean(source.canvas&&source.canvas.width&&source.canvas.height);
+      const isAdjustment=Boolean(source.adjustment||source.adjustmentLayer);
+      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层'),visible:!source.hidden,locked:Boolean(source.transparencyProtected),opacity:normalizePsdOpacity(source.opacity),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(hasChildren?'group':isAdjustment?'adjustment':'pixel')};
       next.layers.push(layer);board.layerIds.push(id);
       if(hasPixels){
         const canvas=source.canvas as HTMLCanvasElement;
@@ -669,11 +670,19 @@ ${error instanceof Error ? error.message : String(error)}`);
       }
       for(const child of children)await addLayer(child,id);
     };
-    for(const source of psd.children??[])await addLayer(source,null);
+    if(sourceLayers.length){
+      for(const source of sourceLayers)await addLayer(source,null);
+    }else if(psd.canvas&&psd.canvas.width&&psd.canvas.height){
+      await addLayer({name:'背景（合并图像）',canvas:psd.canvas,left:0,top:0,right:psd.width,bottom:psd.height,opacity:255},null);
+    }
     next.sourceFiles=[{id:createId('source'),name:file.name,mimeType:'image/vnd.adobe.photoshop',dataUrl:sourceDataUrl,byteLength:file.size}];
     next.metadata.modifiedAt=new Date().toISOString();
     setHistory({type:'replace',document:next});setActiveArtboardId(board.id);setSelection(emptySelection());
-    window.alert('PSD 图层组和可读取的像素层已分别导入；原始 PSD 文件也已完整嵌入 YGS 文档。智能对象、文字/调整层效果及特殊混合效果仍需进一步兼容验证。');
+    const warnings=[...audit.warnings];
+    if(Number((psd as any).bitsPerChannel??8)>8)warnings.push('该 PSD 为高于 8 位/通道的文件；当前画布导入路径使用浏览器 RGBA 画布，像素精度会降为 8 位/通道。');
+    if(!sourceLayers.length&&!psd.canvas)warnings.push('该 PSD 未提供可读取的图层或合并预览，已创建空白文档；请勿将其视为成功导入。');
+    const summary=`PSD 图层导入完成：${audit.total} 层，其中图层组 ${audit.groups} 个、像素图层 ${audit.pixelLayers} 个、调整图层 ${audit.adjustmentLayers} 个。原始 PSD 已嵌入 YGS 文档。`;
+    window.alert([summary,...warnings].join('\\n'));
   };
   const importAnyFile=async(file:File)=>{const ext=file.name.split('.').pop()?.toLowerCase();try{if(ext==='ygs'){await openDocument(file);return;}if(ext==='svg'||file.type==='image/svg+xml'){await importSvgFile(file);return;}if(ext==='psd'){await importPsdFile(file);return;}if(ext==='pdf'){await importPdfFile(file);return;}if(['ai','eps','cdr'].includes(ext||'')){const source=await file.text();if(source.includes('<svg')||source.includes('<svg:svg')){const result=importSvgText(source,file.name);setHistory({type:'replace',document:result.document});setActiveArtboardId(null);setSelection(emptySelection());if(result.warnings.length)window.alert(`已按 SVG 兼容内容导入：
 ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-')){await importPdfFile(file);return;}throw new Error(`${ext?.toUpperCase()} 文件不包含可识别的 SVG 兼容内容${ext==='ai'?' 或 PDF 兼容数据':''}。CDR/普通 EPS/非 PDF 兼容 AI 需要专用转换器；请先在原软件导出 SVG、PDF 或 PNG。`);}if(['png','jpg','jpeg','webp','gif','bmp'].includes(ext||'')||file.type.startsWith('image/')){await addRasterBlob(file,file.name);return;}throw new Error(`暂不支持直接导入 .${ext||'未知'} 文件`);}catch(error){window.alert(`文件导入失败：${error instanceof Error?error.message:String(error)}`);}};
