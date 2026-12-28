@@ -111,6 +111,20 @@ export function fitFreehandPath(points: Point[], tolerance = 1.5, closed = false
   return { nodes, segments, closed, fillRule: 'nonzero' };
 }
 
+export function setPathNodeDirection(path: VectorPath, index: number, handlePoint: Point): VectorPath {
+  const source = path.nodes[index];
+  if (!source) return path;
+  const dx = handlePoint.x - source.anchor.x;
+  const dy = handlePoint.y - source.anchor.y;
+  if (Math.hypot(dx, dy) < 1e-6) return path;
+  const nodes = path.nodes.map(node => ({ ...node }));
+  const node = nodes[index];
+  node.outHandle = { x: source.anchor.x + dx, y: source.anchor.y + dy };
+  node.inHandle = { x: source.anchor.x - dx, y: source.anchor.y - dy };
+  node.kind = 'smooth';
+  return { ...path, nodes };
+}
+
 export function setPathNodeHandle(
   path: VectorPath,
   index: number,
