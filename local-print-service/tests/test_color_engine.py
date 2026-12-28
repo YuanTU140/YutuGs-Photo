@@ -63,3 +63,13 @@ def test_cmyk_pdf_embeds_icc_based_output_profile():
     assert b"/N 4 /Alternate /DeviceCMYK" in pdf
     assert profile_data in pdf
     assert b"startxref" in pdf and b"%%EOF" in pdf
+
+
+def test_cmyk_eps_contains_dsc_embedded_icc_profile():
+    from app import load_builtin_profile, _eps_cmyk
+    profile_data = load_builtin_profile("generic-cmyk")
+    eps = _eps_cmyk(Image.new("CMYK", (2, 2), (20, 40, 60, 80)), profile_data)
+    assert b"%%BeginICCProfile:" in eps
+    assert b"%%EndICCProfile" in eps
+    assert b"%%BeginSetColorSpace: (YutuGs-Generic-CMYK)" in eps
+    assert profile_data.hex().upper()[:128].encode("ascii") in eps
