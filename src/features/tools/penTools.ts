@@ -1,4 +1,4 @@
-import type { Point, PathNode, PathSegment, VectorPath } from '../core/model';
+import type { Point, PathNode, PathSegment, VectorPath } from '../../core/model';
 
 export type PenFamily = 'photoshop' | 'illustrator' | 'corel' | 'curvature';
 
