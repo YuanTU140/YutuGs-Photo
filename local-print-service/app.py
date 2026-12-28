@@ -195,7 +195,7 @@ async def separate_svg(
     artwork: UploadFile = File(...), output_profile: UploadFile = File(...), intent: str = Form("relative-colorimetric"),
     black_point_compensation: bool = Form(True), total_ink_limit: float = Form(320), dpi: float = Form(300),
 ):
-    svg_data = await artwork.read(); profile_data = await output_profile.read() if output_profile is not None else load_builtin_profile(profile_id)
+    svg_data = await artwork.read(); profile_data = await output_profile.read()
     if len(svg_data) > 100 * 1024 * 1024: raise HTTPException(413, "SVG 文件超过 100 MB")
     output_icc = open_profile(profile_data, "输出")
     if output_icc.profile.xcolor_space.strip() != "CMYK": raise HTTPException(400, "输出配置文件必须是 CMYK ICC 配置文件")
@@ -304,7 +304,7 @@ async def export_cmyk_file(
     if not 10 <= quality <= 100:
         raise HTTPException(400, "JPG 质量必须在 10–100 之间")
     svg_data = await artwork.read()
-    profile_data = await output_profile.read()
+    profile_data = await output_profile.read() if output_profile is not None else load_builtin_profile(profile_id)
     if len(svg_data) > 100 * 1024 * 1024:
         raise HTTPException(413, "SVG 文件超过 100 MB")
     output_icc = open_profile(profile_data, "输出")
