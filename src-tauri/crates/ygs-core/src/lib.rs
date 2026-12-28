@@ -11,6 +11,7 @@ mod document;
 
 mod document_v3;
 mod migration;
+mod session_v3;
 pub use document_v3::{
     NativeDocumentV3, NativeArtboard, NativeLayer, NativeLayerKind, NativeObject, NativeObjectKind,
     NativePath, PathNode, PathSegment, Point, Matrix, Fill, Stroke, Gradient,
@@ -19,6 +20,7 @@ pub use document_v3::{
 };
 
 pub use migration::{migrate_legacy_document, MigrationResult, MigrationWarning};
+pub use session_v3::{NativeSessionRegistryV3, NativeSessionSnapshotV3};
 pub use command::{EditError, EditorSession, EditCommand};
 pub use command_v3::{EditCommandV3, EditErrorV3, EditorSessionV3};
 pub use document::{
