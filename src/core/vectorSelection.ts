@@ -61,31 +61,15 @@ export function rasterizePathSelectionMask(width: number, height: number, object
     throw new Error('目标图像对象的几何数据无效');
   }
   const mask = new Uint8Array(width * height);
-  const inverseProjective = object.projectiveTransform ? (awaitlessInvertProjective(object.projectiveTransform)) : null;
-  const inverseAffine = invertAffine(object.transform);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const local = { x: object.x + (x + 0.5) / width * object.width, y: object.y + (y + 0.5) / height * object.height };
       const affine = applyMatrix(local, object.transform);
-      const documentPoint = inverseProjective ? applyProjective(affine, inverseProjective) : affine;
+      const documentPoint = object.projectiveTransform ? applyProjective(affine, object.projectiveTransform) : affine;
       const inside = pointInVectorPath(documentPoint, path);
       mask[y * width + x] = (inverted ? !inside : inside) ? 255 : 0;
     }
   }
-  void inverseAffine;
   return mask;
 }
 
-function invertAffine(matrix: RasterObject['transform']): RasterObject['transform'] {
-  const [a,b,c,d,e,f] = matrix, determinant = a*d-b*c;
-  if (Math.abs(determinant) < 1e-12) throw new Error('目标图像对象的变换矩阵不可逆');
-  return [d/determinant,-b/determinant,-c/determinant,a/determinant,(c*f-d*e)/determinant,(b*e-a*f)/determinant];
-}
-
-function awaitlessInvertProjective(matrix: NonNullable<RasterObject['projectiveTransform']>): NonNullable<RasterObject['projectiveTransform']> {
-  const [a,b,c,d,e,f,g,h,i] = matrix;
-  const A=d*i-f*h, B=f*g-c*i, C=c*h-d*g, D=f*g-b*i, E=a*i-c*g, F=c*d-a*f, G=b*f-d*e, H=c*g-a*h, I=a*e-b*c;
-  const determinant=a*A+b*B+c*C;
-  if (Math.abs(determinant)<1e-12) throw new Error('目标图像对象的透视变换不可逆');
-  return [A/determinant,D/determinant,G/determinant,B/determinant,E/determinant,H/determinant,C/determinant,F/determinant,I/determinant];
-}
