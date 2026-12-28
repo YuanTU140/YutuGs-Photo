@@ -766,3 +766,7 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .raster-curve-editor .curve-point.active{fill:#f4c46b;stroke:#fff;stroke-width:2}
 .raster-curve-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .raster-curve-actions button{padding:5px 9px;border:1px solid #4a5361;border-radius:5px;background:#343b46;color:#dfe6ef;font-size:11px;cursor:pointer}
+
+
+.pixel-selection-outline{position:absolute;z-index:900;pointer-events:none;border:1px dashed #fff;outline:1px dashed rgba(0,0,0,.8);background:rgba(68,150,235,.08);box-sizing:border-box}
+.pixel-selection-outline.ellipse{border-radius:50%}
