@@ -8,7 +8,6 @@ import io, json, zipfile, hashlib
 from pathlib import Path
 from typing import Optional
 
-import cairosvg
 from PIL import Image, ImageCms, ImageOps
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -81,6 +80,15 @@ def intent_value(value: str) -> int:
     if value not in INTENTS:
         raise HTTPException(400, f"不支持的渲染意图: {value}")
     return INTENTS[value]
+
+
+def render_svg_png(svg_data: bytes, dpi: float) -> bytes:
+    """Optional SVG rasterizer used only by auxiliary SVG preflight endpoints."""
+    try:
+        import cairosvg
+    except ImportError as exc:
+        raise HTTPException(503, "SVG 栅格化可选依赖未安装；CMYK 导出请由应用前端先渲染为 PNG。") from exc
+    return cairosvg.svg2png(bytestring=svg_data, dpi=dpi)
 
 
 def load_rgb(data: bytes):
@@ -183,7 +191,7 @@ async def soft_proof_svg(artwork: UploadFile = File(...), proof_profile: UploadF
     if proof.profile.xcolor_space.strip() != "CMYK": raise HTTPException(400, "打样配置文件必须是 CMYK ICC 配置文件")
     if b"matrix3d(" in svg_data or b"matrix3d%28" in svg_data: raise HTTPException(422, "当前印前栅格化器尚不支持透视/扭曲 CSS matrix3d 对象，暂不能对这类文档生成准确软打样。")
     try:
-        png = cairosvg.svg2png(bytestring=svg_data, dpi=dpi)
+        png = render_svg_png(svg_data, dpi)
         rgb, _ = load_rgb(png)
     except Exception as exc: raise HTTPException(400, f"SVG 栅格化失败: {exc}") from exc
     source = ImageCms.createProfile("sRGB"); display = ImageCms.createProfile("sRGB")
@@ -207,7 +215,7 @@ async def separate_svg(
     if b"matrix3d(" in svg_data or b"matrix3d%28" in svg_data:
         raise HTTPException(422, "当前印前栅格化器尚不支持透视/扭曲 CSS matrix3d 对象。请先将这些对象在外部可靠栅格化并重新导入，或等待下一版网格/透视印前渲染器。")
     try:
-        png = cairosvg.svg2png(bytestring=svg_data, dpi=dpi)
+        png = render_svg_png(svg_data, dpi)
         rgb, _ = load_rgb(png)
     except Exception as exc: raise HTTPException(400, f"SVG 栅格化失败: {exc}") from exc
     converted = convert_rgb_to_cmyk(rgb, ImageCms.createProfile("sRGB"), output_icc, intent_value(intent), black_point_compensation)
@@ -318,10 +326,13 @@ async def export_cmyk_file(
     if b"matrix3d(" in svg_data or b"matrix3d%28" in svg_data:
         raise HTTPException(422, "当前印前栅格化器尚不支持透视/扭曲 CSS matrix3d 对象")
     try:
-        png = cairosvg.svg2png(bytestring=svg_data, dpi=dpi)
-        rgb, _ = load_rgb(png)
+        if artwork.content_type == "image/png" or svg_data.startswith(b"\x89PNG\r\n\x1a\n"):
+            rgb, _ = load_rgb(svg_data)
+        else:
+            png = render_svg_png(svg_data, dpi)
+            rgb, _ = load_rgb(png)
     except Exception as exc:
-        raise HTTPException(400, f"SVG 栅格化失败: {exc}") from exc
+        raise HTTPException(400, f"图稿栅格化/读取失败: {exc}") from exc
     converted = convert_rgb_to_cmyk(rgb, ImageCms.createProfile("sRGB"), output_icc, intent_value(intent), black_point_compensation)
     converted, tac = limit_total_ink(converted, total_ink_limit)
     output = io.BytesIO()
