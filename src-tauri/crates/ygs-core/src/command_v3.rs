@@ -422,4 +422,21 @@ mod tests {
         assert!(session.apply(EditCommandV3::DeleteObject { object_id: "shape".into() }).is_err());
         assert_eq!(session.document(), &before);
     }
+    #[test]
+    fn psd_layer_metadata_edits_are_undoable_and_redoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let metadata = crate::PsdLayerMetadata {
+            source_layer_id: Some(7), section_type: Some("pixel".into()), blend_key: Some("mul ".into()),
+            clipping: true, transparency_protected: false, position_protected: true, composite_protected: false,
+            ..crate::PsdLayerMetadata::default()
+        };
+        session.apply(EditCommandV3::SetLayerPsdMetadata { layer_id: "layer-a".into(), metadata: Some(metadata.clone()) }).unwrap();
+        assert_eq!(session.document().layers[0].psd, Some(metadata.clone()));
+        assert!(session.undo().unwrap());
+        assert!(session.document().layers[0].psd.is_none());
+        assert!(session.redo().unwrap());
+        assert_eq!(session.document().layers[0].psd, Some(metadata));
+    }
+
+
 }
