@@ -48,10 +48,12 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
   const [bpc,setBpc] = useState(true);
   const [tac,setTac] = useState(300);
   const [busy,setBusy] = useState(false);
+  const [engineRetry,setEngineRetry] = useState(0);
+  const [engineStage,setEngineStage] = useState('');
   const [message,setMessage] = useState('RGB 可直接导出。切换到 CMYK 后，软件会自动准备内置色彩引擎和 ICC 配置文件，无需手动选择文件。');
 
   useEffect(() => {
-    if (mode !== 'CMYK') { setEngineState('idle'); return; }
+    if (mode !== 'CMYK') { setEngineState('idle'); setEngineStage(''); return; }
     let active = true;
     const wait = (ms:number) => new Promise(resolve => window.setTimeout(resolve,ms));
     const check = async () => {
@@ -64,32 +66,48 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
     };
     void (async () => {
       setEngineState('starting');
-      setMessage('正在自动准备内置 CMYK 色彩引擎。首次运行需要初始化运行环境，请稍候；无需手动启动服务。');
+      setEngineStage('starting');
+      setProfile(null);
+      setMessage('正在检查内置 CMYK 色彩引擎。首次初始化可能需要下载并安装本地运行依赖，请保持软件开启；无需手动启动服务。');
       try {
         await invoke('start_local_print_service');
         let ready = false;
-        for (let attempt=0;attempt<300 && active;attempt++) {
+        for (let attempt=0;attempt<900 && active;attempt++) {
           if (await check()) { ready=true; break; }
+          try {
+            const raw = await invoke<string|null>('get_local_print_bootstrap_status');
+            if (raw) {
+              const status = JSON.parse(raw) as {stage?:string;message?:string;error?:string};
+              if (status.stage) setEngineStage(status.stage);
+              if (status.message) setMessage(status.message);
+              if (status.stage === 'failed') throw new Error(status.error || status.message || '内置 CMYK 色彩引擎初始化失败。');
+            }
+          } catch(error) {
+            if (error instanceof Error && /初始化失败|缺少|超时|无法|失败/.test(error.message)) throw error;
+          }
           await wait(1000);
         }
         if (!active) return;
-        if (!ready) throw new Error('内置色彩引擎初始化超时。请检查软件安装完整性和本机 Python 运行环境。');
+        if (!ready) throw new Error('CMYK 色彩引擎初始化超过 15 分钟仍未就绪。请检查初始化状态和本机网络，然后点击“重试”；RGB 导出不受影响。');
         const response = await fetch(`${SERVICE}/v1/profiles/builtin`,{signal:AbortSignal.timeout(10000)});
-        const profiles = response.ok ? await response.json() as BuiltinProfile[] : [];
+        if (!response.ok) throw new Error(`内置 ICC 配置文件检查失败：HTTP ${response.status}`);
+        const profiles = await response.json() as BuiltinProfile[];
         const selected = profiles.find(item=>item.id===DEFAULT_PROFILE);
         if (!selected || selected.color_space.trim().toUpperCase()!=='CMYK') throw new Error('内置 CMYK ICC 配置文件不存在或校验失败，请重新安装软件。');
         if (!active) return;
         setProfile(selected);
         setEngineState('online');
+        setEngineStage('ready');
         setMessage(`内置 ICC 已通过检查：${selected.description}。SHA-256：${selected.sha256}。这是通用兼容配置，不代表特定印厂的设备配置。`);
       } catch(error) {
         if (!active) return;
         setEngineState('error');
+        setEngineStage('failed');
         setMessage(error instanceof Error?error.message:String(error));
       }
     })();
     return ()=>{active=false;};
-  },[mode]);
+  },[mode,engineRetry]);
 
   const runExport = async () => {
     if (mode === 'RGB') { await onRgbExport(format); onClose(); return; }
@@ -123,8 +141,9 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
       <div className="export-note">CMYK 导出使用软件内置 ICC 配置文件和 LittleCMS 色彩转换。无需上传 ICC/ICM 文件，也无需手动启动本地服务。当前 CMYK PSD/PDF/EPS/JPG 为画板栅格化合成输出，不保留原生矢量对象或多图层。</div>
       <section className="export-builtin-profile" aria-live="polite">
         <b>内置输出 ICC 配置文件</b>
-        <strong>{engineState==='online'&&profile?profile.description:engineState==='error'?'配置文件检查失败':'正在自动准备配置文件…'}</strong>
-        <small>{engineState==='online'&&profile?`色彩空间：${profile.color_space} · 文件大小：${profile.bytes.toLocaleString()} 字节`:engineState==='error'?'请检查安装包资源是否完整。':'首次运行会自动初始化，之后无需重复选择。'}</small>
+        <strong>{engineState==='online'&&profile?profile.description:engineState==='error'?'初始化失败':engineStage&&engineStage!=='starting'?`初始化阶段：${engineStage}`:'正在检查配置文件…'}</strong>
+        <small>{engineState==='online'&&profile?`色彩空间：${profile.color_space} · 文件大小：${profile.bytes.toLocaleString()} 字节`:engineState==='error'?'请查看下方错误信息，可重试；RGB 导出不受影响。':message}</small>
+        {engineState==='error'&&<button type="button" onClick={()=>setEngineRetry(value=>value+1)} disabled={busy}>重试初始化</button>}
       </section>
       <div className="export-dialog-grid"><label>分辨率（DPI）<input type="number" min="72" max="2400" value={dpi} onChange={e=>setDpi(Math.max(72,Math.min(2400,Number(e.target.value)||300)))}/></label><label>JPG 质量（%）<input type="number" min="10" max="100" value={quality} onChange={e=>setQuality(Math.max(10,Math.min(100,Number(e.target.value)||92)))}/></label><label>渲染意图<select value={intent} onChange={e=>setIntent(e.target.value)}><option value="perceptual">感知</option><option value="relative-colorimetric">相对比色</option><option value="saturation">饱和度</option><option value="absolute-colorimetric">绝对比色</option></select></label><label>总墨量上限（%）<input type="number" min="100" max="400" value={tac} onChange={e=>setTac(Math.max(100,Math.min(400,Number(e.target.value)||300)))}/></label></div>
       <label className="export-check"><input type="checkbox" checked={bpc} onChange={e=>setBpc(e.target.checked)}/> 启用黑点补偿</label>
