@@ -10,7 +10,6 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import cairosvg
 import numpy as np
 from PIL import Image, ImageCms, ImageOps
 
@@ -41,6 +40,10 @@ def _svg_metadata(data: bytes) -> dict:
 
 def _render_vector(data: bytes, suffix: str, dpi: float) -> Image.Image:
     if suffix == ".svg":
+        try:
+            import cairosvg
+        except ImportError as exc:
+            raise ValueError("SVG 栅格化需要可选 CairoSVG 依赖；CMYK 导出流程不依赖该组件。") from exc
         png = cairosvg.svg2png(bytestring=data, dpi=dpi)
     elif suffix in {".ai", ".eps"}:
         # Pillow's EPS/AI reader requires Ghostscript on PATH. PDF-compatible AI is
