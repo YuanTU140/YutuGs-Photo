@@ -37,6 +37,16 @@ def load_builtin_profile(profile_id: str) -> bytes:
     git_blob_hash = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
     if git_blob_hash != BUILTIN_PROFILE_GIT_BLOB_SHA1.get(profile_id):
         raise HTTPException(500, "内置 ICC 配置文件完整性校验失败，请重新安装软件")
+    if len(data) < 132 or data[12:16] != b"prtr" or data[16:20] != b"CMYK":
+        raise HTTPException(500, "内置 ICC 必须是 CMYK 打印机输出配置文件")
+    tag_count = int.from_bytes(data[128:132], "big")
+    tag_signatures = {
+        data[132 + index * 12:136 + index * 12]
+        for index in range(tag_count)
+        if 132 + (index + 1) * 12 <= len(data)
+    }
+    if b"B2A0" not in tag_signatures:
+        raise HTTPException(500, "内置 ICC 缺少 CMYK 输出转换表 B2A0，不能用于 RGB 转 CMYK")
     parsed = open_profile(data, "内置输出")
     if parsed.profile.xcolor_space.strip() != "CMYK":
         raise HTTPException(500, "内置默认 ICC 配置文件不是 CMYK 色彩空间")
