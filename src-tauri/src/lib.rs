@@ -198,6 +198,19 @@ fn start_local_ai_service(app: AppHandle) -> Result<(), String> {
     launch_local_service(&app, "local-ai-service", 8766)
 }
 
+/// Start the ICC-managed local print color engine on its dedicated loopback port.
+#[tauri::command]
+fn start_local_print_service(app: AppHandle) -> Result<(), String> {
+    launch_local_service(&app, "local-print-service", 8767)
+}
+
+/// Report whether the local print color engine is accepting connections.
+#[tauri::command]
+fn get_local_print_service_status() -> bool {
+    let address: SocketAddr = "127.0.0.1:8767".parse().expect("valid loopback address");
+    TcpStream::connect_timeout(&address, Duration::from_millis(400)).is_ok()
+}
+
 /// Read the current local AI bootstrap stage written by the PowerShell service launcher.
 #[tauri::command]
 fn get_local_ai_bootstrap_status() -> Result<Option<String>, String> {
@@ -441,7 +454,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_native_engine_info,
             get_local_ai_bootstrap_status,
-            start_local_ai_service,
+            start_local_ai_service,\n            start_local_print_service,\n            get_local_print_service_status,
             test_cloud_ai_connection,
             request_cloud_ai_image,
             update_workspace_tray,
