@@ -57,6 +57,16 @@ impl EditorSessionV3 {
     pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
     pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
 
+    /// Replace the document loaded into this session and reset history.
+    /// Validation happens before mutating the live session.
+    pub fn replace_document(&mut self, document: NativeDocumentV3) -> Result<(), EditErrorV3> {
+        document.validate().map_err(EditErrorV3)?;
+        self.document = document;
+        self.undo.clear();
+        self.redo.clear();
+        Ok(())
+    }
+
     pub fn apply(&mut self, command: EditCommandV3) -> Result<(), EditErrorV3> {
         let mut next = self.document.clone();
         match command {
