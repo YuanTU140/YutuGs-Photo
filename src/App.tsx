@@ -14,6 +14,7 @@ import type { EditorCommand } from './core/commands';
 import RasterAdjustmentDialog, { type RasterAdjustmentSettings } from './features/raster/RasterAdjustmentDialog';
 import DocumentImageSizeDialog from './features/raster/DocumentImageSizeDialog';
 import { applyDocumentImageSize, type DocumentImageSizeOptions } from './core/documentImageSize';
+import { blendRgbaWithSelectionMask, featherSelectionMask, rasterizeSelectionMask, type PixelSelection } from './core/selectionMask';
 import { createHistory, dispatch, redo, undo } from './core/history';
 import type { HistoryState } from './core/history';
 import { defaultViewport, panBy, screenToDocument, zoomAt } from './core/viewport';
@@ -114,6 +115,8 @@ export default function App() {
   const [showPackagingDialog, setShowPackagingDialog] = useState(false);
   const [rasterDialog,setRasterDialog]=useState<{mode:RasterAdjustmentSettings['kind'];sourceUrl:string;width:number;height:number}|null>(null);
   const [documentImageSizeOpen,setDocumentImageSizeOpen]=useState(false);
+  const [pixelSelection,setPixelSelection]=useState<PixelSelection|null>(null);
+  const [pixelSelectionFeatherRadius,setPixelSelectionFeatherRadius]=useState(0);
   const [packagingType, setPackagingType] = useState<BagType>('常规编织袋');
   const [packagingTemplateId, setPackagingTemplateId] = useState('woven-20kg-45x75-m8');
   const [packagingBleed, setPackagingBleed] = useState(3);
@@ -525,6 +528,7 @@ ${error instanceof Error ? error.message : String(error)}`);
       let ids=selectInRectangle(objects,current.start,current.current);
       if(current.tool==='marquee-ellipse'){const cx=(current.start.x+current.current.x)/2,cy=(current.start.y+current.current.y)/2,rx=Math.max(1,Math.abs(current.current.x-current.start.x)/2),ry=Math.max(1,Math.abs(current.current.y-current.start.y)/2);ids=ids.filter(id=>{const b=getObjectBounds(doc.objects[id]);if(!b)return false;const x=(b.minX+b.maxX)/2,y=(b.minY+b.maxY)/2;return ((x-cx)/rx)**2+((y-cy)/ry)**2<=1;});}
       setSelection({objectIds:current.additive?[...new Set([...current.ids,...ids])]:ids,activeObjectId:ids.at(-1)??(current.additive?current.ids.at(-1)??null:null),artboardId:artboard.id});
+      if(current.tool==='marquee-rect'||current.tool==='marquee-ellipse'){setPixelSelection({shape:current.tool==='marquee-ellipse'?'ellipse':'rect',x:Math.min(current.start.x,current.current.x),y:Math.min(current.start.y,current.current.y),width:Math.abs(current.current.x-current.start.x),height:Math.abs(current.current.y-current.start.y)});setPixelSelectionFeatherRadius(0);}
     }
     if(current.kind==='crop'){const x=Math.max(0,Math.min(current.start.x,current.current.x)),y=Math.max(0,Math.min(current.start.y,current.current.y)),width=Math.min(artboard.width-x,Math.abs(current.current.x-current.start.x)),height=Math.min(artboard.height-y,Math.abs(current.current.y-current.start.y));if(width>8&&height>8)setCropSelection({x,y,width,height});}
     if(current.kind==='draw'){
@@ -821,7 +825,12 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
         if(!context){bitmap.close();throw new Error('无法创建位图处理上下文。');}
         context.drawImage(bitmap,0,0);bitmap.close();
         const pixels=context.getImageData(0,0,canvas.width,canvas.height);
-        const processed=processor({width:canvas.width,height:canvas.height,data:pixels.data});
+        let processed=processor({width:canvas.width,height:canvas.height,data:pixels.data});
+        if(pixelSelection&&label!=='图像大小 / 位图重采样'&&processed.width===canvas.width&&processed.height===canvas.height){
+          const hardMask=rasterizeSelectionMask(canvas.width,canvas.height,object,pixelSelection);
+          const softMask=featherSelectionMask(hardMask,canvas.width,canvas.height,pixelSelectionFeatherRadius);
+          processed={...processed,data:blendRgbaWithSelectionMask(pixels.data,processed.data,softMask)};
+        }
         context.putImageData(new ImageData(processed.data,processed.width,processed.height),0,0);
         const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('位图编码失败。')),source.mimeType==='image/jpeg'?'image/jpeg':'image/png',0.94));
         const reader=new FileReader();
@@ -846,9 +855,15 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
     if(mode==='resize'&&targets.length!==1){window.alert('图像大小目前一次处理一个位图，请只选择一个位图对象。');return;}
     const asset=doc.assets[targets[0].assetId];
     if(!asset?.dataUrl){window.alert('所选位图没有可编辑的嵌入式像素数据。');return;}
-    setRasterDialog({mode,sourceUrl:asset.dataUrl,width:asset.width,height:asset.height});
+    const selectionMask=pixelSelection?rasterizeSelectionMask(asset.width,asset.height,targets[0],pixelSelection):undefined;
+    setRasterDialog({mode,sourceUrl:asset.dataUrl,width:asset.width,height:asset.height,selectionMask});
   };
   const applyRasterAdjustment=async(settings:RasterAdjustmentSettings)=>{
+    if(settings.kind==='feather'&&pixelSelection){
+      setPixelSelectionFeatherRadius(settings.radius);
+      setRasterDialog(null);
+      return;
+    }
     let processor:(image:RgbaPixels)=>RgbaPixels;
     let label:string;
     if(settings.kind==='levels'){
@@ -954,7 +969,7 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
     '对象':[{label:'重复对象',run:duplicateSelection,disabled:!selection.objectIds.length,hint:'Ctrl+D'},{label:'相同',children:[{label:'外观',run:()=>selectSameObjects('appearance'),disabled:!selection.objectIds.length},{label:'填色和描边',run:()=>selectSameObjects('fill-stroke'),disabled:!selection.objectIds.length},{label:'填充颜色',run:()=>selectSameObjects('fill'),disabled:!selection.objectIds.length},{label:'描边颜色',run:()=>selectSameObjects('stroke'),disabled:!selection.objectIds.length},{label:'描边粗细',run:()=>selectSameObjects('stroke-width'),disabled:!selection.objectIds.length},{label:'不透明度',run:()=>selectSameObjects('opacity'),disabled:!selection.objectIds.length},{label:'形状',run:()=>selectSameObjects('shape'),disabled:!selection.objectIds.length},{label:'字体系列和样式',run:()=>selectSameObjects('text-family'),disabled:selectedObjects[0]?.kind!=='text'},{label:'字体大小',run:()=>selectSameObjects('text-size'),disabled:selectedObjects[0]?.kind!=='text'}]},{label:'左对齐',run:()=>setHistory({type:'command',command:{type:'object.align',ids:selection.objectIds,axis:'left'}}),disabled:selection.objectIds.length<2},{label:'水平居中',run:()=>setHistory({type:'command',command:{type:'object.align',ids:selection.objectIds,axis:'center-x'}}),disabled:selection.objectIds.length<2},{label:'右对齐',run:()=>setHistory({type:'command',command:{type:'object.align',ids:selection.objectIds,axis:'right'}}),disabled:selection.objectIds.length<2},{label:'水平等间距分布',run:()=>setHistory({type:'command',command:{type:'object.distribute',ids:selection.objectIds,axis:'horizontal'}}),disabled:selection.objectIds.length<3},{label:'垂直等间距分布',run:()=>setHistory({type:'command',command:{type:'object.distribute',ids:selection.objectIds,axis:'vertical'}}),disabled:selection.objectIds.length<3}],
     '路径':[{label:'联合',run:()=>applyBoolean('union'),disabled:selection.objectIds.length!==2},{label:'减去（前者减后者）',run:()=>applyBoolean('subtract'),disabled:selection.objectIds.length!==2},{label:'相交',run:()=>applyBoolean('intersect'),disabled:selection.objectIds.length!==2},{label:'排除',run:()=>applyBoolean('exclude'),disabled:selection.objectIds.length!==2}],
     '文字':[{label:'新建文字…',run:()=>setActiveTool('text')},{label:'编辑文字内容…',run:()=>{const object=selectedObjects[0];if(object?.kind==='text'){const g=object.geometry as {x:number;y:number;text:string;fontSize:number;fontFamily:string};const text=window.prompt('文字内容',g.text);if(text!==null)updateSelectedText({content:text});}},disabled:selectedObjects[0]?.kind!=='text'},{label:'字体与文字属性',run:()=>setRightOpen(true),hint:'在属性面板编辑字体、字号、字重和颜色'}],
-    '选择':[{label:'全选当前画板',run:()=>setSelection({objectIds:objects.map(o=>o.id),activeObjectId:objects[objects.length-1]?.id??null,artboardId:artboard.id}),disabled:!objects.length,hint:'Ctrl+A'},{label:'取消选择',run:()=>setSelection(emptySelection()),disabled:!selection.objectIds.length,hint:'Ctrl+Shift+A'}],
+    '选择':[{label:'全选当前画板',run:()=>setSelection({objectIds:objects.map(o=>o.id),activeObjectId:objects[objects.length-1]?.id??null,artboardId:artboard.id}),disabled:!objects.length,hint:'Ctrl+A'},{label:'取消对象选择',run:()=>setSelection(emptySelection()),disabled:!selection.objectIds.length,hint:'Ctrl+Shift+A'},{label:'羽化像素选区…',run:()=>pixelSelection?openRasterAdjustment('feather'):window.alert('请先使用矩形或椭圆选框工具创建像素选区。'),disabled:!pixelSelection},{label:'清除像素选区',run:()=>{setPixelSelection(null);setPixelSelectionFeatherRadius(0);},disabled:!pixelSelection}],
     '滤镜':[{label:'高斯模糊…',run:()=>promptSelectedFilter('gaussian-blur','模糊半径（SVG 单位）',3),disabled:!selectedObjects.some(o=>o.kind!=='image')},{label:'亮度增强…',run:()=>promptSelectedFilter('brightness','亮度倍率（1 为原始）',1.2),disabled:!selectedObjects.some(o=>o.kind!=='image')},{label:'色相旋转…',run:()=>promptSelectedFilter('hue-rotate','色相角度（0–360）',90),disabled:!selectedObjects.some(o=>o.kind!=='image')},{label:'新建亮度/对比度调整图层',run:addAdjustmentLayer}],
      '视图':[
        {label:'参考线',children:[
@@ -1248,7 +1263,7 @@ PSD/AI/CDR 原生兼容仍需专用格式解析器。')}],
       </aside>}
     </div>
     {documentImageSizeOpen&&<DocumentImageSizeDialog document={doc} onClose={()=>setDocumentImageSizeOpen(false)} onApply={commitDocumentImageSize}/>}
-    {rasterDialog&&<RasterAdjustmentDialog mode={rasterDialog.mode} sourceUrl={rasterDialog.sourceUrl} sourceWidth={rasterDialog.width} sourceHeight={rasterDialog.height} onClose={()=>setRasterDialog(null)} onApply={settings=>void applyRasterAdjustment(settings)}/>}
+    {rasterDialog&&<RasterAdjustmentDialog mode={rasterDialog.mode} sourceUrl={rasterDialog.sourceUrl} sourceWidth={rasterDialog.width} sourceHeight={rasterDialog.height} selectionMask={rasterDialog.selectionMask} selectionFeatherRadius={pixelSelectionFeatherRadius} onClose={()=>setRasterDialog(null)} onApply={settings=>void applyRasterAdjustment(settings)}/>}
     {helpOpen&&<div className="modal-backdrop"><section className="new-document-dialog yutugs-help-dialog" role="dialog" aria-modal="true" aria-label="YutuGs-Visual 帮助"><header><div><b>YutuGs-Visual 帮助</b><small>当前版本 2.1.0 · 内容来自 README.md</small></div><button onClick={()=>setHelpOpen(false)}>×</button></header><pre className="yutugs-help-content">{readmeText}</pre><footer><button className="primary-action" onClick={()=>setHelpOpen(false)}>关闭</button></footer></section></div>}
     {shapeDialog&&<div className="modal-backdrop shape-parameter-backdrop"><section className="shape-parameter-dialog" role="dialog" aria-modal="true" aria-label={shapeDialog==='polygon'?'多边形参数':'星形参数'}><header><b>{shapeDialog==='polygon'?'多边形':'星形'}</b></header><div className="shape-parameter-fields">{shapeDialog==='polygon'?<><label>半径（R）<input type="number" min="1" max="5000" step="0.1" value={polygonRadius} onChange={e=>setPolygonRadius(Math.max(1,Number(e.target.value)||1))}/> mm</label><label>边数（S）<input type="number" min="3" max="100" step="1" value={polygonSides} onChange={e=>setPolygonSides(Math.min(100,Math.max(3,Math.round(Number(e.target.value)||3))))}/></label></>:<><label>半径 1（外半径）<input type="number" min="1" max="5000" step="0.1" value={starOuterRadius} onChange={e=>setStarOuterRadius(Math.max(1,Number(e.target.value)||1))}/> mm</label><label>半径 2（内半径）<input type="number" min="0.1" max="5000" step="0.1" value={starInnerRadius} onChange={e=>setStarInnerRadius(Math.max(0.1,Math.min(starOuterRadius,Number(e.target.value)||0.1)))}/> mm</label><label>角点数（P）<input type="number" min="3" max="100" step="1" value={starPoints} onChange={e=>setStarPoints(Math.min(100,Math.max(3,Math.round(Number(e.target.value)||3))))}/></label></>}</div><footer><button className="primary-action" onClick={()=>{setPendingShape(shapeDialog);setShapeDialog(null);}}>确定</button><button onClick={()=>{setPendingShape(null);setShapeDialog(null);setActiveTool('select');}}>取消</button></footer></section></div>}
     {showExportDialog && <ExportDialog svg={buildSvg()} fileName={doc.name || '未命名设计'} onClose={()=>setShowExportDialog(false)} onRgbExport={async format=>{if(format==='svg'){exportSvg();return;}if(format==='png'||format==='jpg'){await exportRaster(format);return;}if(format==='pdf'){await exportPdf();return;}if(format==='psd'){await exportPsd();return;}if(format==='eps'){await exportEps();return;}}}/> }
