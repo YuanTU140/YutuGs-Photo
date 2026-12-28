@@ -759,3 +759,10 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .document-image-size-content .raster-adjustment-controls small{line-height:1.55}
 .document-image-size-content .raster-adjustment-controls input:disabled{opacity:.45}
 @media(max-width:640px){.document-image-size-content{grid-template-columns:1fr}}
+
+
+.raster-curve-editor svg{touch-action:none;cursor:crosshair}
+.raster-curve-editor .curve-point{cursor:grab}
+.raster-curve-editor .curve-point.active{fill:#f4c46b;stroke:#fff;stroke-width:2}
+.raster-curve-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.raster-curve-actions button{padding:5px 9px;border:1px solid #4a5361;border-radius:5px;background:#343b46;color:#dfe6ef;font-size:11px;cursor:pointer}
