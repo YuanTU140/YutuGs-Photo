@@ -267,17 +267,26 @@ def _pdf_cmyk_jpeg(jpeg: bytes, width: int, height: int, icc: bytes) -> bytes:
     chunks.append(f"{table}trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode("ascii"))
     return b"".join(chunks)
 
-def _eps_cmyk(image: Image.Image) -> bytes:
+def _eps_cmyk(image: Image.Image, icc: bytes) -> bytes:
     image = image.convert("CMYK")
     width, height = image.size
     hex_data = image.tobytes().hex().upper()
-    lines = "\n".join(hex_data[i:i + 120] for i in range(0, len(hex_data), 120))
+    pixel_lines = "\n".join(hex_data[i:i + 120] for i in range(0, len(hex_data), 120))
+    profile_hex = icc.hex().upper()
+    profile_lines = [profile_hex[i:i + 64] for i in range(0, len(profile_hex), 64)]
+    profile_section = (
+        f"%%BeginICCProfile: (YutuGs-Generic-CMYK) {len(profile_lines)} Hex Lines\n"
+        + "\n".join("% " + line for line in profile_lines)
+        + "\n%%EndICCProfile\n"
+    )
     ps = (f"%!PS-Adobe-3.0 EPSF-3.0\n%%Creator: YutuGs-Photo\n%%BoundingBox: 0 0 {width} {height}\n"
-          f"%%LanguageLevel: 2\n%%Pages: 1\n%%EndComments\ngsave\n{width} {height} scale\n"
-          f"{width} {height} 8\n[{width} 0 0 -{height} 0 {height}]\n"
-          "{currentfile /ASCIIHexDecode filter} false 4 colorimage\n" + lines + "\n>\ngrestore\nshowpage\n%%EOF\n")
+          f"%%LanguageLevel: 2\n%%Pages: 1\n%%EndComments\n"
+          + profile_section
+          + "%%BeginSetColorSpace: (YutuGs-Generic-CMYK)\n%%EndSetColorSpace\n"
+          + f"gsave\n{width} {height} scale\n{width} {height} 8\n"
+          f"[{width} 0 0 -{height} 0 {height}]\n"
+          "{currentfile /ASCIIHexDecode filter} false 4 colorimage\n" + pixel_lines + "\n>\ngrestore\nshowpage\n%%EOF\n")
     return ps.encode("ascii")
-
 
 @app.post("/v1/export/cmyk")
 async def export_cmyk_file(
@@ -324,7 +333,7 @@ async def export_cmyk_file(
         output.write(_pdf_cmyk_jpeg(jpg_buffer.getvalue(), converted.width, converted.height, profile_data))
         media_type = "application/pdf"
     elif target == "eps":
-        output.write(_eps_cmyk(converted))
+        output.write(_eps_cmyk(converted, profile_data))
         media_type = "application/postscript"
     else:
         converted.save(output, format="TIFF", compression="tiff_lzw", dpi=(dpi, dpi), icc_profile=profile_data)
