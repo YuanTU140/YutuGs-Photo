@@ -466,9 +466,20 @@ export function convertPathAnchorAt(path: VectorPath, point: Point, tolerance = 
     const dy = next.y - previous.y;
     const length = Math.hypot(dx, dy) || 1;
     const handleLength = Math.max(8, Math.min(24, length / 6));
-    node.inHandle = { x: node.anchor.x - dx / length * handleLength, y: node.anchor.y - dy / length * handleLength };
-    node.outHandle = { x: node.anchor.x + dx / length * handleLength, y: node.anchor.y + dy / length * handleLength };
-    node.kind = 'symmetric';
+    const direction = { x: dx / length, y: dy / length };
+    if (!path.closed && index === 0) {
+      node.inHandle = null;
+      node.outHandle = { x: node.anchor.x + direction.x * handleLength, y: node.anchor.y + direction.y * handleLength };
+      node.kind = 'smooth';
+    } else if (!path.closed && index === nodes.length - 1) {
+      node.inHandle = { x: node.anchor.x - direction.x * handleLength, y: node.anchor.y - direction.y * handleLength };
+      node.outHandle = null;
+      node.kind = 'smooth';
+    } else {
+      node.inHandle = { x: node.anchor.x - direction.x * handleLength, y: node.anchor.y - direction.y * handleLength };
+      node.outHandle = { x: node.anchor.x + direction.x * handleLength, y: node.anchor.y + direction.y * handleLength };
+      node.kind = 'symmetric';
+    }
   }
   return { ...path, nodes };
 }
