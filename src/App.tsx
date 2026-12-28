@@ -527,7 +527,8 @@ ${error instanceof Error ? error.message : String(error)}`);
     if(current.kind==='marquee'){
       let ids=selectInRectangle(objects,current.start,current.current);
       if(current.tool==='marquee-ellipse'){const cx=(current.start.x+current.current.x)/2,cy=(current.start.y+current.current.y)/2,rx=Math.max(1,Math.abs(current.current.x-current.start.x)/2),ry=Math.max(1,Math.abs(current.current.y-current.start.y)/2);ids=ids.filter(id=>{const b=getObjectBounds(doc.objects[id]);if(!b)return false;const x=(b.minX+b.maxX)/2,y=(b.minY+b.maxY)/2;return ((x-cx)/rx)**2+((y-cy)/ry)**2<=1;});}
-      setSelection({objectIds:current.additive?[...new Set([...current.ids,...ids])]:ids,activeObjectId:ids.at(-1)??(current.additive?current.ids.at(-1)??null:null),artboardId:artboard.id});
+      const nextObjectIds=current.tool==='marquee-rect'||current.tool==='marquee-ellipse'?current.ids.length?current.ids:ids:current.additive?[...new Set([...current.ids,...ids])]:ids;
+      setSelection({objectIds:nextObjectIds,activeObjectId:nextObjectIds.at(-1)??null,artboardId:artboard.id});
       if(current.tool==='marquee-rect'||current.tool==='marquee-ellipse'){setPixelSelection({shape:current.tool==='marquee-ellipse'?'ellipse':'rect',x:Math.min(current.start.x,current.current.x),y:Math.min(current.start.y,current.current.y),width:Math.abs(current.current.x-current.start.x),height:Math.abs(current.current.y-current.start.y)});setPixelSelectionFeatherRadius(0);}
     }
     if(current.kind==='crop'){const x=Math.max(0,Math.min(current.start.x,current.current.x)),y=Math.max(0,Math.min(current.start.y,current.current.y)),width=Math.min(artboard.width-x,Math.abs(current.current.x-current.start.x)),height=Math.min(artboard.height-y,Math.abs(current.current.y-current.start.y));if(width>8&&height>8)setCropSelection({x,y,width,height});}
