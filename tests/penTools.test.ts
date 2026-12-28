@@ -224,6 +224,25 @@ describe('pen tool path operations', () => {
     expect(linked.nodes[0].inHandle).toEqual({ x: -5, y: 5 });
   });
 
+  it('restores a quadratic curve when deleting its midpoint split anchor', () => {
+    const original: VectorPath = {
+      nodes: [
+        { anchor: { x: 0, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
+        { anchor: { x: 100, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
+      ],
+      segments: [{ type: 'move', to: 0 }, { type: 'quadratic', to: 1, control: { x: 50, y: 100 } }],
+      closed: false,
+      fillRule: 'nonzero',
+    };
+    const split = addPathAnchorAt(original, { x: 50, y: 50 }, 8)!;
+    const restored = removePathAnchorAt(split, { x: 50, y: 50 });
+    expect(restored?.nodes).toHaveLength(2);
+    expect(restored?.segments).toEqual([
+      { type: 'move', to: 0 },
+      { type: 'quadratic', to: 1, control: { x: 50, y: 100 } },
+    ]);
+  });
+
   it('deletes the first anchor of a closed path and preserves its closure', () => {
     const square: VectorPath = {
       nodes: [
