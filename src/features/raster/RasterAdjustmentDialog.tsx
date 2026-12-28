@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  applyCurvesRgba, applyLevelsRgba, featherAlphaRgba, featherSelectionMask, blendRgbaWithSelectionMask, resampleRgba,
+  applyCurvesRgba, applyLevelsRgba, featherAlphaRgba, resampleRgba,
   type CurvePoint, type LevelsChannel, type ResamplingMethod, type RgbaPixels,
 } from '../../core/rasterEffects';
+import { blendRgbaWithSelectionMask, featherSelectionMask } from '../../core/selectionMask';
 
 export type RasterAdjustmentSettings =
   | { kind: 'levels'; channel: LevelsChannel; black: number; white: number; gamma: number }
@@ -29,12 +30,6 @@ const CHANNELS: Array<{ value: LevelsChannel; label: string }> = [
 ];
 
 function processPreview(image: RgbaPixels, settings: RasterAdjustmentSettings, selectionMask?: Uint8Array, selectionFeatherRadius = 0): RgbaPixels {
-  if (settings.kind === 'levels') return applyLevelsRgba(image, settings);
-  if (settings.kind === 'curves') {
-    return applyCurvesRgba(image, settings.channel === 'rgb'
-      ? { rgb: settings.points }
-      : { [settings.channel]: settings.points });
-  }
   if (settings.kind === 'feather') {
     if (!selectionMask) return featherAlphaRgba(image, settings.radius);
     const mask = featherSelectionMask(selectionMask, image.width, image.height, settings.radius);
