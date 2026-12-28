@@ -79,4 +79,5 @@ def test_cmyk_eps_contains_dsc_embedded_icc_profile():
     assert b"%%BeginICCProfile:" in eps
     assert b"%%EndICCProfile" in eps
     assert b"%%BeginSetColorSpace: (YutuGs-Generic-CMYK)" in eps
-    assert profile_data.hex().upper()[:128].encode("ascii") in eps
+    embedded_profile_hex = b"".join(line[2:] for line in eps.splitlines() if line.startswith(b"% "))
+    assert embedded_profile_hex == profile_data.hex().upper().encode("ascii")
