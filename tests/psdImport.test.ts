@@ -40,6 +40,13 @@ describe('PSD layer import preparation', () => {
     expect(audit.warnings).toHaveLength(7);
   });
 
+  it('rejects PSDs whose decoded layer bitmaps exceed the aggregate pixel budget', () => {
+    expect(() => auditPsdLayerTree([
+      { __ygsBitmap: { width: 8000, height: 8000 } },
+      { __ygsBitmap: { width: 8000, height: 8000 } },
+    ])).toThrow(/总像素/);
+  });
+
   it('rejects excessive nesting, layer counts and unsafe layer bounds', () => {
     expect(() => auditPsdLayerTree([{ children: [{ children: [{ children: [] }] }] }], 500, 1)).toThrow(/嵌套/);
     expect(() => auditPsdLayerTree([{ name: '1' }, { name: '2' }], 1)).toThrow(/图层数量/);
