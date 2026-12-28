@@ -18,6 +18,6 @@
 
 | 文件 | 来源 | 许可 | 用途与限制 |
 |---|---|---|---|
-| `profiles/CGATS001Compat-v2-micro.icc` | Mozilla PDF.js 上游资产，原始项目 saucecontrol/Compact-ICC-Profiles | CC0 1.0 Universal | 可随软件复制、分发和嵌入；仅作为通用 CMYK 兼容转换默认配置，不代表任何具体印刷机、纸张、油墨或印厂条件 |
+| `profiles/Argyll-Generic-CMYK.icm` | ArgyllCMS，由 Graeme W. Gill 创建；通过 Krita 上游许可清单和作者声明核验 | Public Domain | 可随软件复制、分发和嵌入；作为通用 CMYK 输出回退配置，B2A 转换针对 sRGB 源设计，不代表任何具体印刷机、纸张、油墨或印厂条件 |
 
-许可全文见 `profiles/LICENSE-CC0-1.0.txt`。上游资产 SHA-256：`73e1ba37d2bad5bab2a964f40a9eed96209666efc067c3322626214bbef234a0`。该 ICC 文件不得被宣传为 Japan Color、FOGRA 或印厂认证配置。
+许可和来源说明见 `profiles/LICENSE-PUBLIC-DOMAIN.txt`。上游 Git blob SHA-1：`7f070779e4bac0e8037cd72944245e5c0ae62e09`。该 ICC 文件不得被宣传为 Japan Color、FOGRA 或印厂认证配置。
