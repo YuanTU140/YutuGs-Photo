@@ -93,6 +93,7 @@ pub struct PsdLayerMetadata {
     #[serde(default)] pub section_type:Option<String>,
     #[serde(default)] pub blend_key:Option<String>,
     #[serde(default)] pub clipping:bool,
+    #[serde(default)] pub clipping_base_layer_id:Option<String>,
     #[serde(default)] pub transparency_protected:bool,
     #[serde(default)] pub position_protected:bool,
     #[serde(default)] pub composite_protected:bool,
@@ -186,6 +187,8 @@ impl NativeDocumentV3 {
     let valid_bounds=|bounds:&PsdLayerBounds|[bounds.left,bounds.top,bounds.right,bounds.bottom].iter().all(|v|v.is_finite())&&bounds.right>=bounds.left&&bounds.bottom>=bounds.top;
     if psd.source_bounds.as_ref().is_some_and(|b|!valid_bounds(b))||psd.user_mask.as_ref().and_then(|m|m.bounds.as_ref()).is_some_and(|b|!valid_bounds(b)) { return Err(format!("Invalid PSD layer bounds: {}",l.id)); }
     if psd.user_mask.as_ref().is_some_and(|m|m.density.is_some_and(|v|!unit(v))||m.feather.is_some_and(|v|!v.is_finite()||v<0.0)) { return Err(format!("Invalid PSD mask parameters: {}",l.id)); }
+    if psd.user_mask.as_ref().and_then(|m|m.channel_asset_id.as_ref()).is_some_and(|id|!aids.contains(id.as_str())) { return Err(format!("PSD user mask references missing channel asset: {}",l.id)); }
+    if psd.clipping_base_layer_id.as_ref().is_some_and(|id|!lids.contains(id.as_str())||id==&l.id) { return Err(format!("Invalid PSD clipping base layer: {}",l.id)); }
     if psd.additional_channels.iter().any(|c|c.byte_length.is_some_and(|n|n>2_147_483_648)||c.bit_depth.is_some_and(|d|!matches!(d,1|8|16|32))) { return Err(format!("Invalid PSD channel metadata: {}",l.id)); }
     if psd.tagged_blocks.iter().chain(psd.unknown_data.iter()).any(|b|b.signature.len()!=4||b.key.trim().is_empty()) { return Err(format!("Invalid PSD tagged block: {}",l.id)); }
   } if !l.opacity.is_finite()||!(0.0..=1.0).contains(&l.opacity)||l.fill_opacity.is_some_and(|value|!value.is_finite()||!(0.0..=1.0).contains(&value)){return Err(format!("Invalid layer opacity: {}",l.id))}if let Some(p)=&l.parent_id{if !lids.contains(p.as_str()){return Err(format!("Missing parent layer: {p}"))}}for id in &l.object_ids{if !oids.contains(id.as_str()){return Err(format!("Missing object: {id}"))}}}
