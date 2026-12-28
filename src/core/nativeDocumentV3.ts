@@ -403,6 +403,20 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     original.opacity = layer.opacity;
     original.fillOpacity = layer.fill_opacity ?? undefined;
     original.blendMode = layer.blend_mode;
+    original.psd = layer.psd ? {
+      sourceLayerId: layer.psd.source_layer_id, sectionType: layer.psd.section_type, blendKey: layer.psd.blend_key,
+      clipping: layer.psd.clipping, transparencyProtected: layer.psd.transparency_protected, positionProtected: layer.psd.position_protected,
+      compositeProtected: layer.psd.composite_protected, sourceBounds: layer.psd.source_bounds,
+      userMask: layer.psd.user_mask ? { bounds: layer.psd.user_mask.bounds, defaultColor: layer.psd.user_mask.default_color,
+        disabled: layer.psd.user_mask.disabled, inverted: layer.psd.user_mask.inverted, relative: layer.psd.user_mask.relative,
+        density: layer.psd.user_mask.density, feather: layer.psd.user_mask.feather, channelAssetId: layer.psd.user_mask.channel_asset_id } : null,
+      vectorMask: layer.psd.vector_mask, effects: layer.psd.effects, textEngineData: layer.psd.text_engine_data,
+      smartObject: layer.psd.smart_object, adjustment: layer.psd.adjustment, fillData: layer.psd.fill_data,
+      additionalChannels: layer.psd.additional_channels.map(channel => ({ channelId:channel.channel_id, assetId:channel.asset_id,
+        compression:channel.compression, bitDepth:channel.bit_depth as 1|8|16|32|null, byteLength:channel.byte_length })),
+      taggedBlocks: layer.psd.tagged_blocks.map(block => ({ signature:block.signature, key:block.key, payloadBase64:block.payload_base64 })),
+      unknownData: layer.psd.unknown_data.map(block => ({ signature:block.signature, key:block.key, payloadBase64:block.payload_base64 })),
+    } : null;
     original.kind = layer.kind === 'raster' ? 'pixel' : layer.kind === 'text' ? 'vector' : layer.kind;
   }
   for (const artboard of native.artboards) {
