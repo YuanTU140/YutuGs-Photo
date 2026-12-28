@@ -18,7 +18,7 @@ export type EditorCommand =
   | { type: 'object.align'; ids: Id[]; axis: AlignAxis; relativeTo?: 'selection' | Id }
   | { type: 'object.distribute'; ids: Id[]; axis: 'horizontal' | 'vertical' }
   | { type: 'ai.result.add'; artboardId: Id; layer: Layer; asset: RasterAsset; object: EditorObject }
-  | { type: 'asset.add'; asset: RasterAsset }
+  | { type: 'asset.add'; asset: RasterAsset }\n  | { type: 'raster.assets.replace'; replacements: Array<{ objectId: Id; asset: RasterAsset }> }
   | { type: 'guide.add'; guide: Guide }
   | { type: 'guide.update'; id: Id; patch: Partial<Pick<Guide, 'position'|'locked'|'visible'|'color'>> }
   | { type: 'guide.delete'; id: Id }
@@ -153,7 +153,7 @@ export function reduceDocument(doc: YgsDocument, command: EditorCommand): YgsDoc
       next.assets[addedAsset.id] = addedAsset; next.objects[addedObject.id] = addedObject;
       break;
     }
-    case 'asset.add': { const asset = structuredClone(command.asset); next.assets[asset.id] = asset; break; }
+    case 'asset.add': { const asset = structuredClone(command.asset); next.assets[asset.id] = asset; break; }\n    case 'raster.assets.replace': {\n      for (const replacement of command.replacements) {\n        const object = next.objects[replacement.objectId];\n        if (!object || object.kind !== 'image') throw new Error(`Raster object not found: ${replacement.objectId}`);\n        const asset = structuredClone(replacement.asset);\n        if (!Number.isInteger(asset.width) || !Number.isInteger(asset.height) || asset.width < 1 || asset.height < 1 || !asset.dataUrl || !asset.mimeType.startsWith('image/')) throw new Error('Replacement raster asset is invalid');\n        next.assets[asset.id] = asset;\n        object.assetId = asset.id;\n      }\n      break;\n    }
     case 'guide.add': { next.guides = [...(next.guides ?? []), structuredClone(command.guide)]; break; }
     case 'guide.update': { next.guides = (next.guides ?? []).map(item => item.id === command.id ? { ...item, ...structuredClone(command.patch) } : item); break; }
     case 'guide.delete': { next.guides = (next.guides ?? []).filter(item => item.id !== command.id); break; }
