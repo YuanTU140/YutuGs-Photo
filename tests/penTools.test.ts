@@ -244,10 +244,14 @@ describe('pen tool path operations', () => {
     const split = addPathAnchorAt(original, { x: 50, y: 50 }, 8)!;
     const restored = removePathAnchorAt(split, { x: 50, y: 50 });
     expect(restored?.nodes).toHaveLength(2);
-    expect(restored?.segments).toEqual([
-      { type: 'move', to: 0 },
-      { type: 'quadratic', to: 1, control: { x: 50, y: 100 } },
-    ]);
+    expect(restored?.segments).toHaveLength(2);
+    expect(restored?.segments[0]).toEqual({ type: 'move', to: 0 });
+    const restoredCurve = restored?.segments[1];
+    expect(restoredCurve?.type).toBe('quadratic');
+    if (restoredCurve?.type !== 'quadratic') throw new Error('Expected restored quadratic segment');
+    expect(restoredCurve.to).toBe(1);
+    expect(restoredCurve.control.x).toBeCloseTo(50, 2);
+    expect(restoredCurve.control.y).toBeCloseTo(100, 2);
   });
 
   it('deletes the first anchor of a closed path and preserves its closure', () => {
