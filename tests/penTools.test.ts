@@ -71,6 +71,32 @@ describe('pen tool path operations', () => {
     expect(removed?.segments).toEqual([{ type: 'move', to: 0 }, { type: 'line', to: 1 }]);
   });
 
+  it('inserts an anchor on the closing segment without reindexing existing vertices', () => {
+    const closed: VectorPath = {
+      nodes: [
+        { anchor: { x: 0, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
+        { anchor: { x: 100, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
+        { anchor: { x: 50, y: 100 }, inHandle: null, outHandle: null, kind: 'corner' },
+      ],
+      segments: [
+        { type: 'move', to: 0 },
+        { type: 'line', to: 1 },
+        { type: 'line', to: 2 },
+        { type: 'line', to: 0 },
+      ],
+      closed: true,
+      fillRule: 'nonzero',
+    };
+    const split = addPathAnchorAt(closed, { x: 25, y: 50 }, 8);
+    expect(split?.nodes).toHaveLength(4);
+    expect(split?.nodes[3].anchor.x).toBeCloseTo(25);
+    expect(split?.nodes[3].anchor.y).toBeCloseTo(50);
+    expect(split?.segments.slice(-2)).toEqual([
+      { type: 'line', to: 3 },
+      { type: 'line', to: 0 },
+    ]);
+  });
+
   it('removes an interior anchor without flattening adjacent cubic segments', () => {
     const path: VectorPath = {
       nodes: [
