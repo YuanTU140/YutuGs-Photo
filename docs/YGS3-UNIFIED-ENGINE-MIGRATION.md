@@ -84,6 +84,7 @@ Publish a compatibility matrix distinguishing full, partial, and unsupported fea
 
 ## Current status
 
-- CI baseline: Actions run #695 succeeded for commit `8ae57787943e0b96f246b7d490908e1eefd4fea5`.
-- This is a build/test result only; it is not a format-compatibility certification.
-- Phase 1 is **not complete**. The first implementation task is to close the YGS2↔YGS3 model parity and data-loss gaps before changing the canvas source of truth.
+- CI baseline: Actions run #806 succeeded for commit `fdecf01b28b2e72fac766321131ee3e615e53e63`. This proves build/package success only; it is not format-compatibility certification.
+- Phase 1 is **active and not complete**. The field-by-field inventory is maintained in [`YGS3-PHASE1-FIELD-PARITY.md`](./YGS3-PHASE1-FIELD-PARITY.md).
+- Initial Phase 1 hardening: the YGS2→YGS3 migration audit now executes the real projection and turns conversion exceptions into explicit blockers; it also identifies raster assets with neither embedded bytes nor a storage reference. Regression tests cover malformed stroke dash data and missing raster payloads.
+- The React canvas, command/history path and document tabs are still YGS2-owned. Do not switch the canvas source of truth until the native schema, per-tab Rust sessions, render/edit path, save/load and legacy roundtrip gates are complete.
