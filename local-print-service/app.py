@@ -243,29 +243,29 @@ def _psd_cmyk_bytes(image: Image.Image, icc: bytes) -> bytes:
     return header + _be32(0) + _be32(len(resource)) + resource + _be32(0) + _be16(0) + b"".join(channels)
 
 
-def _pdf_cmyk_jpeg(jpeg: bytes, width: int, height: int) -> bytes:
-    """Create a one-page PDF whose image XObject uses DeviceCMYK."""
-    content = f"q\n{width} 0 0 {height} 0 0 cm\n/Im0 Do\nQ\n".encode("ascii")
+def _pdf_cmyk_jpeg(jpeg: bytes, width: int, height: int, icc: bytes) -> bytes:
+    """Create a one-page PDF with an ICCBased CMYK image color space and embedded output profile."""
+    content = f"q\\n{width} 0 0 {height} 0 0 cm\\n/Im0 Do\\nQ\\n".encode("ascii")
     objects: dict[int, bytes] = {
         1: b"<< /Type /Catalog /Pages 2 0 R >>",
         2: b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         3: f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>".encode("ascii"),
-        4: f"<< /Length {len(content)} >>\nstream\n".encode("ascii") + content + b"endstream",
-        5: f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceCMYK /BitsPerComponent 8 /Filter /DCTDecode /Length {len(jpeg)} >>\nstream\n".encode("ascii") + jpeg + b"\nendstream",
+        4: f"<< /Length {len(content)} >>\\nstream\\n".encode("ascii") + content + b"endstream",
+        5: f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace [/ICCBased 6 0 R] /BitsPerComponent 8 /Filter /DCTDecode /Length {len(jpeg)} >>\\nstream\\n".encode("ascii") + jpeg + b"\\nendstream",
+        6: f"<< /N 4 /Alternate /DeviceCMYK /Length {len(icc)} >>\\nstream\\n".encode("ascii") + icc + b"\\nendstream",
     }
-    chunks = [b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"]
+    chunks = [b"%PDF-1.4\\n%\\xe2\\xe3\\xcf\\xd3\\n"]
     offsets = [0]
     offset = len(chunks[0])
-    for index in range(1, 6):
+    for index in range(1, 7):
         offsets.append(offset)
-        part = f"{index} 0 obj\n".encode("ascii") + objects[index] + b"\nendobj\n"
+        part = f"{index} 0 obj\\n".encode("ascii") + objects[index] + b"\\nendobj\\n"
         chunks.append(part)
         offset += len(part)
     xref = offset
-    table = "xref\n0 6\n0000000000 65535 f \n" + "".join(f"{item:010d} 00000 n \n" for item in offsets[1:])
-    chunks.append(f"{table}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode("ascii"))
+    table = "xref\\n0 7\\n0000000000 65535 f \\n" + "".join(f"{item:010d} 00000 n \\n" for item in offsets[1:])
+    chunks.append(f"{table}trailer\\n<< /Size 7 /Root 1 0 R >>\\nstartxref\\n{xref}\\n%%EOF".encode("ascii"))
     return b"".join(chunks)
-
 
 def _eps_cmyk(image: Image.Image) -> bytes:
     image = image.convert("CMYK")
