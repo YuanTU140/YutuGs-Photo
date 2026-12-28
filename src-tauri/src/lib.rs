@@ -211,6 +211,24 @@ fn get_local_print_service_status() -> bool {
     TcpStream::connect_timeout(&address, Duration::from_millis(400)).is_ok()
 }
 
+/// Read the current print-engine bootstrap stage so the export dialog can show real progress or failure details.
+#[tauri::command]
+fn get_local_print_bootstrap_status() -> Result<Option<String>, String> {
+    let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") else {
+        return Err("Windows LOCALAPPDATA 环境变量不可用".into());
+    };
+    let status_path = PathBuf::from(local_app_data)
+        .join("YutuGs")
+        .join("status")
+        .join("local-print-service.json");
+    if !status_path.exists() {
+        return Ok(None);
+    }
+    std::fs::read_to_string(status_path)
+        .map(Some)
+        .map_err(|error| format!("读取 CMYK 色彩引擎初始化状态失败：{error}"))
+}
+
 /// Read the current local AI bootstrap stage written by the PowerShell service launcher.
 #[tauri::command]
 fn get_local_ai_bootstrap_status() -> Result<Option<String>, String> {
@@ -457,6 +475,7 @@ pub fn run() {
             start_local_ai_service,
             start_local_print_service,
             get_local_print_service_status,
+            get_local_print_bootstrap_status,
             test_cloud_ai_connection,
             request_cloud_ai_image,
             update_workspace_tray,
