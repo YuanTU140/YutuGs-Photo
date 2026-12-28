@@ -115,7 +115,24 @@ export function createThreePointCurvePath(start: Point, end: Point, through: Poi
 export function smoothPathNodes(nodes: PathNode[], closed = false): PathNode[] {
   if (nodes.length < 3) return nodes.map(node => ({ ...node }));
   return nodes.map((node, index) => {
-    if (!closed && (index === 0 || index === nodes.length - 1)) return { ...node };
+    if (!closed && index === 0) {
+      const next = nodes[1].anchor;
+      const dx = next.x - node.anchor.x;
+      const dy = next.y - node.anchor.y;
+      const length = Math.hypot(dx, dy);
+      if (length < 1e-6) return { ...node };
+      const handleLength = length / 3;
+      return { ...node, inHandle: null, outHandle: { x: node.anchor.x + dx / length * handleLength, y: node.anchor.y + dy / length * handleLength }, kind: 'smooth' };
+    }
+    if (!closed && index === nodes.length - 1) {
+      const previous = nodes[index - 1].anchor;
+      const dx = node.anchor.x - previous.x;
+      const dy = node.anchor.y - previous.y;
+      const length = Math.hypot(dx, dy);
+      if (length < 1e-6) return { ...node };
+      const handleLength = length / 3;
+      return { ...node, inHandle: { x: node.anchor.x - dx / length * handleLength, y: node.anchor.y - dy / length * handleLength }, outHandle: null, kind: 'smooth' };
+    }
     const previous = nodes[(index - 1 + nodes.length) % nodes.length].anchor;
     const next = nodes[(index + 1) % nodes.length].anchor;
     const dx = next.x - previous.x;
