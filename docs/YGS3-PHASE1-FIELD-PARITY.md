@@ -51,3 +51,24 @@ This ledger is the implementation checklist for making YGS3 the canonical editor
 ## Current gate
 
 **Phase 1 is active and not complete.** The main editor remains YGS2. The current YGS3 conversion and Rust validation are groundwork only. Do not advertise YGS3 as the canonical editor until the above gates pass.
+
+## Persistent Rust session implementation status (2026-12-28)
+
+Implemented in the current branch:
+- `NativeSessionRegistryV3` owns a process-lifetime map of `session_id → EditorSessionV3`, guarded by a mutex.
+- Tauri commands create, apply, undo, redo, snapshot, replace and close a specific session.
+- Replacing a document validates it before mutation and clears only that session's undo/redo history.
+- The frontend `NativeDocumentV3Controller.open(sessionId, document)` binds to the Rust session and delegates all edits/history/snapshots to it. It serializes calls per controller and rejects use after close.
+- Rust tests cover two-tab isolation, independent undo/redo, replacement/history reset, duplicate IDs, unknown IDs and closing one session without affecting another. Frontend tests cover command routing and controller lifecycle.
+
+Not yet complete:
+- The React tab store still uses YGS2 `HistoryState` as the live editing model. The new Rust sessions/controller are infrastructure, not yet the canvas source of truth.
+- Existing `.ygs` save/open remains the YGS2 format. Native session snapshot retrieval is available, but App save/open has not yet been migrated to a versioned YGS3 persistence envelope.
+- Canvas rendering, hit testing, selection, path-node editing, layer panels and all existing commands are not yet routed through the YGS3 session.
+- Closing/reopening tabs in the current App does not yet create/restore/close the corresponding Rust session automatically.
+
+Next gate:
+1. Define and test a versioned YGS3 save envelope (document + schema + asset payload integrity).
+2. Add per-tab controller ownership to the App tab model, with lifecycle cleanup and session restoration after opening files.
+3. Introduce a command adapter for the subset of YGS2 editor commands that can be represented losslessly; block unsupported commands rather than silently desynchronize models.
+4. Move canvas rendering and selection to YGS3 only after document parity and command coverage gates pass.
