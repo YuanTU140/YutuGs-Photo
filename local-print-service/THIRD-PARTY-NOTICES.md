@@ -7,7 +7,7 @@
 | Pillow / ImageCms | 图像读写、LittleCMS ICC 变换接口 | Pillow 使用 HPND 许可；ImageCms 依赖 LittleCMS，分发二进制时需保留相应第三方许可文件 |
 | LittleCMS | ICC 色彩管理核心 | 通过 Pillow ImageCms 调用；需在目标平台核对实际 wheel 所含/链接的 LittleCMS 版本与许可文本 |
 | NumPy | TAC 总墨量向量化计算 | BSD-3-Clause；二进制构建还可能包含其他第三方组件，遵守其随包许可 |
-| CairoSVG | SVG 栅格化 | LGPL-3.0-or-later；其 Cairo/CairoFFI 原生运行时也需单独核对许可与分发义务 |
+| CairoSVG（可选） | 辅助 SVG 软打样/分色 API | LGPL-3.0-or-later；不属于默认 CMYK 导出依赖，需单独安装并核对 Cairo/CairoFFI 原生运行时许可 |
 | FastAPI | 本地 HTTP API | MIT |
 | Uvicorn | ASGI 服务运行时 | BSD 风格许可；分发前需核对锁定版本的许可文件 |
 | python-multipart | multipart 文件上传 | Apache-2.0 |
