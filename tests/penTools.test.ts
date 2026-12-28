@@ -6,6 +6,7 @@ import {
   createThreePointCurvePath,
   fitFreehandPath,
   setPathNodeHandle,
+  setPathNodeDirection,
   removePathAnchorAt,
   smoothPathNodes,
 } from '../src/features/tools/penTools';
@@ -146,6 +147,19 @@ describe('pen tool path operations', () => {
     ], 0.5, true);
     expect(fitted?.closed).toBe(true);
     expect(fitted?.segments.at(-1)).toEqual({ type: 'cubic', from: fitted!.nodes.length - 1, to: 0 });
+  });
+
+  it('converts a corner anchor into a smooth point by dragging its direction handle', () => {
+    const path: VectorPath = {
+      nodes: [{ anchor: { x: 10, y: 10 }, inHandle: null, outHandle: null, kind: 'corner' }],
+      segments: [{ type: 'move', to: 0 }],
+      closed: false,
+      fillRule: 'nonzero',
+    };
+    const converted = setPathNodeDirection(path, 0, { x: 30, y: 20 });
+    expect(converted.nodes[0].kind).toBe('smooth');
+    expect(converted.nodes[0].outHandle).toEqual({ x: 30, y: 20 });
+    expect(converted.nodes[0].inHandle).toEqual({ x: -10, y: 0 });
   });
 
   it('breaks the opposite Illustrator handle when modifier is requested', () => {
