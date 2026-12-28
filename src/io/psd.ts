@@ -19,6 +19,7 @@ export type PsdLayerLike = {
   placedLayer?: unknown;
   smartObject?: unknown;
   smartObjectData?: unknown;
+  __ygsBitmap?: { width?: number; height?: number };
 };
 
 export type PsdLayerKind = 'group' | 'adjustment' | 'pixel';
@@ -35,6 +36,7 @@ export type PsdLayerAudit = {
   clippingLayers: number;
   smartObjects: number;
   maxDepth: number;
+  decodedPixels: number;
   warnings: string[];
 };
 
@@ -59,7 +61,7 @@ export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 5
   const result: PsdLayerAudit = {
     total: 0, groups: 0, pixelLayers: 0, adjustmentLayers: 0, textLayers: 0,
     userMasks: 0, vectorMasks: 0, layerEffects: 0, clippingLayers: 0,
-    smartObjects: 0, maxDepth: 0, warnings: [],
+    smartObjects: 0, maxDepth: 0, decodedPixels: 0, warnings: [],
   };
   const visit = (items: readonly PsdLayerLike[], depth: number): void => {
     if (depth > maxDepth) throw new Error(`PSD 图层组嵌套超过安全上限（${maxDepth} 层）`);
@@ -68,6 +70,12 @@ export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 5
       result.total++;
       if (result.total > maxLayers) throw new Error(`PSD 图层数量超过安全上限（${maxLayers} 层）`);
       const kind = classifyPsdLayer(layer);
+      const bitmapWidth = Number(layer.__ygsBitmap?.width ?? 0);
+      const bitmapHeight = Number(layer.__ygsBitmap?.height ?? 0);
+      if (bitmapWidth > 0 && bitmapHeight > 0) {
+        result.decodedPixels += bitmapWidth * bitmapHeight;
+        if (result.decodedPixels > 100_000_000) throw new Error('PSD 所有图层解码后的总像素超过 1 亿安全上限；请拆分图层或降低分辨率后导入。');
+      }
       if (kind === 'group') result.groups++;
       else if (kind === 'adjustment') result.adjustmentLayers++;
       else result.pixelLayers++;
