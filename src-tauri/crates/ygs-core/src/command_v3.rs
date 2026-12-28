@@ -1,5 +1,5 @@
 use crate::{
-    NativeDocumentV3, NativeGuide, NativeObject, NativeObjectKind, PathNode, Transform, Fill, Stroke, ColorValue,
+    NativeDocumentV3, NativeGuide, NativeObject, NativeObjectKind, PathNode, Transform, Fill, Stroke, ColorValue, PsdLayerMetadata,
 };
 use std::fmt;
 
@@ -19,6 +19,7 @@ pub enum EditCommandV3 {
     SetLayerVisibility { layer_id: String, visible: bool },
     SetLayerOpacity { layer_id: String, opacity: f64 },
     RenameLayer { layer_id: String, name: String },
+    SetLayerPsdMetadata { layer_id: String, metadata: Option<PsdLayerMetadata> },
     MoveObjectToLayer { object_id: String, target_layer_id: String, target_index: usize },
     AddGuide { guide: NativeGuide },
     MoveGuide { guide_id: String, position: f64 },
@@ -171,6 +172,11 @@ impl EditorSessionV3 {
                 let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
                     .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
                 layer.name = name;
+            }
+            EditCommandV3::SetLayerPsdMetadata { layer_id, metadata } => {
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                layer.psd = metadata;
             }
             EditCommandV3::MoveObjectToLayer { object_id, target_layer_id, target_index } => {
                 let old_layer_id = next.objects.iter().find(|item| item.id == object_id)
