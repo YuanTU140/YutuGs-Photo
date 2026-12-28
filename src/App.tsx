@@ -26,7 +26,7 @@ import { emptySelection, getSelectionBounds, selectByPoint, selectInRectangle } 
 import type { SelectionState } from './core/model';
 import SvgArtboard from './renderer/SvgArtboard';
 import { importSvgText } from './io/svg';
-import { auditPsdLayerTree, normalizePsdOpacity } from './io/psd';
+import { auditPsdLayerTree, normalizePsdOpacity, serializePsdDescriptor } from './io/psd';
 import { encodeYgs, decodeYgs } from './persistence/ygs';
 import AiWorkspace from './features/ai/AiWorkspace';
 import PrintColorWorkspace from './features/print/PrintColorWorkspace';
@@ -656,7 +656,25 @@ ${error instanceof Error ? error.message : String(error)}`);
       const id=createId('psd-layer'),hasChildren=Array.isArray(source.children),children=hasChildren?source.children:[];
       const hasPixels=!hasChildren&&Boolean(source.canvas&&source.canvas.width&&source.canvas.height);
       const isAdjustment=Boolean(source.adjustment||source.adjustmentLayer);
-      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层'),visible:!source.hidden,locked:Boolean(source.transparencyProtected),opacity:normalizePsdOpacity(source.opacity),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(hasChildren?'group':isAdjustment?'adjustment':'pixel')};
+      const mask=source.mask??source.realMask??null;
+      const sourceBounds={left:Number(source.left??0),top:Number(source.top??0),right:Number(source.right??source.left??0),bottom:Number(source.bottom??source.top??0)};
+      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层'),visible:!source.hidden,locked:Boolean(source.transparencyProtected||source.positionProtected||source.compositeProtected),opacity:normalizePsdOpacity(source.opacity),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(hasChildren?'group':isAdjustment?'adjustment':'pixel'),psd:{
+        sourceLayerId:Number.isInteger(source.id)?Number(source.id):null,
+        sectionType:source.sectionDivider?.type??(hasChildren?'open_folder':'pixel'),
+        blendKey:source.blendModeKey??null,clipping:Boolean(source.clipping),
+        transparencyProtected:Boolean(source.transparencyProtected),positionProtected:Boolean(source.positionProtected),
+        compositeProtected:Boolean(source.compositeProtected),sourceBounds,
+        userMask:mask?{bounds:{left:Number(mask.left??source.left??0),top:Number(mask.top??source.top??0),right:Number(mask.right??source.right??0),bottom:Number(mask.bottom??source.bottom??0)},
+          defaultColor:Number(mask.defaultColor??0),disabled:Boolean(mask.disabled),inverted:Boolean(mask.invert??mask.inverted),
+          relative:Boolean(mask.relative),density:Number.isFinite(mask.density)?Number(mask.density)/255:null,
+          feather:Number.isFinite(mask.feather)?Number(mask.feather):null,channelAssetId:null}:null,
+        vectorMask:serializePsdDescriptor(source.vectorMask),effects:serializePsdDescriptor(source.effects),
+        textEngineData:typeof source.text?.engineData==='string'?source.text.engineData:null,
+        smartObject:serializePsdDescriptor(source.placedLayer??source.smartObject),
+        adjustment:serializePsdDescriptor(source.adjustment??source.adjustmentLayer),
+        fillData:serializePsdDescriptor(source.fill),
+        additionalChannels:[],taggedBlocks:[],unknownData:[],
+      }};
       next.layers.push(layer);board.layerIds.push(id);
       if(hasPixels){
         const canvas=source.canvas as HTMLCanvasElement;
