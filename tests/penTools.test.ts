@@ -76,6 +76,29 @@ describe('pen tool path operations', () => {
     expect(removed?.segments).toEqual([{ type: 'move', to: 0 }, { type: 'line', to: 1 }]);
   });
 
+  it('splits a quadratic segment while preserving quadratic segment references', () => {
+    const quadratic: VectorPath = {
+      nodes: [
+        { anchor: { x: 0, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
+        { anchor: { x: 100, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
+      ],
+      segments: [
+        { type: 'move', to: 0 },
+        { type: 'quadratic', to: 1, control: { x: 50, y: 100 } },
+      ],
+      closed: false,
+      fillRule: 'nonzero',
+    };
+    const split = addPathAnchorAt(quadratic, { x: 50, y: 50 }, 8);
+    expect(split?.nodes).toHaveLength(3);
+    expect(split?.nodes[1].anchor).toEqual({ x: 50, y: 50 });
+    expect(split?.segments).toEqual([
+      { type: 'move', to: 0 },
+      { type: 'quadratic', to: 1, control: { x: 25, y: 50 } },
+      { type: 'quadratic', to: 2, control: { x: 75, y: 50 } },
+    ]);
+  });
+
   it('inserts an anchor on the closing segment without reindexing existing vertices', () => {
     const closed: VectorPath = {
       nodes: [
