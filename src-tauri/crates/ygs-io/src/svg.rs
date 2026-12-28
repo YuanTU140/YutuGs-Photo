@@ -44,7 +44,7 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
         id: layer_id.clone(), name: options.layer_name.unwrap_or_else(|| "Imported SVG".into()),
         parent_id: None, object_ids: Vec::new(), visible: true, locked: false,
         opacity: 1.0, blend_mode: BlendMode::Normal,
-        kind: ygs_core::NativeLayerKind::Vector, fill_opacity: None,
+        kind: ygs_core::NativeLayerKind::Vector, fill_opacity: None, psd: None,
     };
     let mut objects = Vec::new();
     let gradients = parse_gradients(root, width, height);
