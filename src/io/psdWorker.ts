@@ -1,0 +1,57 @@
+export type PsdWorkerDocument = Record<string, any> & {
+  width: number;
+  height: number;
+  children?: Array<Record<string, any>>;
+  __ygsBitmap?: ImageBitmap;
+};
+
+const MAX_PSD_FILE_BYTES = 1024 * 1024 * 1024;
+const PSD_DECODE_MEMORY_LIMIT = 768 * 1024 * 1024;
+
+export async function readPsdInWorker(file: File): Promise<PsdWorkerDocument> {
+  if (file.size > MAX_PSD_FILE_BYTES) {
+    throw new Error('PSD 文件超过 1 GB 导入安全上限；请先在 Photoshop 中拆分图层或降低文档尺寸。');
+  }
+  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
+    throw new Error('当前运行环境不支持 PSD 后台解析（Web Worker / OffscreenCanvas）。请更新 Windows WebView2 运行环境。');
+  }
+
+  const buffer = await file.arrayBuffer();
+  return new Promise<PsdWorkerDocument>((resolve, reject) => {
+    const worker = new Worker(new URL('./psdImport.worker.ts', import.meta.url), { type: 'module' });
+    let settled = false;
+    const finish = (callback: () => void) => {
+      if (settled) return;
+      settled = true;
+      worker.terminate();
+      callback();
+    };
+    worker.onmessage = (event: MessageEvent<{ ok: boolean; psd?: PsdWorkerDocument; error?: string }>) => {
+      if (!event.data.ok || !event.data.psd) {
+        finish(() => reject(new Error(event.data.error || 'PSD 后台解析失败')));
+        return;
+      }
+      finish(() => resolve(event.data.psd!));
+    };
+    worker.onerror = event => finish(() => reject(new Error(event.message || 'PSD 后台解析线程异常')));
+    try {
+      worker.postMessage({ buffer, totalMemoryLimit: PSD_DECODE_MEMORY_LIMIT }, [buffer]);
+    } catch (error) {
+      finish(() => reject(error instanceof Error ? error : new Error(String(error))));
+    }
+  });
+}
+
+export function bitmapToCanvas(bitmap: ImageBitmap): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    bitmap.close();
+    throw new Error('无法创建 PSD 图层画布');
+  }
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvas;
+}
