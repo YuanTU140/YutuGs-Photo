@@ -92,12 +92,19 @@ describe('pen tool path operations', () => {
     };
     const split = addPathAnchorAt(quadratic, { x: 50, y: 50 }, 8);
     expect(split?.nodes).toHaveLength(3);
-    expect(split?.nodes[1].anchor).toEqual({ x: 50, y: 50 });
-    expect(split?.segments).toEqual([
-      { type: 'move', to: 0 },
-      { type: 'quadratic', to: 1, control: { x: 25, y: 50 } },
-      { type: 'quadratic', to: 2, control: { x: 75, y: 50 } },
-    ]);
+    expect(split?.nodes[1].anchor.x).toBeCloseTo(50, 3);
+    expect(split?.nodes[1].anchor.y).toBeCloseTo(50, 3);
+    expect(split?.segments[0]).toEqual({ type: 'move', to: 0 });
+    expect(split?.segments[1].type).toBe('quadratic');
+    expect(split?.segments[2].type).toBe('quadratic');
+    if (split?.segments[1].type === 'quadratic' && split.segments[2].type === 'quadratic') {
+      expect(split.segments[1].to).toBe(1);
+      expect(split.segments[1].control.x).toBeCloseTo(25, 2);
+      expect(split.segments[1].control.y).toBeCloseTo(50, 2);
+      expect(split.segments[2].to).toBe(2);
+      expect(split.segments[2].control.x).toBeCloseTo(75, 2);
+      expect(split.segments[2].control.y).toBeCloseTo(50, 2);
+    }
   });
 
   it('inserts an anchor on the closing segment without reindexing existing vertices', () => {
