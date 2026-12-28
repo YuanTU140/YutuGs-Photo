@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { NativeDocumentV3Json, V3Color, V3Fill, V3PathNode } from './nativeDocumentV3';
+import { decodeNativeYgs3, encodeNativeYgs3 } from '../persistence/ygs3';
 
 export type NativeEditCommandV3 =
   | { command: 'rename_object'; object_id: string; name: string }
@@ -56,6 +57,12 @@ export class NativeDocumentV3Controller {
       document,
     });
     return new NativeDocumentV3Controller(snapshot);
+  }
+
+  /** Open a checksummed .ygs3 file as a new independent tab session. */
+  static async openFile(sessionId: string, file: Blob): Promise<NativeDocumentV3Controller> {
+    const document = await decodeNativeYgs3(file);
+    return NativeDocumentV3Controller.open(sessionId, document);
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -135,6 +142,12 @@ export class NativeDocumentV3Controller {
       this.accept(snapshot);
       return { ...this.current, document: this.document };
     });
+  }
+
+  /** Save the authoritative Rust snapshot, including embedded native asset bytes. */
+  async saveBlob(): Promise<Blob> {
+    const snapshot = await this.refresh();
+    return encodeNativeYgs3(snapshot.document);
   }
 
   /** Close only this tab's Rust session; other open document sessions remain intact. */
