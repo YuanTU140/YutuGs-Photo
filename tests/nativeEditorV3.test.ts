@@ -6,6 +6,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeMock }));
 import { createDocument } from '../src/core/model';
 import { ygs2ToNativeDocumentV3 } from '../src/core/nativeDocumentV3';
 import { NativeDocumentV3Controller, type NativeSessionSnapshotV3 } from '../src/core/nativeEditorV3';
+import { decodeNativeYgs3, encodeNativeYgs3 } from '../src/persistence/ygs3';
 
 describe('persistent Rust YGS3 session controller', () => {
   beforeEach(() => invokeMock.mockReset());
@@ -76,5 +77,25 @@ describe('persistent Rust YGS3 session controller', () => {
     const document = ygs2ToNativeDocumentV3(createDocument('Invalid session'));
     await expect(NativeDocumentV3Controller.open('  ', document)).rejects.toThrow('session ID');
     expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it('opens and saves the authoritative YGS3 Rust snapshot as a native file', async () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('File session'));
+    const snapshot: NativeSessionSnapshotV3 = {
+      sessionId: 'file-tab',
+      document,
+      canUndo: false,
+      canRedo: false,
+    };
+    invokeMock.mockResolvedValueOnce(snapshot).mockResolvedValueOnce(snapshot);
+
+    const sourceFile = await encodeNativeYgs3(document);
+    const controller = await NativeDocumentV3Controller.openFile('file-tab', sourceFile);
+    const saved = await controller.saveBlob();
+    expect(await decodeNativeYgs3(saved)).toEqual(document);
+    expect(invokeMock.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      'create_native_document_v3_session',
+      'snapshot_native_document_v3_session',
+    ]);
   });
 });
