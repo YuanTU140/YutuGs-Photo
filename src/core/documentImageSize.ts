@@ -18,6 +18,8 @@ export function getDocumentPixelBounds(document: YgsDocument) {
 
 function scaleObject(object: EditorObject, sx: number, sy: number): EditorObject {
   const next = structuredClone(object);
+  // Left-multiply the object's document transform by the document scale.
+  // Keep local geometry untouched so transformed objects are not scaled twice.
   next.transform = [
     next.transform[0] * sx,
     next.transform[1] * sy,
@@ -29,35 +31,11 @@ function scaleObject(object: EditorObject, sx: number, sy: number): EditorObject
   if (next.projectiveTransform) {
     const p = next.projectiveTransform;
     next.projectiveTransform = [
-      p[0] * sx, p[1] * sy, p[2] * sx,
-      p[3] * sx, p[4] * sy, p[5] * sx,
+      p[0] * sx, p[1] * sx, p[2] * sx,
+      p[3] * sy, p[4] * sy, p[5] * sy,
       p[6], p[7], p[8],
     ];
   }
-  if (next.kind === 'image') {
-    next.x *= sx; next.y *= sy; next.width *= sx; next.height *= sy;
-    return next;
-  }
-  if ('nodes' in next.geometry) {
-    next.geometry.nodes = next.geometry.nodes.map(node => ({
-      ...node,
-      anchor: { x: node.anchor.x * sx, y: node.anchor.y * sy },
-      inHandle: node.inHandle ? { x: node.inHandle.x * sx, y: node.inHandle.y * sy } : null,
-      outHandle: node.outHandle ? { x: node.outHandle.x * sx, y: node.outHandle.y * sy } : null,
-    }));
-    next.geometry.segments = next.geometry.segments.map(segment => segment.type === 'quadratic'
-      ? { ...segment, control: { x: segment.control.x * sx, y: segment.control.y * sy } }
-      : segment);
-    return next;
-  }
-  if ('text' in next.geometry) {
-    next.geometry.x *= sx; next.geometry.y *= sy;
-    next.geometry.fontSize *= Math.sqrt(sx * sy);
-    if (next.geometry.letterSpacing !== undefined) next.geometry.letterSpacing *= sx;
-    return next;
-  }
-  next.geometry.x *= sx; next.geometry.y *= sy;
-  next.geometry.width *= sx; next.geometry.height *= sy;
   return next;
 }
 
