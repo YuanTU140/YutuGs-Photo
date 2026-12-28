@@ -26,6 +26,7 @@ describe('layer hierarchy and active drawing target', () => {
     const { doc, board, sibling, root } = fixture();
     expect(getEditableLayerTarget(doc.layers, board.layerIds, root.id)?.id).toBe(sibling.id);
     sibling.kind = 'adjustment';
+    root.locked = true;
     expect(getEditableLayerTarget(doc.layers, board.layerIds, root.id)).toBeNull();
   });
 
