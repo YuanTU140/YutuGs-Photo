@@ -215,6 +215,21 @@ export function setPathNodeHandle(
   } else if (node.kind === 'symmetric') {
     if (handle === 'out') node.inHandle = { x: 2 * node.anchor.x - point.x, y: 2 * node.anchor.y - point.y };
     else node.outHandle = { x: 2 * node.anchor.x - point.x, y: 2 * node.anchor.y - point.y };
+  } else if (node.kind === 'smooth') {
+    const dx = point.x - node.anchor.x;
+    const dy = point.y - node.anchor.y;
+    const length = Math.hypot(dx, dy);
+    const opposite = handle === 'out' ? node.inHandle : node.outHandle;
+    if (length > 1e-6 && opposite) {
+      const oppositeLength = Math.hypot(opposite.x - node.anchor.x, opposite.y - node.anchor.y);
+      const direction = { x: dx / length, y: dy / length };
+      const linked = {
+        x: node.anchor.x - direction.x * oppositeLength,
+        y: node.anchor.y - direction.y * oppositeLength,
+      };
+      if (handle === 'out') node.inHandle = linked;
+      else node.outHandle = linked;
+    }
   }
   return { ...path, nodes };
 }
