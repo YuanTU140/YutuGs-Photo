@@ -60,6 +60,32 @@ describe('YGS3 native document schema compatibility', () => {
     expect(restored.layers[0]).toMatchObject({ name: 'Artwork', visible: false, opacity: 0.65, blendMode: 'multiply', kind: 'group', fillOpacity: 0.75 });
   });
 
+  it('preserves PSD-native layer metadata through the YGS2/YGS3 bridge', () => {
+    const document = createDocument('PSD layer metadata');
+    document.layers[0].psd = {
+      sourceLayerId: 91, sectionType: 'pixel', blendKey: 'mul ', clipping: true,
+      transparencyProtected: true, positionProtected: false, compositeProtected: false,
+      sourceBounds: { left: -12, top: 4, right: 188, bottom: 204 },
+      userMask: { bounds: { left: 0, top: 0, right: 200, bottom: 200 }, defaultColor: 255,
+        disabled: false, inverted: false, relative: false, density: 0.75, feather: 2.5, channelAssetId: null },
+      vectorMask: { path: 'M0 0L10 10' }, effects: { dropShadow: { enabled: true } },
+      textEngineData: 'EngineData payload', smartObject: { uniqueId: 'linked-123' },
+      adjustment: { type: 'curves', points: [[0, 0], [255, 255]] }, fillData: { type: 'solid' },
+      additionalChannels: [{ channelId: -2, compression: 'zip', bitDepth: 16, byteLength: 4096 }],
+      taggedBlocks: [{ signature: '8BIM', key: 'luni', payloadBase64: 'AQID' }],
+      unknownData: [{ signature: '8BIM', key: 'zzzz', payloadBase64: 'BAUG' }],
+    };
+    const native = ygs2ToNativeDocumentV3(document);
+    expect(native.layers[0].psd).toMatchObject({
+      source_layer_id: 91, clipping: true, blend_key: 'mul ',
+      user_mask: { density: 0.75, feather: 2.5 }, effects: { dropShadow: { enabled: true } },
+      smart_object: { uniqueId: 'linked-123' }, additional_channels: [{ channel_id: -2, bit_depth: 16 }],
+      unknown_data: [{ key: 'zzzz', payload_base64: 'BAUG' }],
+    });
+    const restored = nativeDocumentV3ToYgs2(native);
+    expect(restored.layers[0].psd).toEqual(document.layers[0].psd);
+  });
+
 
   it('preserves artboard and canvas guides in the native model and roundtrip', () => {
     const document = createDocument('Guide migration');
