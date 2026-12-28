@@ -196,9 +196,11 @@ describe('pen tool path operations', () => {
       { anchor: { x: 50, y: 20 }, inHandle: null, outHandle: null, kind: 'corner' },
       { anchor: { x: 100, y: 0 }, inHandle: null, outHandle: null, kind: 'corner' },
     ]);
-    expect(path[0].kind).toBe('corner');
+    expect(path[0].kind).toBe('smooth');
+    expect(path[0].outHandle).not.toBeNull();
     expect(path[1].kind).toBe('smooth');
     expect(path[1].inHandle).not.toBeNull();
-    expect(path[2].kind).toBe('corner');
+    expect(path[2].kind).toBe('smooth');
+    expect(path[2].inHandle).not.toBeNull();
   });
 });
