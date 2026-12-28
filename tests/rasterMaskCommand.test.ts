@@ -3,6 +3,7 @@ import type { RasterAsset, RasterObject } from '../src/core/model';
 import { createDocument } from '../src/core/model';
 import { dispatch, createHistory, redo, undo } from '../src/core/history';
 import { reduceDocument } from '../src/core/commands';
+import { encodeYgs, decodeYgs } from '../src/persistence/ygs';
 
 function fixture() {
   let document = createDocument('mask test', 2, 2);
@@ -28,6 +29,15 @@ describe('raster layer mask commands', () => {
     const restored = redo(reverted);
     expect((restored.document.objects[image.id] as RasterObject).maskAssetId).toBe(mask.id);
     expect(restored.document.assets[mask.id]).toEqual(mask);
+  });
+
+  it('persists the mask reference and embedded mask asset through YGS save and reopen', async () => {
+    const { document, image } = fixture();
+    const mask: RasterAsset = { id: 'mask', mimeType: 'image/png', byteLength: 1, contentHash: '', storageKey: 'embedded:mask', width: 2, height: 2, dataUrl: 'data:image/png;base64,AA==' };
+    const applied = reduceDocument(document, { type: 'raster.mask.update', objectId: image.id, asset: mask });
+    const reopened = await decodeYgs(await encodeYgs(applied));
+    expect((reopened.objects[image.id] as RasterObject).maskAssetId).toBe(mask.id);
+    expect(reopened.assets[mask.id]).toEqual(mask);
   });
 
   it('rejects a mask whose dimensions do not match the source image', () => {
