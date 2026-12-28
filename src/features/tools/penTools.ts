@@ -2,16 +2,53 @@ import type { Point, PathNode, PathSegment, VectorPath } from '../../core/model'
 
 export type PenFamily = 'photoshop' | 'illustrator' | 'corel' | 'curvature';
 
+const lerp = (a: Point, b: Point, t: number): Point => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+});
+
+function cubicAt(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
+  const a = lerp(p0, p1, t);
+  const b = lerp(p1, p2, t);
+  const c = lerp(p2, p3, t);
+  return lerp(lerp(a, b, t), lerp(b, c, t), t);
+}
+
+function distanceToSegment(point: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared));
+  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+}
+
+function simplifyRdp(points: Point[], tolerance: number): Point[] {
+  if (points.length <= 2) return points.map(point => ({ ...point }));
+  let maxDistance = tolerance;
+  let splitIndex = -1;
+  for (let i = 1; i < points.length - 1; i++) {
+    const distance = distanceToSegment(points[i], points[0], points[points.length - 1]);
+    if (distance > maxDistance) {
+      maxDistance = distance;
+      splitIndex = i;
+    }
+  }
+  if (splitIndex < 0) return [{ ...points[0] }, { ...points[points.length - 1] }];
+  const left = simplifyRdp(points.slice(0, splitIndex + 1), tolerance);
+  const right = simplifyRdp(points.slice(splitIndex), tolerance);
+  return [...left.slice(0, -1), ...right];
+}
+
 export function createThreePointCurvePath(start: Point, end: Point, through: Point): VectorPath {
-  // A cubic with identical control points passes through the supplied third point at t = 0.5.
+  // Equal cubic controls make the curve pass through the third point at t = 0.5.
   const control = {
     x: (through.x - (start.x + end.x) * 0.125) / 0.75,
     y: (through.y - (start.y + end.y) * 0.125) / 0.75,
   };
   return {
     nodes: [
-      { anchor: start, inHandle: null, outHandle: control, kind: 'smooth' },
-      { anchor: end, inHandle: control, outHandle: null, kind: 'smooth' },
+      { anchor: { ...start }, inHandle: null, outHandle: control, kind: 'smooth' },
+      { anchor: { ...end }, inHandle: control, outHandle: null, kind: 'smooth' },
     ],
     segments: [{ type: 'move', to: 0 }, { type: 'cubic', from: 0, to: 1 }],
     closed: false,
@@ -19,12 +56,12 @@ export function createThreePointCurvePath(start: Point, end: Point, through: Poi
   };
 }
 
-export function smoothPathNodes(nodes: PathNode[]): PathNode[] {
+export function smoothPathNodes(nodes: PathNode[], closed = false): PathNode[] {
   if (nodes.length < 3) return nodes.map(node => ({ ...node }));
   return nodes.map((node, index) => {
-    if (index === 0 || index === nodes.length - 1) return { ...node };
-    const previous = nodes[index - 1].anchor;
-    const next = nodes[index + 1].anchor;
+    if (!closed && (index === 0 || index === nodes.length - 1)) return { ...node };
+    const previous = nodes[(index - 1 + nodes.length) % nodes.length].anchor;
+    const next = nodes[(index + 1) % nodes.length].anchor;
     const dx = next.x - previous.x;
     const dy = next.y - previous.y;
     const length = Math.hypot(dx, dy);
@@ -44,39 +81,114 @@ export function smoothPathNodes(nodes: PathNode[]): PathNode[] {
   });
 }
 
-function lerp(a: Point, b: Point, t: number): Point {
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+export function fitFreehandPath(points: Point[], tolerance = 1.5): VectorPath | null {
+  const finite = points.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
+  if (finite.length < 2) return null;
+  const simplified = simplifyRdp(finite, Math.max(0, tolerance));
+  if (simplified.length < 2) return null;
+  const rawNodes: PathNode[] = simplified.map(anchor => ({
+    anchor,
+    inHandle: null,
+    outHandle: null,
+    kind: 'corner',
+  }));
+  const nodes = smoothPathNodes(rawNodes);
+  const segments: PathSegment[] = [{ type: 'move', to: 0 }];
+  for (let i = 1; i < nodes.length; i++) {
+    const previous = nodes[i - 1];
+    const current = nodes[i];
+    segments.push(previous.outHandle || current.inHandle
+      ? { type: 'cubic', from: i - 1, to: i }
+      : { type: 'line', to: i });
+  }
+  return { nodes, segments, closed: false, fillRule: 'nonzero' };
 }
-function cubicAt(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
-  const a = lerp(p0, p1, t), b = lerp(p1, p2, t), c = lerp(p2, p3, t);
-  return lerp(lerp(a, b, t), lerp(b, c, t), t);
+
+export function setPathNodeHandle(
+  path: VectorPath,
+  index: number,
+  handle: 'in' | 'out',
+  point: Point,
+  breakOpposite = false,
+): VectorPath {
+  if (!path.nodes[index]) return path;
+  const nodes = path.nodes.map(node => ({ ...node }));
+  const node = nodes[index];
+  if (handle === 'out') node.outHandle = { ...point };
+  else node.inHandle = { ...point };
+  if (breakOpposite) {
+    node.kind = 'corner';
+  } else if (node.kind === 'symmetric') {
+    if (handle === 'out') node.inHandle = { x: 2 * node.anchor.x - point.x, y: 2 * node.anchor.y - point.y };
+    else node.outHandle = { x: 2 * node.anchor.x - point.x, y: 2 * node.anchor.y - point.y };
+  }
+  return { ...path, nodes };
+}
+
+function segmentStartIndices(segments: PathSegment[]): Array<number | null> {
+  let cursor: number | null = null;
+  return segments.map(segment => {
+    if (segment.type === 'move') {
+      cursor = segment.to;
+      return null;
+    }
+    const start = segment.type === 'cubic' ? segment.from : cursor;
+    cursor = segment.to;
+    return start;
+  });
+}
+
+function segmentPoint(path: VectorPath, segmentIndex: number, t: number): Point | null {
+  const segment = path.segments[segmentIndex];
+  if (!segment || segment.type === 'move') return null;
+  const starts = segmentStartIndices(path.segments);
+  const startIndex = starts[segmentIndex];
+  const start = startIndex === null ? null : path.nodes[startIndex ?? -1];
+  const end = path.nodes[segment.to];
+  if (!start || !end) return null;
+  if (segment.type === 'cubic') {
+    return cubicAt(start.anchor, start.outHandle ?? start.anchor, end.inHandle ?? end.anchor, end.anchor, t);
+  }
+  if (segment.type === 'quadratic') {
+    return lerp(lerp(start.anchor, segment.control, t), lerp(segment.control, end.anchor, t), t);
+  }
+  return lerp(start.anchor, end.anchor, t);
 }
 
 export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18): VectorPath | null {
   if (path.nodes.length < 2) return null;
+  const starts = segmentStartIndices(path.segments);
   let best: { segmentIndex: number; t: number; point: Point; distance: number } | null = null;
   for (let segmentIndex = 0; segmentIndex < path.segments.length; segmentIndex++) {
     const segment = path.segments[segmentIndex];
     if (segment.type === 'move') continue;
-    const end = path.nodes[segment.to];
-    const startIndex = segment.type === 'cubic' ? segment.from : segmentIndex > 0 ? path.segments[segmentIndex - 1].to : -1;
-    const start = path.nodes[startIndex];
-    if (!start || !end) continue;
-    for (let sample = 1; sample < 40; sample++) {
+    let coarse: { t: number; point: Point; distance: number } | null = null;
+    for (let sample = 0; sample <= 40; sample++) {
       const t = sample / 40;
-      let candidate: Point;
-      if (segment.type === 'cubic') {
-        candidate = cubicAt(start.anchor, start.outHandle ?? start.anchor, end.inHandle ?? end.anchor, end.anchor, t);
-      } else if (segment.type === 'quadratic') {
-        const one = lerp(start.anchor, segment.control, t);
-        const two = lerp(segment.control, end.anchor, t);
-        candidate = lerp(one, two, t);
-      } else {
-        candidate = lerp(start.anchor, end.anchor, t);
-      }
+      const candidate = segmentPoint(path, segmentIndex, t);
+      if (!candidate) continue;
       const distance = Math.hypot(candidate.x - point.x, candidate.y - point.y);
-      if (!best || distance < best.distance) best = { segmentIndex, t, point: candidate, distance };
+      if (!coarse || distance < coarse.distance) coarse = { t, point: candidate, distance };
     }
+    if (!coarse) continue;
+    let low = Math.max(0, coarse.t - 1 / 40);
+    let high = Math.min(1, coarse.t + 1 / 40);
+    for (let iteration = 0; iteration < 18; iteration++) {
+      const left = low + (high - low) / 3;
+      const right = high - (high - low) / 3;
+      const leftPoint = segmentPoint(path, segmentIndex, left);
+      const rightPoint = segmentPoint(path, segmentIndex, right);
+      if (!leftPoint || !rightPoint) break;
+      const leftDistance = Math.hypot(leftPoint.x - point.x, leftPoint.y - point.y);
+      const rightDistance = Math.hypot(rightPoint.x - point.x, rightPoint.y - point.y);
+      if (leftDistance <= rightDistance) high = right;
+      else low = left;
+    }
+    const t = (low + high) / 2;
+    const candidate = segmentPoint(path, segmentIndex, t);
+    if (!candidate) continue;
+    const distance = Math.hypot(candidate.x - point.x, candidate.y - point.y);
+    if (!best || distance < best.distance) best = { segmentIndex, t, point: candidate, distance };
   }
   if (!best || best.distance > tolerance) return null;
   const segment = path.segments[best.segmentIndex];
@@ -87,28 +199,46 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
     if (item.type === 'move' || item.type === 'line' || item.type === 'quadratic') {
       return { ...item, to: item.to >= targetIndex ? item.to + 1 : item.to } as PathSegment;
     }
-    return { ...item, from: item.from >= targetIndex ? item.from + 1 : item.from, to: item.to >= targetIndex ? item.to + 1 : item.to } as PathSegment;
+    return {
+      ...item,
+      from: item.from >= targetIndex ? item.from + 1 : item.from,
+      to: item.to >= targetIndex ? item.to + 1 : item.to,
+    } as PathSegment;
   });
   let inserted: PathNode = { anchor: best.point, inHandle: null, outHandle: null, kind: 'corner' };
   let replacement: PathSegment[];
   if (segment.type === 'cubic') {
-    const fromIndex = segment.from >= targetIndex ? segment.from + 1 : segment.from;
-    const toIndex = targetIndex + 1;
-    const start = nodes[segment.from], end = nodes[targetIndex];
-    const p0 = start.anchor, p1 = start.outHandle ?? p0, p2 = end.inHandle ?? end.anchor, p3 = end.anchor;
-    const a = lerp(p0, p1, best.t), b = lerp(p1, p2, best.t), c = lerp(p2, p3, best.t);
-    const d = lerp(a, b, best.t), e = lerp(b, c, best.t), mid = lerp(d, e, best.t);
+    const start = nodes[segment.from];
+    const end = nodes[targetIndex];
+    const p0 = start.anchor;
+    const p1 = start.outHandle ?? p0;
+    const p2 = end.inHandle ?? end.anchor;
+    const p3 = end.anchor;
+    const a = lerp(p0, p1, best.t);
+    const b = lerp(p1, p2, best.t);
+    const c = lerp(p2, p3, best.t);
+    const d = lerp(a, b, best.t);
+    const e = lerp(b, c, best.t);
+    const mid = lerp(d, e, best.t);
     nodes[segment.from] = { ...start, outHandle: a };
     nodes[targetIndex] = { ...end, inHandle: c };
     inserted = { anchor: mid, inHandle: d, outHandle: e, kind: 'smooth' };
-    replacement = [{ type: 'cubic', from: fromIndex, to: targetIndex }, { type: 'cubic', from: targetIndex, to: toIndex }];
+    replacement = [
+      { type: 'cubic', from: segment.from, to: targetIndex },
+      { type: 'cubic', from: targetIndex, to: targetIndex + 1 },
+    ];
   } else if (segment.type === 'quadratic') {
-    const start = nodes[(best.segmentIndex > 0 ? path.segments[best.segmentIndex - 1].to : 0)];
+    const startIndex = starts[best.segmentIndex];
+    if (startIndex === null || startIndex === undefined) return null;
+    const start = nodes[startIndex];
     const end = nodes[targetIndex];
     const q0 = lerp(start.anchor, segment.control, best.t);
     const q1 = lerp(segment.control, end.anchor, best.t);
     inserted = { anchor: lerp(q0, q1, best.t), inHandle: null, outHandle: null, kind: 'corner' };
-    replacement = [{ type: 'quadratic', to: targetIndex, control: q0 }, { type: 'quadratic', to: targetIndex + 1, control: q1 }];
+    replacement = [
+      { type: 'quadratic', to: targetIndex, control: q0 },
+      { type: 'quadratic', to: targetIndex + 1, control: q1 },
+    ];
   } else {
     replacement = [{ type: 'line', to: targetIndex }, { type: 'line', to: targetIndex + 1 }];
   }
@@ -120,40 +250,96 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
 
 export function removePathAnchorAt(path: VectorPath, point: Point, tolerance = 18): VectorPath | null {
   if (path.nodes.length <= (path.closed ? 3 : 2)) return null;
-  let index = -1, distance = tolerance;
+  let index = -1;
+  let distance = tolerance;
   for (let i = 0; i < path.nodes.length; i++) {
-    const node = path.nodes[i];
-    const d = Math.hypot(node.anchor.x - point.x, node.anchor.y - point.y);
-    if (d < distance) { index = i; distance = d; }
+    const candidate = Math.hypot(path.nodes[i].anchor.x - point.x, path.nodes[i].anchor.y - point.y);
+    if (candidate < distance) {
+      index = i;
+      distance = candidate;
+    }
   }
-  if (index < 0) return null;
+  if (index < 0 || (path.closed && index === 0)) return null;
+
+  const starts = segmentStartIndices(path.segments);
+  const incomingIndex = path.segments.findIndex((segment, i) => segment.type !== 'move' && segment.to === index);
+  const outgoingIndex = starts.findIndex((start, i) => start === index && path.segments[i].type !== 'move');
+  const incoming = incomingIndex >= 0 ? path.segments[incomingIndex] : null;
+  const outgoing = outgoingIndex >= 0 ? path.segments[outgoingIndex] : null;
+  const incomingStart = incoming && incoming.type === 'cubic' ? incoming.from : incomingIndex >= 0 ? starts[incomingIndex] : null;
+  const outgoingEnd = outgoing && outgoing.type !== 'move' ? outgoing.to : null;
   const nodes = path.nodes.filter((_, i) => i !== index).map(node => ({ ...node }));
-  const segments: PathSegment[] = [{ type: 'move', to: 0 }];
-  for (let i = 1; i < nodes.length; i++) {
-    const previous = nodes[i - 1], current = nodes[i];
-    if (previous.outHandle || current.inHandle) segments.push({ type: 'cubic', from: i - 1, to: i });
-    else segments.push({ type: 'line', to: i });
+  const remap = (value: number): number => value > index ? value - 1 : value;
+  let merged: PathSegment | null = null;
+
+  if (incoming && outgoing && incomingStart !== null && outgoingEnd !== null) {
+    const previous = nodes[remap(incomingStart)];
+    const next = nodes[remap(outgoingEnd)];
+    const removed = path.nodes[index];
+    if (incoming.type === 'line' && outgoing.type === 'line') {
+      merged = { type: 'line', to: remap(outgoingEnd) };
+    } else if (incoming.type === 'quadratic' && outgoing.type === 'quadratic') {
+      merged = {
+        type: 'quadratic',
+        to: remap(outgoingEnd),
+        control: lerp(incoming.control, outgoing.control, 0.5),
+      };
+    } else {
+      previous.outHandle = previous.outHandle ?? lerp(previous.anchor, removed.anchor, 1 / 3);
+      next.inHandle = next.inHandle ?? lerp(next.anchor, removed.anchor, 1 / 3);
+      merged = { type: 'cubic', from: remap(incomingStart), to: remap(outgoingEnd) };
+    }
   }
-  if (path.closed) segments.push({ type: 'line', to: 0 });
+
+  const segments: PathSegment[] = [];
+  for (let i = 0; i < path.segments.length; i++) {
+    const segment = path.segments[i];
+    if (i === outgoingIndex) continue;
+    if (i === incomingIndex) {
+      if (merged) segments.push(merged);
+      continue;
+    }
+    if (segment.type === 'move') {
+      if (segment.to === index) {
+        if (outgoingEnd !== null) segments.push({ type: 'move', to: remap(outgoingEnd) });
+        continue;
+      }
+      segments.push({ type: 'move', to: remap(segment.to) });
+    } else if (segment.type === 'cubic') {
+      if (segment.from === index || segment.to === index) continue;
+      segments.push({ ...segment, from: remap(segment.from), to: remap(segment.to) });
+    } else {
+      if (segment.to === index) continue;
+      segments.push({ ...segment, to: remap(segment.to) });
+    }
+  }
+  if (!segments.length || segments[0].type !== 'move') return null;
   return { ...path, nodes, segments };
 }
 
 export function convertPathAnchorAt(path: VectorPath, point: Point, tolerance = 18): VectorPath | null {
-  let index = -1, distance = tolerance;
+  let index = -1;
+  let distance = tolerance;
   for (let i = 0; i < path.nodes.length; i++) {
-    const node = path.nodes[i];
-    const d = Math.hypot(node.anchor.x - point.x, node.anchor.y - point.y);
-    if (d < distance) { index = i; distance = d; }
+    const candidate = Math.hypot(path.nodes[i].anchor.x - point.x, path.nodes[i].anchor.y - point.y);
+    if (candidate < distance) {
+      index = i;
+      distance = candidate;
+    }
   }
   if (index < 0) return null;
   const nodes = path.nodes.map(node => ({ ...node }));
   const node = nodes[index];
   if (node.inHandle || node.outHandle) {
-    node.inHandle = null; node.outHandle = null; node.kind = 'corner';
+    node.inHandle = null;
+    node.outHandle = null;
+    node.kind = 'corner';
   } else {
-    const previous = nodes[index - 1]?.anchor ?? nodes[index].anchor;
-    const next = nodes[index + 1]?.anchor ?? nodes[index].anchor;
-    const dx = next.x - previous.x, dy = next.y - previous.y, length = Math.hypot(dx, dy) || 1;
+    const previous = nodes[(index - 1 + nodes.length) % nodes.length]?.anchor ?? node.anchor;
+    const next = nodes[(index + 1) % nodes.length]?.anchor ?? node.anchor;
+    const dx = next.x - previous.x;
+    const dy = next.y - previous.y;
+    const length = Math.hypot(dx, dy) || 1;
     const handleLength = Math.max(8, Math.min(24, length / 6));
     node.inHandle = { x: node.anchor.x - dx / length * handleLength, y: node.anchor.y - dy / length * handleLength };
     node.outHandle = { x: node.anchor.x + dx / length * handleLength, y: node.anchor.y + dy / length * handleLength };
