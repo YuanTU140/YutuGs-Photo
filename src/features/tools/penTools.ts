@@ -81,7 +81,7 @@ export function smoothPathNodes(nodes: PathNode[], closed = false): PathNode[] {
   });
 }
 
-export function fitFreehandPath(points: Point[], tolerance = 1.5): VectorPath | null {
+export function fitFreehandPath(points: Point[], tolerance = 1.5, closed = false): VectorPath | null {
   const finite = points.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
   if (finite.length < 2) return null;
   const simplified = simplifyRdp(finite, Math.max(0, tolerance));
@@ -92,7 +92,7 @@ export function fitFreehandPath(points: Point[], tolerance = 1.5): VectorPath | 
     outHandle: null,
     kind: 'corner',
   }));
-  const nodes = smoothPathNodes(rawNodes);
+  const nodes = smoothPathNodes(rawNodes, closed);
   const segments: PathSegment[] = [{ type: 'move', to: 0 }];
   for (let i = 1; i < nodes.length; i++) {
     const previous = nodes[i - 1];
@@ -101,7 +101,14 @@ export function fitFreehandPath(points: Point[], tolerance = 1.5): VectorPath | 
       ? { type: 'cubic', from: i - 1, to: i }
       : { type: 'line', to: i });
   }
-  return { nodes, segments, closed: false, fillRule: 'nonzero' };
+  if (closed && nodes.length > 2) {
+    const last = nodes[nodes.length - 1];
+    const first = nodes[0];
+    segments.push(last.outHandle || first.inHandle
+      ? { type: 'cubic', from: nodes.length - 1, to: 0 }
+      : { type: 'line', to: 0 });
+  }
+  return { nodes, segments, closed, fillRule: 'nonzero' };
 }
 
 export function setPathNodeHandle(
