@@ -20,6 +20,7 @@ export type EditorCommand =
   | { type: 'ai.result.add'; artboardId: Id; layer: Layer; asset: RasterAsset; object: EditorObject }
   | { type: 'asset.add'; asset: RasterAsset }
   | { type: 'raster.assets.replace'; replacements: Array<{ objectId: Id; asset: RasterAsset }> }
+  | { type: 'raster.mask.update'; objectId: Id; asset: RasterAsset | null }
   | { type: 'guide.add'; guide: Guide }
   | { type: 'guide.update'; id: Id; patch: Partial<Pick<Guide, 'position'|'locked'|'visible'|'color'>> }
   | { type: 'guide.delete'; id: Id }
@@ -164,6 +165,24 @@ export function reduceDocument(doc: YgsDocument, command: EditorCommand): YgsDoc
         next.assets[asset.id] = asset;
         object.assetId = asset.id;
       }
+      break;
+    }
+    case 'raster.mask.update': {
+      const object = next.objects[command.objectId];
+      if (!object || object.kind !== 'image') throw new Error(`Raster object not found: ${command.objectId}`);
+      const previousMaskId = object.maskAssetId ?? null;
+      if (command.asset) {
+        const source = next.assets[object.assetId];
+        const asset = structuredClone(command.asset);
+        if (!source || asset.width !== source.width || asset.height !== source.height || !asset.dataUrl || asset.mimeType !== 'image/png') {
+          throw new Error('Layer mask must be an embedded PNG matching the source image dimensions');
+        }
+        next.assets[asset.id] = asset;
+        object.maskAssetId = asset.id;
+      } else {
+        object.maskAssetId = null;
+      }
+      if (previousMaskId && previousMaskId !== object.maskAssetId) delete next.assets[previousMaskId];
       break;
     }
     case 'guide.add': { next.guides = [...(next.guides ?? []), structuredClone(command.guide)]; break; }
