@@ -4,16 +4,16 @@
 
 ## 启动
 
-Windows 需 Python 3；CairoSVG 依赖 Cairo 原生运行库，若安装后提示找不到 `cairo-2.dll`，需安装匹配架构的 Cairo/GTK 运行库并确保 DLL 位于 PATH。项目安装包包含服务脚本和启动批处理，但不包含 Python 运行时或 Cairo DLL。
+Windows 桌面安装版由 YutuGs-Visual Communication 的“导出文件 → CMYK → 启动印前服务”负责启动，并在用户数据目录准备独立 Python 环境。服务仅监听本机 `127.0.0.1:8767`。开发环境可使用下方命令手动启动。CairoSVG 仍依赖 Cairo 原生运行库；当前安装包未捆绑 Cairo/GTK DLL，如缺少 `cairo-2.dll`，需安装匹配架构的 Cairo/GTK 运行库。
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app:app --host 127.0.0.1 --port 8766
+uvicorn app:app --host 127.0.0.1 --port 8767
 ```
 
-健康检查：`GET http://127.0.0.1:8766/health`
+健康检查：`GET http://127.0.0.1:8767/health`
 
 ## 能力
 
