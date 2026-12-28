@@ -333,6 +333,38 @@ mod tests {
     }
 
     #[test]
+    fn psd_user_mask_is_structured_and_undoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let mask = crate::PsdMaskMetadata {
+            bounds: Some(crate::PsdLayerBounds { left: 1.0, top: 2.0, right: 90.0, bottom: 91.0 }),
+            default_color: 255, disabled: false, inverted: true, relative: false,
+            density: Some(0.75), feather: Some(2.5), channel_asset_id: None,
+        };
+        session.apply(EditCommandV3::SetLayerPsdUserMask { layer_id: "layer-a".into(), mask: Some(mask.clone()) }).unwrap();
+        assert_eq!(session.document().layers[0].psd.as_ref().unwrap().user_mask, Some(mask));
+        assert!(session.undo().unwrap());
+        assert!(session.document().layers[0].psd.is_none());
+        assert!(session.redo().unwrap());
+        assert!(session.document().layers[0].psd.as_ref().unwrap().user_mask.is_some());
+    }
+
+    #[test]
+    fn psd_clipping_relationship_is_validated_and_undoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        session.apply(EditCommandV3::SetLayerPsdClipping {
+            layer_id: "layer-a".into(), clipping: true, base_layer_id: Some("layer-b".into()),
+        }).unwrap();
+        let metadata = session.document().layers[0].psd.as_ref().unwrap();
+        assert!(metadata.clipping);
+        assert_eq!(metadata.clipping_base_layer_id.as_deref(), Some("layer-b"));
+        assert!(session.undo().unwrap());
+        assert!(session.document().layers[0].psd.is_none());
+        assert!(session.apply(EditCommandV3::SetLayerPsdClipping {
+            layer_id: "layer-a".into(), clipping: true, base_layer_id: Some("missing".into()),
+        }).is_err());
+    }
+
+    #[test]
     fn moving_object_updates_both_layer_indexes_atomically() {
         let mut session = EditorSessionV3::new(sample()).unwrap();
         session.apply(EditCommandV3::MoveObjectToLayer { object_id: "shape".into(), target_layer_id: "layer-b".into(), target_index: 0 }).unwrap();
