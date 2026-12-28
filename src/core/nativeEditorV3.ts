@@ -25,86 +25,123 @@ export type NativeEditCommandV3 =
   | { command: 'clear_guides' }
   | { command: 'set_document_units'; units: 'px' | 'mm' | 'cm' | 'in' | 'pt'; resolution_dpi: number };
 
+export type NativeSessionSnapshotV3 = {
+  sessionId: string;
+  document: NativeDocumentV3Json;
+  canUndo: boolean;
+  canRedo: boolean;
+};
+
 const cloneDocument = (document: NativeDocumentV3Json): NativeDocumentV3Json =>
   JSON.parse(JSON.stringify(document)) as NativeDocumentV3Json;
 
 /**
- * Frontend history/controller for the Rust-owned YGS3 edit engine.
- * The current YGS2 editor remains active during staged migration; this
- * controller is the single bridge that the YGS3 canvas will adopt.
+ * Client for a persistent Rust EditorSessionV3 owned by the Tauri process.
+ * One controller must be created per document tab. The Rust registry is the
+ * source of truth for edits and undo/redo; this class only caches snapshots.
  */
 export class NativeDocumentV3Controller {
-  private current: NativeDocumentV3Json;
-  private undoStack: NativeDocumentV3Json[] = [];
-  private redoStack: NativeDocumentV3Json[] = [];
+  private current: NativeSessionSnapshotV3;
   private pending: Promise<void> = Promise.resolve();
+  private closed = false;
+
+  private constructor(snapshot: NativeSessionSnapshotV3) {
+    this.current = { ...snapshot, document: cloneDocument(snapshot.document) };
+  }
+
+  static async open(sessionId: string, document: NativeDocumentV3Json): Promise<NativeDocumentV3Controller> {
+    if (!sessionId.trim()) throw new Error('YGS3 session ID cannot be empty');
+    const snapshot = await invoke<NativeSessionSnapshotV3>('create_native_document_v3_session', {
+      sessionId,
+      document,
+    });
+    return new NativeDocumentV3Controller(snapshot);
+  }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    if (this.closed) return Promise.reject(new Error('YGS3 session is closed'));
     const result = this.pending.then(task);
     this.pending = result.then(() => undefined, () => undefined);
     return result;
   }
 
-  constructor(document: NativeDocumentV3Json) {
-    this.current = cloneDocument(document);
+  private accept(snapshot: NativeSessionSnapshotV3): NativeDocumentV3Json {
+    if (snapshot.sessionId !== this.current.sessionId) {
+      throw new Error('Rust returned a snapshot for a different YGS3 session');
+    }
+    this.current = { ...snapshot, document: cloneDocument(snapshot.document) };
+    return this.document;
   }
 
-  get document(): NativeDocumentV3Json {
-    return cloneDocument(this.current);
-  }
+  get sessionId(): string { return this.current.sessionId; }
+  get document(): NativeDocumentV3Json { return cloneDocument(this.current.document); }
+  get canUndo(): boolean { return this.current.canUndo; }
+  get canRedo(): boolean { return this.current.canRedo; }
 
-  get canUndo(): boolean { return this.undoStack.length > 0; }
-  get canRedo(): boolean { return this.redoStack.length > 0; }
-
-  async validate(): Promise<void> {
-    await this.pending;
-    await invoke<void>('validate_native_document_v3', { document: this.current });
+  validate(): Promise<void> {
+    return this.enqueue(async () => {
+      const snapshot = await invoke<NativeSessionSnapshotV3>('snapshot_native_document_v3_session', {
+        sessionId: this.sessionId,
+      });
+      this.accept(snapshot);
+    });
   }
 
   apply(command: NativeEditCommandV3): Promise<NativeDocumentV3Json> {
     return this.enqueue(async () => {
-      const updated = await invoke<NativeDocumentV3Json>('apply_native_document_v3_command', {
-        document: this.current,
+      const snapshot = await invoke<NativeSessionSnapshotV3>('apply_native_document_v3_session_command', {
+        sessionId: this.sessionId,
         command,
       });
-      this.undoStack.push(cloneDocument(this.current));
-      this.current = cloneDocument(updated);
-      this.redoStack = [];
-      return this.document;
+      return this.accept(snapshot);
     });
   }
 
   undo(): Promise<NativeDocumentV3Json> {
     return this.enqueue(async () => {
-      const previous = this.undoStack[this.undoStack.length - 1];
-      if (!previous) return this.document;
-      await invoke<void>('validate_native_document_v3', { document: previous });
-      this.undoStack.pop();
-      this.redoStack.push(cloneDocument(this.current));
-      this.current = cloneDocument(previous);
-      return this.document;
+      const snapshot = await invoke<NativeSessionSnapshotV3>('undo_native_document_v3_session', {
+        sessionId: this.sessionId,
+      });
+      return this.accept(snapshot);
     });
   }
 
   redo(): Promise<NativeDocumentV3Json> {
     return this.enqueue(async () => {
-      const next = this.redoStack[this.redoStack.length - 1];
-      if (!next) return this.document;
-      await invoke<void>('validate_native_document_v3', { document: next });
-      this.redoStack.pop();
-      this.undoStack.push(cloneDocument(this.current));
-      this.current = cloneDocument(next);
-      return this.document;
+      const snapshot = await invoke<NativeSessionSnapshotV3>('redo_native_document_v3_session', {
+        sessionId: this.sessionId,
+      });
+      return this.accept(snapshot);
     });
   }
 
+  /** Replace after opening a saved file; Rust validates it and clears stale history. */
   replace(document: NativeDocumentV3Json): Promise<NativeDocumentV3Json> {
     return this.enqueue(async () => {
-      await invoke<void>('validate_native_document_v3', { document });
-      this.current = cloneDocument(document);
-      this.undoStack = [];
-      this.redoStack = [];
-      return this.document;
+      const snapshot = await invoke<NativeSessionSnapshotV3>('replace_native_document_v3_session_document', {
+        sessionId: this.sessionId,
+        document,
+      });
+      return this.accept(snapshot);
+    });
+  }
+
+  /** Pull the authoritative state before save or when a tab becomes active. */
+  refresh(): Promise<NativeSessionSnapshotV3> {
+    return this.enqueue(async () => {
+      const snapshot = await invoke<NativeSessionSnapshotV3>('snapshot_native_document_v3_session', {
+        sessionId: this.sessionId,
+      });
+      this.accept(snapshot);
+      return { ...this.current, document: this.document };
+    });
+  }
+
+  /** Close only this tab's Rust session; other open document sessions remain intact. */
+  close(): Promise<void> {
+    return this.enqueue(async () => {
+      await invoke<boolean>('close_native_document_v3_session', { sessionId: this.sessionId });
+      this.closed = true;
     });
   }
 }
