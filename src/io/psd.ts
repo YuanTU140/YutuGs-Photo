@@ -95,3 +95,22 @@ export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 5
   if (result.smartObjects) result.warnings.push(`${result.smartObjects} 个智能对象尚未转换为可编辑智能对象。`);
   return result;
 }
+
+
+/** Copies Photoshop descriptors into a bounded JSON-safe payload without duplicating pixel buffers. */
+export function serializePsdDescriptor(value: unknown, maxBytes = 2 * 1024 * 1024): Record<string, unknown> | null {
+  if (!isObject(value)) return null;
+  try {
+    const json = JSON.stringify(value, (key, item: unknown) => {
+      if (['canvas', 'imageData', 'pixels', 'pixelData', 'thumbnail', 'preview', 'data'].includes(key)) return undefined;
+      if (ArrayBuffer.isView(item)) return Array.from(new Uint8Array(item.buffer, item.byteOffset, item.byteLength));
+      if (item instanceof ArrayBuffer) return Array.from(new Uint8Array(item));
+      return item;
+    });
+    if (!json || new TextEncoder().encode(json).byteLength > maxBytes) return { _ygs_truncated: true, _ygs_reason: 'descriptor_exceeds_limit' };
+    const parsed: unknown = JSON.parse(json);
+    return isObject(parsed) ? parsed : null;
+  } catch {
+    return { _ygs_truncated: true, _ygs_reason: 'descriptor_not_serializable' };
+  }
+}
