@@ -855,8 +855,7 @@ ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-'
       processor=image=>applyLevelsRgba(image,settings);
       label='色阶';
     }else if(settings.kind==='curves'){
-      const curve=[[0,0],[128,settings.midpoint],[255,255]] as const;
-      processor=image=>applyCurvesRgba(image,settings.channel==='rgb'?{rgb:curve}:{[settings.channel]:curve});
+      processor=image=>applyCurvesRgba(image,settings.channel==='rgb'?{rgb:settings.points}:{[settings.channel]:settings.points});
       label='曲线';
     }else if(settings.kind==='feather'){
       processor=image=>featherAlphaRgba(image,settings.radius);
