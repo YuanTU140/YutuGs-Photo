@@ -55,12 +55,13 @@ function cubicAt(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
 export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18): VectorPath | null {
   if (path.nodes.length < 2) return null;
   let best: { segmentIndex: number; t: number; point: Point; distance: number } | null = null;
-  path.segments.forEach((segment, segmentIndex) => {
-    if (segment.type === 'move') return;
+  for (let segmentIndex = 0; segmentIndex < path.segments.length; segmentIndex++) {
+    const segment = path.segments[segmentIndex];
+    if (segment.type === 'move') continue;
     const end = path.nodes[segment.to];
     const startIndex = segment.type === 'cubic' ? segment.from : segmentIndex > 0 ? path.segments[segmentIndex - 1].to : -1;
     const start = path.nodes[startIndex];
-    if (!start || !end) return;
+    if (!start || !end) continue;
     for (let sample = 1; sample < 40; sample++) {
       const t = sample / 40;
       let candidate: Point;
@@ -76,7 +77,7 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
       const distance = Math.hypot(candidate.x - point.x, candidate.y - point.y);
       if (!best || distance < best.distance) best = { segmentIndex, t, point: candidate, distance };
     }
-  });
+  }
   if (!best || best.distance > tolerance) return null;
   const segment = path.segments[best.segmentIndex];
   if (segment.type === 'move') return null;
@@ -120,10 +121,11 @@ export function addPathAnchorAt(path: VectorPath, point: Point, tolerance = 18):
 export function removePathAnchorAt(path: VectorPath, point: Point, tolerance = 18): VectorPath | null {
   if (path.nodes.length <= (path.closed ? 3 : 2)) return null;
   let index = -1, distance = tolerance;
-  path.nodes.forEach((node, i) => {
+  for (let i = 0; i < path.nodes.length; i++) {
+    const node = path.nodes[i];
     const d = Math.hypot(node.anchor.x - point.x, node.anchor.y - point.y);
     if (d < distance) { index = i; distance = d; }
-  });
+  }
   if (index < 0) return null;
   const nodes = path.nodes.filter((_, i) => i !== index).map(node => ({ ...node }));
   const segments: PathSegment[] = [{ type: 'move', to: 0 }];
