@@ -35,7 +35,19 @@ export type VectorObject = BaseObject & {
 };
 export type RasterObject = BaseObject & { kind: 'image'; assetId: Id; x: number; y: number; width: number; height: number };
 export type EditorObject = VectorObject | RasterObject;
-export type Layer = { id: Id; name: string; visible: boolean; locked: boolean; opacity: number; objectIds: Id[]; parentId: Id | null; blendMode: string; fillOpacity?: number; kind: 'pixel' | 'vector' | 'adjustment' | 'group' };
+export type PsdLayerBounds = { left: number; top: number; right: number; bottom: number };
+export type PsdChannelMetadata = { channelId: number; assetId?: Id | null; compression?: 'raw' | 'rle' | 'zip' | 'zip_prediction' | string; bitDepth?: 1 | 8 | 16 | 32; byteLength?: number };
+export type PsdTaggedBlock = { signature: string; key: string; payloadBase64?: string | null };
+export type PsdMaskMetadata = { bounds?: PsdLayerBounds | null; defaultColor: number; disabled: boolean; inverted: boolean; relative: boolean; density?: number | null; feather?: number | null; channelAssetId?: Id | null };
+export type PsdLayerMetadata = {
+  sourceLayerId?: number | null; sectionType?: 'open_folder' | 'closed_folder' | 'bounding_divider' | 'pixel' | 'unknown' | string | null;
+  blendKey?: string | null; clipping: boolean; transparencyProtected: boolean; positionProtected: boolean; compositeProtected: boolean;
+  sourceBounds?: PsdLayerBounds | null; userMask?: PsdMaskMetadata | null; vectorMask?: Record<string, unknown> | null;
+  effects?: Record<string, unknown> | null; textEngineData?: string | null; smartObject?: Record<string, unknown> | null;
+  adjustment?: Record<string, unknown> | null; fillData?: Record<string, unknown> | null;
+  additionalChannels: PsdChannelMetadata[]; taggedBlocks: PsdTaggedBlock[]; unknownData: PsdTaggedBlock[];
+};
+export type Layer = { id: Id; name: string; visible: boolean; locked: boolean; opacity: number; objectIds: Id[]; parentId: Id | null; blendMode: string; fillOpacity?: number; kind: 'pixel' | 'vector' | 'adjustment' | 'group'; psd?: PsdLayerMetadata | null };
 export type Artboard = { id: Id; name: string; x: number; y: number; width: number; height: number; background: Color | 'transparent'; layerIds: Id[] };
 export type Guide = { id: Id; axis: 'x' | 'y'; position: number; locked?: boolean; visible?: boolean; color?: Color; /** Owning artboard for artboard-local guides. */ artboardId?: Id | null; /** Canvas guides use document-space coordinates and span the workspace. */ scope?: 'artboard' | 'canvas' };
 export type RasterAsset = { id: Id; mimeType: string; byteLength: number; contentHash: string; storageKey: string; width: number; height: number; dataUrl?: string };
