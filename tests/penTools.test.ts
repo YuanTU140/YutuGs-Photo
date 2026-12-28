@@ -135,6 +135,19 @@ describe('pen tool path operations', () => {
     expect(fitted!.nodes.at(-1)?.anchor).toEqual(points.at(-1));
   });
 
+  it('closes a fitted freehand path with a real closing segment', () => {
+    const fitted = fitFreehandPath([
+      { x: 0, y: 0 },
+      { x: 20, y: -4 },
+      { x: 40, y: 0 },
+      { x: 42, y: 20 },
+      { x: 20, y: 34 },
+      { x: 0, y: 20 },
+    ], 0.5, true);
+    expect(fitted?.closed).toBe(true);
+    expect(fitted?.segments.at(-1)).toEqual({ type: 'cubic', from: fitted!.nodes.length - 1, to: 0 });
+  });
+
   it('breaks the opposite Illustrator handle when modifier is requested', () => {
     const path: VectorPath = {
       nodes: [{ anchor: { x: 10, y: 10 }, inHandle: { x: 0, y: 10 }, outHandle: { x: 20, y: 10 }, kind: 'symmetric' }],
