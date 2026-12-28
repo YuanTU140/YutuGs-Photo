@@ -5,6 +5,7 @@ import {
   convertPathAnchorAt,
   createThreePointCurvePath,
   fitFreehandPath,
+  constrainPenHandle,
   setPathNodeHandle,
   setPathNodeDirection,
   removePathAnchorAt,
@@ -174,6 +175,12 @@ describe('pen tool path operations', () => {
     ], 0.5, true);
     expect(fitted?.closed).toBe(true);
     expect(fitted?.segments.at(-1)).toEqual({ type: 'cubic', from: fitted!.nodes.length - 1, to: 0 });
+  });
+
+  it('constrains pen handles to 45-degree increments when Shift is held', () => {
+    const constrained = constrainPenHandle({ x: 0, y: 0 }, { x: 10, y: 8 });
+    expect(constrained.x).toBeCloseTo(Math.hypot(10, 8) / Math.sqrt(2));
+    expect(constrained.y).toBeCloseTo(Math.hypot(10, 8) / Math.sqrt(2));
   });
 
   it('keeps Illustrator smooth handles collinear while preserving opposite handle length', () => {
