@@ -4,6 +4,8 @@ import {
   addPathAnchorAt,
   convertPathAnchorAt,
   createThreePointCurvePath,
+  fitFreehandPath,
+  setPathNodeHandle,
   removePathAnchorAt,
   smoothPathNodes,
 } from '../src/features/tools/penTools';
@@ -67,6 +69,59 @@ describe('pen tool path operations', () => {
     const removed = removePathAnchorAt(inserted, { x: 50, y: 0 });
     expect(removed?.nodes).toHaveLength(2);
     expect(removed?.segments).toEqual([{ type: 'move', to: 0 }, { type: 'line', to: 1 }]);
+  });
+
+  it('removes an interior anchor without flattening adjacent cubic segments', () => {
+    const path: VectorPath = {
+      nodes: [
+        { anchor: { x: 0, y: 0 }, inHandle: null, outHandle: { x: 20, y: 30 }, kind: 'smooth' },
+        { anchor: { x: 50, y: 40 }, inHandle: { x: 35, y: 30 }, outHandle: { x: 65, y: 50 }, kind: 'smooth' },
+        { anchor: { x: 100, y: 0 }, inHandle: { x: 80, y: 30 }, outHandle: null, kind: 'smooth' },
+      ],
+      segments: [
+        { type: 'move', to: 0 },
+        { type: 'cubic', from: 0, to: 1 },
+        { type: 'cubic', from: 1, to: 2 },
+      ],
+      closed: false,
+      fillRule: 'nonzero',
+    };
+    const removed = removePathAnchorAt(path, { x: 50, y: 40 });
+    expect(removed?.nodes).toHaveLength(2);
+    expect(removed?.segments).toEqual([
+      { type: 'move', to: 0 },
+      { type: 'cubic', from: 0, to: 1 },
+    ]);
+    expect(removed?.nodes[0].outHandle).toEqual(path.nodes[0].outHandle);
+    expect(removed?.nodes[1].inHandle).toEqual(path.nodes[2].inHandle);
+  });
+
+  it('fits freehand samples into a reduced editable cubic path', () => {
+    const points = Array.from({ length: 101 }, (_, i) => ({
+      x: i,
+      y: Math.sin(i / 12) * 18 + Math.sin(i / 3) * 0.2,
+    }));
+    const fitted = fitFreehandPath(points, 1);
+    expect(fitted).not.toBeNull();
+    expect(fitted!.nodes.length).toBeLessThan(points.length);
+    expect(fitted!.segments.some(segment => segment.type === 'cubic')).toBe(true);
+    expect(fitted!.nodes[0].anchor).toEqual(points[0]);
+    expect(fitted!.nodes.at(-1)?.anchor).toEqual(points.at(-1));
+  });
+
+  it('breaks the opposite Illustrator handle when modifier is requested', () => {
+    const path: VectorPath = {
+      nodes: [{ anchor: { x: 10, y: 10 }, inHandle: { x: 0, y: 10 }, outHandle: { x: 20, y: 10 }, kind: 'symmetric' }],
+      segments: [{ type: 'move', to: 0 }],
+      closed: false,
+      fillRule: 'nonzero',
+    };
+    const broken = setPathNodeHandle(path, 0, 'out', { x: 25, y: 15 }, true);
+    expect(broken.nodes[0].outHandle).toEqual({ x: 25, y: 15 });
+    expect(broken.nodes[0].inHandle).toEqual({ x: 0, y: 10 });
+    expect(broken.nodes[0].kind).toBe('corner');
+    const linked = setPathNodeHandle(path, 0, 'out', { x: 25, y: 15 });
+    expect(linked.nodes[0].inHandle).toEqual({ x: -5, y: 5 });
   });
 
   it('converts corner points to symmetric points and back', () => {
