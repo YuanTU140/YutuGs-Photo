@@ -17,6 +17,8 @@ export type NativeEditCommandV3 =
   | { command: 'set_layer_opacity'; layer_id: string; opacity: number }
   | { command: 'rename_layer'; layer_id: string; name: string }
   | { command: 'set_layer_psd_metadata'; layer_id: string; metadata: V3PsdLayerMetadata | null }
+  | { command: 'set_layer_psd_user_mask'; layer_id: string; mask: NonNullable<V3PsdLayerMetadata['user_mask']> | null }
+  | { command: 'set_layer_psd_clipping'; layer_id: string; clipping: boolean; base_layer_id: string | null }
   | { command: 'move_object_to_layer'; object_id: string; target_layer_id: string; target_index: number }
   | { command: 'add_guide'; guide: NonNullable<NativeDocumentV3Json['guides']>[number] }
   | { command: 'move_guide'; guide_id: string; position: number }
