@@ -337,8 +337,10 @@ export function convertPathAnchorAt(path: VectorPath, point: Point, tolerance = 
     node.outHandle = null;
     node.kind = 'corner';
   } else {
-    const previous = nodes[(index - 1 + nodes.length) % nodes.length]?.anchor ?? node.anchor;
-    const next = nodes[(index + 1) % nodes.length]?.anchor ?? node.anchor;
+    const previousIndex = path.closed ? (index - 1 + nodes.length) % nodes.length : Math.max(0, index - 1);
+    const nextIndex = path.closed ? (index + 1) % nodes.length : Math.min(nodes.length - 1, index + 1);
+    const previous = nodes[previousIndex]?.anchor ?? node.anchor;
+    const next = nodes[nextIndex]?.anchor ?? node.anchor;
     const dx = next.x - previous.x;
     const dy = next.y - previous.y;
     const length = Math.hypot(dx, dy) || 1;
