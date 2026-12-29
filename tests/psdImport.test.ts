@@ -61,7 +61,7 @@ describe('PSD layer import preparation', () => {
     expect(estimatePsdLayerPixels([
       { left: 0, top: 0, right: 1000, bottom: 1000, mask: { left: 0, top: 0, right: 1000, bottom: 1000 } },
       { left: 0, top: 0, right: 2000, bottom: 1000 },
-    ])).toBe(3_000_000);
+    ])).toBe(4_000_000); // layer pixels + independent user-mask pixels + second layer pixels
     expect(() => estimatePsdLayerPixels([
       { left: 0, top: 0, right: 8000, bottom: 8000 },
       { left: 0, top: 0, right: 8000, bottom: 8000 },
