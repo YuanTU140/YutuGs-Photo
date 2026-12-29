@@ -1,7 +1,9 @@
 //! Format I/O boundary for YutuGs. Importers produce validated YGS3 native objects.
 mod svg;
+mod psd;
 
 pub use svg::{import_svg, ImportOptions, ImportReport, IoError, SVG_MAX_BYTES};
+pub use psd::{inspect_psd_bytes, inspect_psd_file, PsdInspectionReport, MAX_PSD_FILE_BYTES};
 
 /// Identify supported vector document families by file extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
