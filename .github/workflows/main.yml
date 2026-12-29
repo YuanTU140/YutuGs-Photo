@@ -1,4 +1,5 @@
 name: Build Windows x64 NSIS Installer
+# Re-run packaging after ICC bootstrap and npm installer fixes.
 
 # Windows packaging is deliberately a final acceptance step. Routine development
 # commits and pull requests run the cross-platform validation workflow instead.
