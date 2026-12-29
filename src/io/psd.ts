@@ -22,7 +22,7 @@ export type PsdLayerLike = {
   __ygsBitmap?: { width?: number; height?: number };
 };
 
-export type PsdLayerKind = 'group' | 'adjustment' | 'pixel';
+export type PsdLayerKind = 'group' | 'adjustment' | 'pixel' | 'text';
 
 export type PsdLayerAudit = {
   total: number;
@@ -52,6 +52,7 @@ export function normalizePsdOpacity(value: unknown): number {
 export function classifyPsdLayer(layer: PsdLayerLike): PsdLayerKind {
   if (Array.isArray(layer.children)) return 'group';
   if (layer.adjustment || layer.adjustmentLayer) return 'adjustment';
+  if (isObject(layer.text) && typeof layer.text.text === 'string') return 'text';
   return 'pixel';
 }
 
@@ -118,8 +119,9 @@ export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 5
       }
       if (kind === 'group') result.groups++;
       else if (kind === 'adjustment') result.adjustmentLayers++;
+      else if (kind === 'text') result.textLayers++;
       else result.pixelLayers++;
-      if (isObject(layer.text) || typeof layer.text === 'string') result.textLayers++;
+      if (typeof layer.text === 'string') result.textLayers++;
       if (isObject(layer.mask) || isObject(layer.realMask)) result.userMasks++;
       if (isObject(layer.vectorMask)) result.vectorMasks++;
       if (isObject(layer.effects)) result.layerEffects++;
@@ -134,7 +136,7 @@ export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 5
     }
   };
   visit(layers, 0);
-  if (result.textLayers) result.warnings.push(`${result.textLayers} 个文字图层当前按像素图层导入，文字内容和字体属性尚未转为可编辑文字。`);
+  if (result.textLayers) result.warnings.push(`${result.textLayers} 个文字图层已转换为可编辑文字对象；多字体样式片段、文字变形和路径文字仍需进一步映射。`);
   if (result.adjustmentLayers) result.warnings.push(`${result.adjustmentLayers} 个调整图层当前只保留图层位置，Photoshop 调整参数尚未映射到 YGS。`);
   if (result.userMasks) result.warnings.push(`${result.userMasks} 个像素蒙版尚未转换为 YGS 原生蒙版。`);
   if (result.vectorMasks) result.warnings.push(`${result.vectorMasks} 个矢量蒙版尚未转换为 YGS 原生路径蒙版。`);
