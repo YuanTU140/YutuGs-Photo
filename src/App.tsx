@@ -712,11 +712,12 @@ ${error instanceof Error ? error.message : String(error)}`);
       await new Promise<void>(resolve=>setTimeout(resolve,0));
       const id=createId('psd-layer'),hasChildren=Array.isArray(source.children),children=hasChildren?source.children:[];
       const sourceBitmap=source.__ygsBitmap as ImageBitmap|undefined;
-      const hasPixels=!hasChildren&&Boolean(sourceBitmap&&sourceBitmap.width&&sourceBitmap.height);
+      const isText=Boolean(source.text&&typeof source.text.text==='string');
+      const hasPixels=!hasChildren&&!isText&&Boolean(sourceBitmap&&sourceBitmap.width&&sourceBitmap.height);
       const isAdjustment=Boolean(source.adjustment||source.adjustmentLayer);
       const mask=source.mask??source.realMask??null;
       const sourceBounds={left:Number(source.left??0),top:Number(source.top??0),right:Number(source.right??source.left??0),bottom:Number(source.bottom??source.top??0)};
-      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层'),visible:!source.hidden,locked:Boolean(source.transparencyProtected||source.positionProtected||source.compositeProtected),opacity:normalizePsdOpacity(source.opacity),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(hasChildren?'group':isAdjustment?'adjustment':'pixel'),psd:{
+      const layer:import('./core/model').Layer={id,name:String(source.name||'未命名图层'),visible:!source.hidden,locked:Boolean(source.transparencyProtected||source.positionProtected||source.compositeProtected),opacity:normalizePsdOpacity(source.opacity),objectIds:[],parentId,blendMode:String(source.blendMode||'normal'),kind:(hasChildren?'group':isAdjustment?'adjustment':isText?'vector':'pixel'),psd:{
         sourceLayerId:Number.isInteger(source.id)?Number(source.id):null,
         sectionType:source.sectionDivider?.type??(hasChildren?'open_folder':'pixel'),
         blendKey:source.blendModeKey??null,clipping:Boolean(source.clipping),
@@ -776,6 +777,24 @@ ${error instanceof Error ? error.message : String(error)}`);
         const maskDisabled=Boolean((source.mask??source.realMask)?.disabled);
         next.objects[objectId]={id:objectId,name:layer.name,kind:'image',assetId,x:Number(source.left??0),y:Number(source.top??0),width:layerWidth,height:layerHeight,transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:id,...(maskAssetId&&!maskDisabled?{maskAssetId}:{})};
         layer.objectIds.push(objectId);
+      }
+      if(isText){
+        const textInfo=source.text as any;
+        const style=textInfo.style??textInfo.styleRuns?.[0]?.style??{};
+        const fontSize=Number.isFinite(style.fontSize)?Math.max(1,Number(style.fontSize)):16;
+        const fontFamily=typeof style.font?.name==='string'&&style.font.name.trim()?style.font.name:'Arial';
+        const textObjectId=createId('text');
+        const transform=Array.isArray(textInfo.transform)&&textInfo.transform.length===6&&textInfo.transform.every((v:unknown)=>typeof v==='number'&&Number.isFinite(v))
+          ?textInfo.transform as [number,number,number,number,number,number]:identityMatrix();
+        const fillColor=style.fillColor&&typeof style.fillColor==='object'
+          ?(()=>{const color=style.fillColor;const r=Math.max(0,Math.min(255,Math.round(Number(color.r??0))));const g=Math.max(0,Math.min(255,Math.round(Number(color.g??0))));const b=Math.max(0,Math.min(255,Math.round(Number(color.b??0))));return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');})()
+          :'#000000';
+        next.objects[textObjectId]={id:textObjectId,name:layer.name,kind:'text',geometry:{
+          x:Number(source.left??textInfo.left??0),y:Number(textInfo.top??source.top??0)+fontSize,
+          text:String(textInfo.text),fontSize,fontFamily,fontWeight:style.fauxBold?'bold':'normal',
+          fontStyle:style.fauxItalic?'italic':'normal',letterSpacing:Number.isFinite(style.tracking)?Number(style.tracking)/1000:0,
+        },fill:fillColor,stroke:null,strokeWidth:0,transform,opacity:1,visible:true,locked:false,layerId:id};
+        layer.objectIds.push(textObjectId);
       }
       for(const child of children)await addLayer(child,id);
     };
