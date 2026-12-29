@@ -1,6 +1,6 @@
 use font_kit::source::{Source, SystemSource};
 use serde::Serialize;
-use std::{net::{SocketAddr, TcpStream}, path::PathBuf, process::Command, sync::Mutex, time::Duration};
+use std::{net::{SocketAddr, TcpStream}, path::PathBuf, process::{Command, Stdio}, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Manager};
 
 
@@ -47,27 +47,55 @@ fn launch_local_service(app: &AppHandle, service_name: &str, port: u16) -> Resul
         let _ = write_local_service_status(service_name, "failed", "本地服务资源检查失败", &error);
         return Err(error);
     }
+
+    let local_app_data = std::env::var_os("LOCALAPPDATA")
+        .ok_or_else(|| "Windows LOCALAPPDATA 环境变量不可用".to_string())?;
+    let log_dir = PathBuf::from(local_app_data).join("YutuGs").join("logs");
+    std::fs::create_dir_all(&log_dir).map_err(|e| format!("创建本地服务日志目录失败：{e}"))?;
+    let bootstrap_log = log_dir.join(format!("{service_name}-bootstrap-console.log"));
+    let stdout = std::fs::OpenOptions::new().create(true).append(true).open(&bootstrap_log)
+        .map_err(|e| format!("创建初始化日志失败：{e}"))?;
+    let stderr = stdout.try_clone().map_err(|e| format!("准备初始化错误日志失败：{e}"))?;
+
     write_local_service_status(service_name, "starting", "已启动本地服务初始化程序，正在检查 Python 环境...", "")?;
     let mut command = Command::new("powershell.exe");
-    command.args(["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
-        .arg(script).arg("-ServiceName").arg(service_name)
-        .arg("-ServiceSource").arg(source).arg("-Port").arg(port.to_string());
+    command.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(&script).arg("-ServiceName").arg(service_name)
+        .arg("-ServiceSource").arg(&source).arg("-Port").arg(port.to_string())
+        .current_dir(&source)
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr));
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000);
     }
-    let child = match command.spawn() {
+    let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
-            let message = format!("启动 {service_name} 自动初始化失败：{error}");
+            let message = format!("启动 {service_name} 自动初始化失败：{error}；详细日志：{}", bootstrap_log.display());
             let _ = write_local_service_status(service_name, "failed", "无法启动本地初始化进程", &message);
             return Err(message);
         }
     };
+    let pid = child.id();
     app.state::<LocalServiceProcesses>().0.lock()
         .map_err(|_| "本地服务进程锁已损坏".to_string())?
-        .push(child.id());
+        .push(pid);
+
+    // Keep observing the detached bootstrap process. If PowerShell exits before the
+    // API server is ready, surface the real exit code instead of leaving the UI
+    // indefinitely on the initial "checking Python" message.
+    let service = service_name.to_string();
+    let log_path = bootstrap_log.to_string_lossy().into_owned();
+    std::thread::spawn(move || {
+        if let Ok(status) = child.wait() {
+            if !status.success() {
+                let error = format!("本地初始化进程意外退出，退出代码：{}。详细日志：{}", status.code().map_or_else(|| "未知".to_string(), |code| code.to_string()), log_path);
+                let _ = write_local_service_status(&service, "failed", "本地服务初始化进程已退出", &error);
+            }
+        }
+    });
     Ok(())
 }
 
