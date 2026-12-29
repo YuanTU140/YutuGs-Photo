@@ -695,8 +695,10 @@ ${error instanceof Error ? error.message : String(error)}`);
   const addRasterBlob=async(blob:Blob,name:string)=>{const bitmap=await createImageBitmap(blob);const reader=new FileReader();const dataUrl:string=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});const layer=getTargetLayer();if(!layer){bitmap.close();throw new Error('当前画板没有可编辑图层');}const assetId=createId('asset'),objectId=createId('image');const asset={id:assetId,mimeType:blob.type||'image/png',byteLength:blob.size,contentHash:'',storageKey:`embedded:${assetId}`,width:bitmap.width,height:bitmap.height,dataUrl};const object:EditorObject={id:objectId,name,kind:'image',assetId,x:0,y:0,width:bitmap.width,height:bitmap.height,transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id};bitmap.close();setHistory({type:'replace',document:{...doc,assets:{...doc.assets,[assetId]:asset},objects:{...doc.objects,[object.id]:object},layers:doc.layers.map(l=>l.id===layer.id?{...l,objectIds:[...l.objectIds,object.id]}:l)}});setSelection({objectIds:[objectId],activeObjectId:objectId,artboardId:artboard.id});};
   const importPdfFile=async(file:File)=>{const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=pdfWorkerUrl;const bytes=new Uint8Array(await file.arrayBuffer());const pdf=await pdfjs.getDocument({data:bytes,disableFontFace:false,useSystemFonts:true,isEvalSupported:false}).promise;const page=await pdf.getPage(1);const viewport=page.getViewport({scale:1.5});const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);const ctx=canvas.getContext('2d');if(!ctx)throw new Error('无法创建 PDF 页面画布');await page.render({canvasContext:ctx,viewport}).promise;const blob=await canvasBlob(canvas,'image/png');await addRasterBlob(blob,`${file.name} · 第 1 页`);if(pdf.numPages>1)window.alert(`PDF 共 ${pdf.numPages} 页，当前导入第 1 页作为位图对象。需要逐页导入时请分别选择页面。`);};
   const importPsdFile=async(file:File)=>{
+    let decodedPsd: Awaited<ReturnType<typeof readPsdInWorker>> | null = null;
     try {
     const psd=await readPsdInWorker(file);
+    decodedPsd = psd;
     if(!psd.width||!psd.height||psd.width>10000||psd.height>10000||psd.width*psd.height>100000000)throw new Error('PSD 文档尺寸无效或超过 10000 × 10000 / 1 亿像素安全上限');
     const sourceLayers=psd.children??[];
     const audit=auditPsdLayerTree(sourceLayers);
@@ -759,7 +761,7 @@ ${error instanceof Error ? error.message : String(error)}`);
     const summary=`PSD 图层导入完成：${audit.total} 层，其中图层组 ${audit.groups} 个、像素图层 ${audit.pixelLayers} 个、调整图层 ${audit.adjustmentLayers} 个。${sourceDataUrl?'原始 PSD 已嵌入 YGS 文档。':'原始 PSD 未嵌入 YGS 文档。'}`;
     window.alert([summary,...warnings].join('\\n'));
     } finally {
-      releasePsdBitmaps(psd);
+      if (decodedPsd) releasePsdBitmaps(decodedPsd);
     }
   };
   const importAnyFile=async(file:File)=>{const ext=file.name.split('.').pop()?.toLowerCase();try{if(ext==='ygs'){await openDocument(file);return;}if(ext==='svg'||file.type==='image/svg+xml'){await importSvgFile(file);return;}if(ext==='psd'){await importPsdFile(file);return;}if(ext==='pdf'){await importPdfFile(file);return;}if(['ai','eps','cdr'].includes(ext||'')){const source=await file.text();if(source.includes('<svg')||source.includes('<svg:svg')){const result=importSvgText(source,file.name);setHistory({type:'replace',document:result.document});setActiveArtboardId(null);setSelection(emptySelection());if(result.warnings.length)window.alert(`已按 SVG 兼容内容导入：
