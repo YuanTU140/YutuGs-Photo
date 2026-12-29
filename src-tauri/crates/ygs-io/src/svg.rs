@@ -70,6 +70,14 @@ pub fn import_svg(source: &str, options: ImportOptions) -> Result<ImportReport, 
         artboards: vec![NativeArtboard { id: "svg-artboard".into(), name: "SVG Artboard".into(),
             x: 0.0, y: 0.0, width, height, layer_ids: vec![layer_id] , background: None }],
         layers: vec![layer], objects, assets: vec![], guides: vec![],
+        // SVG imports do not define application-level print/color metadata, but the
+        // native document must initialize every YGS3 field explicitly.
+        color_management: None,
+        document_setup: None,
+        packaging: None,
+        spot_inks: Vec::new(),
+        adjustments: HashMap::new(),
+        source_files: Vec::new(),
         source_payloads: HashMap::from([("image/svg+xml".into(), source.into())]),
     };
     document.validate().map_err(IoError::InvalidDocument)?;
