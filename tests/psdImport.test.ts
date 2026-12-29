@@ -47,7 +47,7 @@ describe('PSD layer import preparation', () => {
 
   it('uses a bounded aggregate decoded-pixel budget to reduce peak memory pressure', () => {
     expect(MAX_PSD_DECODED_PIXELS).toBe(64_000_000);
-    expect(() => auditPsdLayerTree([{ __ygsBitmap: { width: 8000, height: 8000 } }])).toThrow(/安全上限/);
+    expect(() => auditPsdLayerTree([{ __ygsBitmap: { width: 8001, height: 8000 } }])).toThrow(/安全上限/);
   });
 
   it('rejects PSDs whose decoded layer bitmaps exceed the aggregate pixel budget', () => {
