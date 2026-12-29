@@ -46,7 +46,7 @@ describe('raster selection masks', () => {
   });
 
   it('rasterizes marquee selections through a projective image transform', () => {
-    const transformed = { ...image, projectiveTransform: [1, 0, 0, 1, 10, 0] as const };
+    const transformed = { ...image, projectiveTransform: [1, 0, 10, 0, 1, 0, 0, 0, 1] as [number, number, number, number, number, number, number, number, number] };
     const mask = rasterizeSelectionMask(10, 10, transformed, { shape: 'rect', x: 12, y: 3, width: 4, height: 3 });
     expect(mask[3 * 10 + 2]).toBe(255);
     expect(mask[3 * 10 + 0]).toBe(0);
