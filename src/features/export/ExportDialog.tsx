@@ -74,16 +74,20 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
         let ready = false;
         for (let attempt=0;attempt<900 && active;attempt++) {
           if (await check()) { ready=true; break; }
-          try {
-            const raw = await invoke<string|null>('get_local_print_bootstrap_status');
-            if (raw) {
-              const status = JSON.parse(raw) as {stage?:string;message?:string;error?:string};
-              if (status.stage) setEngineStage(status.stage);
-              if (status.message) setMessage(status.message);
-              if (status.stage === 'failed') throw new Error(status.error || status.message || '内置 CMYK 色彩引擎初始化失败。');
+          const raw = await invoke<string|null>('get_local_print_bootstrap_status');
+          if (raw) {
+            let status: {stage?:string;message?:string;error?:string};
+            try {
+              status = JSON.parse(raw) as {stage?:string;message?:string;error?:string};
+            } catch {
+              throw new Error('CMYK 初始化状态文件格式无效。请关闭软件后重试；诊断日志位于 %LOCALAPPDATA%\\YutuGs\\logs。');
             }
-          } catch(error) {
-            if (error instanceof Error && /初始化失败|缺少|超时|无法|失败/.test(error.message)) throw error;
+            if (status.stage) setEngineStage(status.stage);
+            if (status.message) setMessage(status.message);
+            if (status.stage === 'failed') {
+              const detail = status.error || status.message || '内置 CMYK 色彩引擎初始化失败。';
+              throw new Error(`${detail}（可查看 %LOCALAPPDATA%\\YutuGs\\logs 中的初始化日志）`);
+            }
           }
           await wait(1000);
         }
