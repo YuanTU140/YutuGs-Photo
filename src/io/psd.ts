@@ -59,6 +59,39 @@ export function classifyPsdLayer(layer: PsdLayerLike): PsdLayerKind {
 
 export const MAX_PSD_DECODED_PIXELS = 64_000_000;
 
+/** Estimates raster memory pressure from PSD layer bounds before pixel decoding. */
+export function estimatePsdLayerPixels(layers: readonly PsdLayerLike[], maxDepth = 64): number {
+  let total = 0;
+  const area = (leftValue: unknown, topValue: unknown, rightValue: unknown, bottomValue: unknown): number => {
+    const left = Number(leftValue ?? 0), top = Number(topValue ?? 0);
+    const right = Number(rightValue ?? left), bottom = Number(bottomValue ?? top);
+    if (![left, top, right, bottom].every(Number.isFinite)) throw new Error('PSD 图层边界包含无效数值');
+    const width = Math.max(0, right - left), height = Math.max(0, bottom - top);
+    if (width > 10000 || height > 10000 || width * height > 100_000_000) {
+      throw new Error('PSD 单个图层边界超过 10000 × 10000 / 1 亿像素安全上限');
+    }
+    return width * height;
+  };
+  const visit = (items: readonly PsdLayerLike[], depth: number): void => {
+    if (depth > maxDepth) throw new Error(`PSD 图层组嵌套超过安全上限（${maxDepth} 层）`);
+    for (const layer of items) {
+      const children = Array.isArray(layer.children) ? layer.children as PsdLayerLike[] : null;
+      if (!children) {
+        total += area(layer.left, layer.top, layer.right, layer.bottom);
+        for (const mask of [layer.mask, layer.realMask]) {
+          if (isObject(mask)) total += area(mask.left ?? layer.left, mask.top ?? layer.top, mask.right ?? layer.right, mask.bottom ?? layer.bottom);
+        }
+      }
+      if (total > MAX_PSD_DECODED_PIXELS) {
+        throw new Error(`PSD 预计图层及蒙版解码总像素超过 ${MAX_PSD_DECODED_PIXELS.toLocaleString('zh-CN')} 安全上限；为避免内存耗尽，请减少图层或拆分文档后导入。`);
+      }
+      if (children) visit(children, depth + 1);
+    }
+  };
+  visit(layers, 0);
+  return total;
+}
+
 export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 500, maxDepth = 64): PsdLayerAudit {
   const result: PsdLayerAudit = {
     total: 0, groups: 0, pixelLayers: 0, adjustmentLayers: 0, textLayers: 0,
