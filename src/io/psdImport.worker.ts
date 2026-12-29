@@ -1,5 +1,6 @@
 import { initializeCanvas, readPsd } from 'ag-psd';
 import { preparePsdTransfer } from './psdTransfer';
+import { estimatePsdLayerPixels } from './psd';
 
 type WorkerRequest = { buffer: ArrayBuffer; totalMemoryLimit: number };
 
@@ -16,6 +17,18 @@ initializeCanvas(((width: number, height: number) => {
 workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
   try {
     const { buffer, totalMemoryLimit } = event.data;
+    // First inspect layer bounds without allocating their pixel buffers. This
+    // rejects oversized documents before the expensive raster decode begins.
+    const metadata = readPsd(buffer, {
+      skipThumbnail: true,
+      skipLinkedFilesData: true,
+      skipLayerImageData: true,
+      skipCompositeImageData: true,
+      totalMemoryLimit: Math.min(totalMemoryLimit, 128 * 1024 * 1024),
+    }) as unknown as Record<string, unknown>;
+    const metadataLayers = Array.isArray(metadata.children) ? metadata.children as Array<Record<string, unknown>> : [];
+    estimatePsdLayerPixels(metadataLayers as any);
+
     const psd = readPsd(buffer, {
       skipThumbnail: true,
       skipLinkedFilesData: true,
