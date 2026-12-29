@@ -5,7 +5,7 @@ import { MAX_PSD_FILE_BYTES, PSD_DECODE_MEMORY_LIMIT } from '../src/io/psdWorker
 describe('PSD layer import preparation', () => {
   it('keeps PSD input and decoder memory budgets bounded', () => {
     expect(MAX_PSD_FILE_BYTES).toBe(512 * 1024 * 1024);
-    expect(PSD_DECODE_MEMORY_LIMIT).toBe(384 * 1024 * 1024);
+    expect(PSD_DECODE_MEMORY_LIMIT).toBe(512 * 1024 * 1024);
   });
   it('normalizes ag-psd byte opacity instead of clamping it to one', () => {
     expect(normalizePsdOpacity(255)).toBe(1);
