@@ -57,6 +57,8 @@ export function classifyPsdLayer(layer: PsdLayerLike): PsdLayerKind {
   return 'pixel';
 }
 
+export const MAX_PSD_DECODED_PIXELS = 64_000_000;
+
 export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 500, maxDepth = 64): PsdLayerAudit {
   const result: PsdLayerAudit = {
     total: 0, groups: 0, pixelLayers: 0, adjustmentLayers: 0, textLayers: 0,
@@ -74,7 +76,7 @@ export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 5
       const bitmapHeight = Number(layer.__ygsBitmap?.height ?? 0);
       if (bitmapWidth > 0 && bitmapHeight > 0) {
         result.decodedPixels += bitmapWidth * bitmapHeight;
-        if (result.decodedPixels > 100_000_000) throw new Error('PSD 所有图层解码后的总像素超过 1 亿安全上限；请拆分图层或降低分辨率后导入。');
+        if (result.decodedPixels > MAX_PSD_DECODED_PIXELS) throw new Error(`PSD 所有图层解码后的总像素超过 ${MAX_PSD_DECODED_PIXELS.toLocaleString('zh-CN')} 安全上限；为避免软件内存耗尽，请减少图层或拆分文档后导入。`);
       }
       if (kind === 'group') result.groups++;
       else if (kind === 'adjustment') result.adjustmentLayers++;
