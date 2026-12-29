@@ -122,7 +122,7 @@ pub fn migrate_legacy_document(source: &Document) -> Result<MigrationResult, Str
         units: "px".into(),
         resolution_dpi: source.artboards.first().map(|board| board.dpi).unwrap_or(300.0),
         artboards, layers, objects, assets, guides: vec![],
-        source_payloads: HashMap::new(),
+        color_management: None, document_setup: None, packaging: None, spot_inks: vec![], adjustments: HashMap::new(), source_files: vec![], source_payloads: HashMap::new(),
     };
     document.validate()?;
     Ok(MigrationResult { document, warnings })

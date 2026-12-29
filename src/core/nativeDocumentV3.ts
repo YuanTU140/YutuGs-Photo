@@ -97,7 +97,27 @@ export type NativeDocumentV3Json = {
   }>;
   assets: Array<{ id: string; mime_type: string; kind: 'image' | 'embedded_font' | 'pattern' | 'symbol' | 'icc_profile' | 'other'; data: number[]; external_uri: string | null; content_hash: string | null }>;
   guides?: Array<{ id: string; axis: 'x' | 'y'; position: number; locked: boolean; visible: boolean; color: V3Color | null; artboard_id: string | null; scope: 'artboard' | 'canvas' }>;
+  color_management: YgsDocument['colorManagement'] | null;
+  document_setup: YgsDocument['documentSetup'] | null;
+  packaging: YgsDocument['packaging'] | null;
+  spot_inks: Array<{ id: string; name: string; color: V3Color; kind: 'spot' | 'process' }>;
+  adjustments: YgsDocument['adjustments'];
+  source_files: Array<{ id: string; name: string; mime_type: string; asset_id: string; byte_length: number }>;
   source_payloads: Record<string, string>;
+};
+
+const decodeDataUrlBytes = (dataUrl: string, id: string): number[] => {
+  const separator = dataUrl.indexOf(',');
+  if (!dataUrl.startsWith('data:') || separator < 0 || !dataUrl.slice(0, separator).includes(';base64')) throw new Error(`源文件数据 URL 格式不受支持：${id}`);
+  try { return Array.from(Uint8Array.from(atob(dataUrl.slice(separator + 1)), c => c.charCodeAt(0))); }
+  catch { throw new Error(`源文件数据 URL 解码失败：${id}`); }
+};
+
+const encodeDataUrlBytes = (mimeType: string, bytes: number[]): string => {
+  const data = new Uint8Array(bytes);
+  let binary = '';
+  for (let offset = 0; offset < data.length; offset += 0x8000) binary += String.fromCharCode(...data.subarray(offset, Math.min(offset + 0x8000, data.length)));
+  return `data:${mimeType};base64,${btoa(binary)}`;
 };
 
 const colorToV3 = (value: Color | null): V3Fill => {
@@ -133,13 +153,8 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
   const blockers = new Set<string>();
   if (doc.colorMode !== 'RGB') blockers.add('文档色彩模式尚未完整映射到 YGS3 原生色彩管理');
   if (!['px', 'mm', 'cm', 'in', 'pt'].includes(doc.units) || !Number.isFinite(doc.resolutionDpi) || doc.resolutionDpi <= 0) blockers.add('文档单位或分辨率参数无效，无法迁移到 YGS3');
-  if (doc.colorManagement) blockers.add('色彩管理配置仍只保存在 YGS2 兼容快照');
-  if (doc.documentSetup) blockers.add('新建文档/印前设置仍只保存在 YGS2 兼容快照');
-  if (doc.packaging) blockers.add('包装尺寸与工艺参数仍只保存在 YGS2 兼容快照');
-  if (doc.spotInks?.length) blockers.add('专色表尚未纳入 YGS3 原生文档模型');
+  if (doc.spotInks?.some(ink => !colorValueToV3(ink.color))) blockers.add('专色颜色格式尚未映射到 YGS3');
   if ((doc.guides ?? []).some(guide => guide.color && !colorValueToV3(guide.color))) blockers.add('参考线颜色包含尚未映射的颜色格式');
-  if (doc.sourceFiles?.length) blockers.add('原始源文件附件尚未纳入 YGS3 原生资源模型');
-  if (Object.values(doc.adjustments).some(items => items.length > 0)) blockers.add('调整图层参数尚未纳入 YGS3 原生文档模型');
   for (const artboard of doc.artboards) {
     if (artboard.background !== 'transparent' && !colorValueToV3(artboard.background)) blockers.add(`画板背景颜色尚未映射到 YGS3：${artboard.id}`);
   }
@@ -327,6 +342,21 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
     objects,
     assets,
     guides: (doc.guides ?? []).map(guide => ({ id: guide.id, axis: guide.axis, position: guide.position, locked: guide.locked ?? false, visible: guide.visible ?? true, color: guide.color ? colorValueToV3(guide.color) : null, artboard_id: guide.artboardId ?? null, scope: guide.scope ?? 'artboard' })),
+    color_management: doc.colorManagement ? { ...doc.colorManagement, outputCmykProfile: doc.colorManagement.outputCmykProfile ? { ...doc.colorManagement.outputCmykProfile } : null } : null,
+    document_setup: doc.documentSetup ? { ...doc.documentSetup, bleedMm: { ...doc.documentSetup.bleedMm } } : null,
+    packaging: doc.packaging ? { ...doc.packaging } : null,
+    spot_inks: (doc.spotInks ?? []).map(ink => {
+      const color = colorValueToV3(ink.color);
+      if (!color) throw new Error(`专色包含无法映射的颜色：${ink.id}`);
+      return { id: ink.id, name: ink.name, color, kind: ink.kind };
+    }),
+    adjustments: Object.fromEntries(Object.entries(doc.adjustments).map(([key, values]) => [key, values.map(value => ({ ...value, parameters: { ...value.parameters } }))])),
+    source_files: (doc.sourceFiles ?? []).map(file => {
+      const assetId = `source-file:${file.id}`;
+      if (assets.some(asset => asset.id === assetId)) throw new Error(`源文件资源 ID 冲突：${file.id}`);
+      assets.push({ id: assetId, mime_type: file.mimeType, kind: 'other', data: decodeDataUrlBytes(file.dataUrl, file.id), external_uri: null, content_hash: null });
+      return { id: file.id, name: file.name, mime_type: file.mimeType, asset_id: assetId, byte_length: file.byteLength };
+    }),
     source_payloads: { ygs2_json: JSON.stringify(doc) },
   };
 };
@@ -342,6 +372,16 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
   restored.units = native.units ?? 'px';
   restored.resolutionDpi = native.resolution_dpi ?? 300;
   restored.guides = (native.guides ?? []).map(guide => ({ id: guide.id, axis: guide.axis, position: guide.position, locked: guide.locked, visible: guide.visible, color: guide.color ? (v3ColorToCss({ type: 'solid', color: guide.color }) ?? undefined) : undefined, artboardId: guide.artboard_id ?? undefined, scope: guide.scope }));
+  restored.colorManagement = native.color_management ? { ...native.color_management, outputCmykProfile: native.color_management.outputCmykProfile ? { ...native.color_management.outputCmykProfile } : null } : undefined;
+  restored.documentSetup = native.document_setup ? { ...native.document_setup, bleedMm: { ...native.document_setup.bleedMm } } : undefined;
+  restored.packaging = native.packaging ? { ...native.packaging } : undefined;
+  restored.spotInks = native.spot_inks.map(ink => ({ id: ink.id, name: ink.name, kind: ink.kind, color: v3ColorToCss({ type: 'solid', color: ink.color }) ?? '#000000' }));
+  restored.adjustments = Object.fromEntries(Object.entries(native.adjustments).map(([key, values]) => [key, values.map(value => ({ ...value, parameters: { ...value.parameters } }))]));
+  restored.sourceFiles = native.source_files.map(file => {
+    const asset = native.assets.find(item => item.id === file.asset_id);
+    if (!asset) throw new Error(`YGS3 源文件资源缺失：${file.id}`);
+    return { id: file.id, name: file.name, mimeType: file.mime_type, byteLength: file.byte_length, dataUrl: encodeDataUrlBytes(file.mime_type, asset.data) };
+  });
 
   const nativeObjectIds = new Set(native.objects.map(item => item.id));
   for (const id of Object.keys(restored.objects)) {

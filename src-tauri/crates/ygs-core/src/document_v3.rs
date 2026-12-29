@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
@@ -135,7 +135,10 @@ fn default_guide_scope()->String{"artboard".into()}
 fn default_units()->String{"px".into()}
 fn default_resolution_dpi()->f64{300.0}
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct NativeDocumentV3 { pub magic:String,pub schema_version:u32,pub id:String,pub name:String,pub color_space:String,#[serde(default="default_units")] pub units:String,#[serde(default="default_resolution_dpi")] pub resolution_dpi:f64,#[serde(default)] pub artboards:Vec<NativeArtboard>,#[serde(default)] pub layers:Vec<NativeLayer>,#[serde(default)] pub objects:Vec<NativeObject>,#[serde(default)] pub assets:Vec<NativeAsset>,#[serde(default)] pub guides:Vec<NativeGuide>,#[serde(default)] pub source_payloads:std::collections::HashMap<String,String> }
+#[serde(rename_all="snake_case")]
+pub struct NativeSourceFileV3 { pub id:String, pub name:String, pub mime_type:String, pub asset_id:String, pub byte_length:u64 }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeDocumentV3 { pub magic:String,pub schema_version:u32,pub id:String,pub name:String,pub color_space:String,#[serde(default="default_units")] pub units:String,#[serde(default="default_resolution_dpi")] pub resolution_dpi:f64,#[serde(default)] pub artboards:Vec<NativeArtboard>,#[serde(default)] pub layers:Vec<NativeLayer>,#[serde(default)] pub objects:Vec<NativeObject>,#[serde(default)] pub assets:Vec<NativeAsset>,#[serde(default)] pub guides:Vec<NativeGuide>,#[serde(default)] pub color_management:Option<serde_json::Value>,#[serde(default)] pub document_setup:Option<serde_json::Value>,#[serde(default)] pub packaging:Option<serde_json::Value>,#[serde(default)] pub spot_inks:Vec<serde_json::Value>,#[serde(default)] pub adjustments:HashMap<String,Vec<serde_json::Value>>,#[serde(default)] pub source_files:Vec<NativeSourceFileV3>,#[serde(default)] pub source_payloads:HashMap<String,String> }
 impl NativeDocumentV3 {
  pub fn validate(&self)->Result<(),String>{
   if self.magic!="YGS3"||self.schema_version!=3{return Err("Unsupported native document schema".into())}
@@ -143,6 +146,16 @@ impl NativeDocumentV3 {
   let mut ids=HashSet::new();
   for id in std::iter::once(&self.id).chain(self.artboards.iter().map(|x|&x.id)).chain(self.layers.iter().map(|x|&x.id)).chain(self.objects.iter().map(|x|&x.id)).chain(self.assets.iter().map(|x|&x.id)).chain(self.guides.iter().map(|x|&x.id)){if id.trim().is_empty()||!ids.insert(id.as_str()){return Err(format!("Empty or duplicate ID: {id}"))}}
   let lids:HashSet<&str>=self.layers.iter().map(|x|x.id.as_str()).collect();let oids:HashSet<&str>=self.objects.iter().map(|x|x.id.as_str()).collect();let aids:HashSet<&str>=self.assets.iter().map(|x|x.id.as_str()).collect();
+  let mut source_file_ids=HashSet::new();
+  for source in &self.source_files {
+   if source.id.trim().is_empty()||source.name.trim().is_empty()||source.mime_type.trim().is_empty()||!source_file_ids.insert(source.id.as_str()){return Err(format!("Invalid or duplicate source file metadata: {}",source.id))}
+   let asset=self.assets.iter().find(|asset|asset.id==source.asset_id).ok_or_else(||format!("Missing source file asset: {}",source.asset_id))?;
+   if asset.external_uri.is_none()&&asset.data.len() as u64!=source.byte_length{return Err(format!("Source file byte length mismatch: {}",source.id))}
+  }
+  for (owner,items) in &self.adjustments {
+   if owner.trim().is_empty(){return Err("Adjustment owner ID cannot be empty".into())}
+   for item in items {if let Some(asset_id)=item.get("maskAssetId").and_then(serde_json::Value::as_str){if !aids.contains(asset_id){return Err(format!("Adjustment references missing mask asset: {asset_id}"))}}}
+  }
   fn finite_point(point:&Point)->bool{point.x.is_finite()&&point.y.is_finite()}
   fn unit(value:f64)->bool{value.is_finite()&&(0.0..=1.0).contains(&value)}
   fn valid_color(color:&ColorValue)->bool{match color{
@@ -254,8 +267,10 @@ impl NativeDocumentV3 {
 }
 #[cfg(test)] mod tests {
  use super::*;
- fn sample()->NativeDocumentV3{NativeDocumentV3{magic:"YGS3".into(),schema_version:3,id:"doc".into(),name:"Test".into(),color_space:"srgb".into(),units:"px".into(),resolution_dpi:300.0,artboards:vec![NativeArtboard{id:"board".into(),name:"Board".into(),x:0.0,y:0.0,width:100.0,height:100.0,layer_ids:vec!["layer".into()],background:None}],layers:vec![NativeLayer{id:"layer".into(),name:"Layer".into(),parent_id:None,object_ids:vec!["path".into()],visible:true,locked:false,opacity:1.0,blend_mode:BlendMode::Normal,kind:NativeLayerKind::Vector,fill_opacity:None, psd: None}],objects:vec![NativeObject{id:"path".into(),name:"Bezier".into(),layer_id:"layer".into(),transform:Transform::default(),geometry:NativeObjectKind::Path{path:NativePath{nodes:vec![PathNode{anchor:Point{x:0.0,y:0.0},in_handle:None,out_handle:Some(Point{x:20.0,y:0.0}),kind:NodeKind::Smooth},PathNode{anchor:Point{x:100.0,y:100.0},in_handle:Some(Point{x:80.0,y:100.0}),out_handle:None,kind:NodeKind::Smooth}],segments:vec![PathSegment::Move{to:0},PathSegment::Cubic{from:0,to:1}],closed:false,fill_rule:FillRule::Nonzero}},fill:None,stroke:Stroke::default(),clip_path:None,mask:None,blend_mode:BlendMode::Normal,visible:true,locked:false}],assets:vec![],guides:vec![],source_payloads:Default::default()}}
+ fn sample()->NativeDocumentV3{NativeDocumentV3{magic:"YGS3".into(),schema_version:3,id:"doc".into(),name:"Test".into(),color_space:"srgb".into(),units:"px".into(),resolution_dpi:300.0,artboards:vec![NativeArtboard{id:"board".into(),name:"Board".into(),x:0.0,y:0.0,width:100.0,height:100.0,layer_ids:vec!["layer".into()],background:None}],layers:vec![NativeLayer{id:"layer".into(),name:"Layer".into(),parent_id:None,object_ids:vec!["path".into()],visible:true,locked:false,opacity:1.0,blend_mode:BlendMode::Normal,kind:NativeLayerKind::Vector,fill_opacity:None, psd: None}],objects:vec![NativeObject{id:"path".into(),name:"Bezier".into(),layer_id:"layer".into(),transform:Transform::default(),geometry:NativeObjectKind::Path{path:NativePath{nodes:vec![PathNode{anchor:Point{x:0.0,y:0.0},in_handle:None,out_handle:Some(Point{x:20.0,y:0.0}),kind:NodeKind::Smooth},PathNode{anchor:Point{x:100.0,y:100.0},in_handle:Some(Point{x:80.0,y:100.0}),out_handle:None,kind:NodeKind::Smooth}],segments:vec![PathSegment::Move{to:0},PathSegment::Cubic{from:0,to:1}],closed:false,fill_rule:FillRule::Nonzero}},fill:None,stroke:Stroke::default(),clip_path:None,mask:None,blend_mode:BlendMode::Normal,visible:true,locked:false}],assets:vec![],guides:vec![],color_management: None, document_setup: None, packaging: None, spot_inks: vec![], adjustments: HashMap::new(), source_files: vec![], source_payloads:Default::default()}}
  #[test]fn validates(){assert!(sample().validate().is_ok())}
+ #[test]fn document_metadata_and_source_file_references_round_trip(){let mut d=sample();let bytes=Arc::new(vec![65u8,66,67]);d.assets.push(NativeAsset{id:"source-asset".into(),mime_type:"application/postscript".into(),kind:NativeAssetKind::Other,data:bytes,external_uri:None,content_hash:None});d.color_management=Some(serde_json::json!({"workingRgbProfile":"sRGB","blackPointCompensation":true}));d.document_setup=Some(serde_json::json!({"bitDepth":16,"rasterEffectsPpi":300}));d.packaging=Some(serde_json::json!({"widthCm":18.0,"heightCm":28.0}));d.spot_inks=vec![serde_json::json!({"id":"spot-1","name":"PANTONE 186 C"})];d.adjustments.insert("layer".into(),vec![serde_json::json!({"kind":"levels","enabled":true})]);d.source_files.push(NativeSourceFileV3{id:"source-1".into(),name:"original.ai".into(),mime_type:"application/postscript".into(),asset_id:"source-asset".into(),byte_length:3});assert!(d.validate().is_ok());let json=serde_json::to_string(&d).unwrap();let decoded:NativeDocumentV3=serde_json::from_str(&json).unwrap();assert_eq!(decoded,d)}
+ #[test]fn rejects_source_file_asset_length_mismatch(){let mut d=sample();d.assets.push(NativeAsset{id:"source-asset".into(),mime_type:"application/postscript".into(),kind:NativeAssetKind::Other,data:Arc::new(vec![1,2]),external_uri:None,content_hash:None});d.source_files.push(NativeSourceFileV3{id:"source-1".into(),name:"original.ai".into(),mime_type:"application/postscript".into(),asset_id:"source-asset".into(),byte_length:3});assert!(d.validate().unwrap_err().contains("byte length mismatch"))}
  #[test]fn json_roundtrip_keeps_handles(){let d=sample();let s=serde_json::to_string(&d).unwrap();let r:NativeDocumentV3=serde_json::from_str(&s).unwrap();assert_eq!(d,r)}
  #[test]fn rejects_bad_node_index(){let mut d=sample();if let NativeObjectKind::Path{path}=&mut d.objects[0].geometry{path.segments.push(PathSegment::Line{to:9})}assert!(d.validate().is_err())}
 

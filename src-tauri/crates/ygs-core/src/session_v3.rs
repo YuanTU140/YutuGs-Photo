@@ -156,7 +156,7 @@ mod tests {
             objects: vec![],
             assets: vec![],
             guides: vec![],
-            source_payloads: HashMap::new(),
+            color_management: None, document_setup: None, packaging: None, spot_inks: vec![], adjustments: HashMap::new(), source_files: vec![], source_payloads: HashMap::new(),
         }
     }
 
