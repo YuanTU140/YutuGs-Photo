@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditPsdLayerTree, classifyPsdLayer, MAX_PSD_DECODED_PIXELS, normalizePsdOpacity } from '../src/io/psd';
+import { auditPsdLayerTree, classifyPsdLayer, estimatePsdLayerPixels, MAX_PSD_DECODED_PIXELS, normalizePsdOpacity } from '../src/io/psd';
 import { MAX_PSD_FILE_BYTES, PSD_DECODE_MEMORY_LIMIT } from '../src/io/psdWorker';
 
 describe('PSD layer import preparation', () => {
@@ -55,6 +55,17 @@ describe('PSD layer import preparation', () => {
       { __ygsBitmap: { width: 8000, height: 8000 } },
       { __ygsBitmap: { width: 8000, height: 8000 } },
     ])).toThrow(/总像素/);
+  });
+
+  it('preflights aggregate layer and mask pixels before raster decoding', () => {
+    expect(estimatePsdLayerPixels([
+      { left: 0, top: 0, right: 1000, bottom: 1000, mask: { left: 0, top: 0, right: 1000, bottom: 1000 } },
+      { left: 0, top: 0, right: 2000, bottom: 1000 },
+    ])).toBe(3_000_000);
+    expect(() => estimatePsdLayerPixels([
+      { left: 0, top: 0, right: 8000, bottom: 8000 },
+      { left: 0, top: 0, right: 8000, bottom: 8000 },
+    ])).toThrow(/预计图层及蒙版解码总像素/);
   });
 
   it('rejects excessive nesting, layer counts and unsafe layer bounds', () => {
