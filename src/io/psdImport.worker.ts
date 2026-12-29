@@ -53,14 +53,40 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
         totalMemoryLimit,
       }) as unknown as Record<string, unknown>;
       Object.assign(psd, previewOnly);
+      if (previewOnly.canvas) {
+        psd.children = [];
+        psd.__ygsFlattenedFallback = true;
+      }
     }
 
     const transfer = preparePsdTransfer(psd);
     workerScope.postMessage({ ok: true, psd }, transfer);
   } catch (error) {
-    workerScope.postMessage({
-      ok: false,
-      error: error instanceof Error ? error.message : String(error),
-    });
+    const message = error instanceof Error ? error.message : String(error);
+    if (/exceeded memory limit/i.test(message)) {
+      try {
+        // If full editable layer decoding exceeds the safety budget, still
+        // allow the user to open the document as a clearly-marked composite.
+        const flattened = readPsd(event.data.buffer, {
+          skipThumbnail: true,
+          skipLinkedFilesData: true,
+          skipLayerImageData: true,
+          skipCompositeImageData: false,
+          totalMemoryLimit: event.data.totalMemoryLimit,
+        }) as unknown as Record<string, unknown>;
+        if (flattened.canvas) {
+          flattened.children = [];
+          flattened.__ygsFlattenedFallback = true;
+          const transfer = preparePsdTransfer(flattened);
+          workerScope.postMessage({ ok: true, psd: flattened }, transfer);
+          return;
+        }
+      } catch (fallbackError) {
+        const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+        workerScope.postMessage({ ok: false, error: `PSD 分层解码超过内存安全预算，合并预览回退也失败：${fallbackMessage}` });
+        return;
+      }
+    }
+    workerScope.postMessage({ ok: false, error: message });
   }
 };
