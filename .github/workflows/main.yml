@@ -5,6 +5,8 @@ name: Build Windows x64 NSIS Installer
 on:
   workflow_dispatch:
   push:
+    branches:
+      - 'rename-yutugs-visual-communication'
     tags:
       - 'v*'
 
