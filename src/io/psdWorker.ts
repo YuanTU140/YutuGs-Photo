@@ -10,7 +10,7 @@ export const PSD_DECODE_MEMORY_LIMIT = 384 * 1024 * 1024;
 
 export async function readPsdInWorker(file: File): Promise<PsdWorkerDocument> {
   if (file.size > MAX_PSD_FILE_BYTES) {
-    throw new Error('PSD 文件超过 1 GB 导入安全上限；请先在 Photoshop 中拆分图层或降低文档尺寸。');
+    throw new Error('PSD 文件超过 512 MB 导入安全上限；请先在 Photoshop 中拆分图层或降低文档尺寸。');
   }
   if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
     throw new Error('当前运行环境不支持 PSD 后台解析（Web Worker / OffscreenCanvas）。请更新 Windows WebView2 运行环境。');
