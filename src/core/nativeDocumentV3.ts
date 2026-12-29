@@ -375,7 +375,11 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
   restored.colorManagement = native.color_management ? { ...native.color_management, outputCmykProfile: native.color_management.outputCmykProfile ? { ...native.color_management.outputCmykProfile } : null } : undefined;
   restored.documentSetup = native.document_setup ? { ...native.document_setup, bleedMm: { ...native.document_setup.bleedMm } } : undefined;
   restored.packaging = native.packaging ? { ...native.packaging } : undefined;
-  restored.spotInks = (native.spot_inks ?? []).map(ink => ({ id: ink.id, name: ink.name, kind: ink.kind, color: v3ColorToCss({ type: 'solid', color: ink.color }) ?? '#000000' }));
+  restored.spotInks = (native.spot_inks ?? []).map(ink => {
+    const color = v3ColorToCss({ type: 'solid', color: ink.color });
+    if (!color) throw new Error(`YGS3 专色无法无损回退到 YGS2 RGB 颜色模型：${ink.id}`);
+    return { id: ink.id, name: ink.name, kind: ink.kind, color };
+  });
   restored.adjustments = Object.fromEntries(Object.entries(native.adjustments ?? {}).map(([key, values]) => [key, values.map(value => ({ ...value, parameters: { ...value.parameters } }))]));
   restored.sourceFiles = (native.source_files ?? []).map(file => {
     const asset = native.assets.find(item => item.id === file.asset_id);
