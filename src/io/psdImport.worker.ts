@@ -63,7 +63,7 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
     workerScope.postMessage({ ok: true, psd }, transfer);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/exceeded memory limit/i.test(message)) {
+    if (/exceeded memory limit|预计图层及蒙版解码总像素超过|单个图层边界超过/i.test(message)) {
       try {
         // If full editable layer decoding exceeds the safety budget, still
         // allow the user to open the document as a clearly-marked composite.
