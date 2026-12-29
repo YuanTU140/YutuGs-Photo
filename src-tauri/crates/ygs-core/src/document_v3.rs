@@ -87,6 +87,108 @@ pub struct PsdMaskMetadata {
     #[serde(default)] pub channel_asset_id:Option<String>,
 }
 
+/// Native, editable representation of a PSD vector mask. Raw tagged-block data is
+/// retained separately so unsupported Photoshop extensions can still round-trip.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all="snake_case")]
+pub struct PsdVectorMaskMetadata {
+    #[serde(default)] pub paths: Vec<NativePath>,
+    #[serde(default)] pub disabled: bool,
+    #[serde(default)] pub inverted: bool,
+    #[serde(default)] pub linked: bool,
+    #[serde(default)] pub density: Option<f64>,
+    #[serde(default)] pub feather: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum PsdLayerEffectKind {
+    DropShadow, InnerShadow, OuterGlow, InnerGlow, BevelEmboss,
+    Satin, ColorOverlay, GradientOverlay, PatternOverlay, Stroke,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub struct PsdLayerEffect {
+    pub id: String,
+    pub kind: PsdLayerEffectKind,
+    #[serde(default="true_value")] pub enabled: bool,
+    #[serde(default)] pub blend_key: Option<String>,
+    #[serde(default="one")] pub opacity: f64,
+    #[serde(default)] pub color: Option<ColorValue>,
+    #[serde(default)] pub angle_degrees: Option<f64>,
+    #[serde(default)] pub distance: Option<f64>,
+    #[serde(default)] pub size: Option<f64>,
+    #[serde(default)] pub spread: Option<f64>,
+    #[serde(default)] pub noise: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all="snake_case")]
+pub struct PsdLayerEffects {
+    #[serde(default="true_value")] pub enabled: bool,
+    #[serde(default)] pub effects: Vec<PsdLayerEffect>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum PsdSmartObjectKind { Embedded, Linked, Cloud }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub struct PsdSmartObjectMetadata {
+    pub kind: PsdSmartObjectKind,
+    #[serde(default)] pub asset_id: Option<String>,
+    #[serde(default)] pub source_uri: Option<String>,
+    #[serde(default)] pub placed_document_id: Option<String>,
+    #[serde(default)] pub original_width: Option<u32>,
+    #[serde(default)] pub original_height: Option<u32>,
+    #[serde(default)] pub transform: Matrix,
+    #[serde(default)] pub replaceable: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum PsdAdjustmentKind {
+    Levels, Curves, Exposure, BrightnessContrast, HueSaturation,
+    ColorBalance, BlackWhite, PhotoFilter, ChannelMixer, GradientMap,
+    SelectiveColor, Invert, Threshold, Posterize, Vibrance,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PsdCurvePoint { pub input: f64, pub output: f64 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub struct PsdAdjustmentData {
+    pub kind: PsdAdjustmentKind,
+    #[serde(default="true_value")] pub enabled: bool,
+    /// Typed numeric controls keyed by the adjustment's documented channel/control name.
+    #[serde(default)] pub values: HashMap<String, f64>,
+    #[serde(default)] pub curves: HashMap<String, Vec<PsdCurvePoint>>,
+    #[serde(default)] pub mask_asset_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub struct PsdTextRun {
+    pub start: u32,
+    pub end: u32,
+    #[serde(default)] pub font_family: Option<String>,
+    #[serde(default)] pub font_size: Option<f64>,
+    #[serde(default)] pub font_style: Option<String>,
+    #[serde(default)] pub color: Option<ColorValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub struct PsdTextMetadata {
+    pub text: String,
+    #[serde(default)] pub engine_data: Option<String>,
+    #[serde(default)] pub runs: Vec<PsdTextRun>,
+    #[serde(default)] pub paragraph_data: Vec<serde_json::Value>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all="snake_case")]
 pub struct PsdLayerMetadata {
@@ -100,11 +202,20 @@ pub struct PsdLayerMetadata {
     #[serde(default)] pub composite_protected:bool,
     #[serde(default)] pub source_bounds:Option<PsdLayerBounds>,
     #[serde(default)] pub user_mask:Option<PsdMaskMetadata>,
+    /// Legacy/raw vector-mask payload retained for compatibility.
     #[serde(default)] pub vector_mask:Option<serde_json::Value>,
+    #[serde(default)] pub vector_mask_data:Option<PsdVectorMaskMetadata>,
+    /// Legacy/raw layer-effects payload retained for compatibility.
     #[serde(default)] pub effects:Option<serde_json::Value>,
+    #[serde(default)] pub effects_data:Option<PsdLayerEffects>,
     #[serde(default)] pub text_engine_data:Option<String>,
+    #[serde(default)] pub text_data:Option<PsdTextMetadata>,
+    /// Legacy/raw smart-object payload retained for compatibility.
     #[serde(default)] pub smart_object:Option<serde_json::Value>,
+    #[serde(default)] pub smart_object_data:Option<PsdSmartObjectMetadata>,
+    /// Legacy/raw adjustment payload retained for compatibility.
     #[serde(default)] pub adjustment:Option<serde_json::Value>,
+    #[serde(default)] pub adjustment_data:Option<PsdAdjustmentData>,
     #[serde(default)] pub fill_data:Option<serde_json::Value>,
     #[serde(default)] pub additional_channels:Vec<PsdChannelMetadata>,
     #[serde(default)] pub tagged_blocks:Vec<PsdTaggedBlock>,
@@ -202,6 +313,38 @@ impl NativeDocumentV3 {
     if psd.source_bounds.as_ref().is_some_and(|b|!valid_bounds(b))||psd.user_mask.as_ref().and_then(|m|m.bounds.as_ref()).is_some_and(|b|!valid_bounds(b)) { return Err(format!("Invalid PSD layer bounds: {}",l.id)); }
     if psd.user_mask.as_ref().is_some_and(|m|m.density.is_some_and(|v|!unit(v))||m.feather.is_some_and(|v|!v.is_finite()||v<0.0)) { return Err(format!("Invalid PSD mask parameters: {}",l.id)); }
     if psd.user_mask.as_ref().and_then(|m|m.channel_asset_id.as_ref()).is_some_and(|id|!aids.contains(id.as_str())) { return Err(format!("PSD user mask references missing channel asset: {}",l.id)); }
+    if let Some(mask)=&psd.vector_mask_data {
+      if mask.density.is_some_and(|v|!unit(v))||mask.feather.is_some_and(|v|!v.is_finite()||v<0.0) { return Err(format!("Invalid PSD vector mask parameters: {}",l.id)); }
+      for path in &mask.paths {
+        if path.nodes.iter().any(|n|!finite_point(&n.anchor)||n.in_handle.as_ref().is_some_and(|p|!finite_point(p))||n.out_handle.as_ref().is_some_and(|p|!finite_point(p))) {
+          return Err(format!("Invalid PSD vector mask path: {}",l.id));
+        }
+      }
+    }
+    if let Some(effects)=&psd.effects_data {
+      let mut effect_ids=HashSet::new();
+      if effects.effects.iter().any(|effect|effect.id.trim().is_empty()||!effect_ids.insert(effect.id.as_str())||!unit(effect.opacity)||[effect.angle_degrees,effect.distance,effect.size,effect.spread,effect.noise].into_iter().flatten().any(|v|!v.is_finite()||v<0.0)||effect.color.as_ref().is_some_and(|color|!valid_color(color))) {
+        return Err(format!("Invalid PSD layer effects: {}",l.id));
+      }
+    }
+    if let Some(smart)=&psd.smart_object_data {
+      if smart.asset_id.as_ref().is_some_and(|id|!aids.contains(id.as_str()))||smart.original_width==Some(0)||smart.original_height==Some(0)||!smart.transform.0.iter().all(|v|v.is_finite()) {
+        return Err(format!("Invalid PSD smart object metadata: {}",l.id));
+      }
+      if smart.kind==PsdSmartObjectKind::Embedded&&smart.asset_id.is_none() {
+        return Err(format!("Embedded PSD smart object is missing its source asset: {}",l.id));
+      }
+    }
+    if let Some(adjustment)=&psd.adjustment_data {
+      if adjustment.values.values().any(|v|!v.is_finite())||adjustment.curves.values().any(|points|points.iter().any(|p|!p.input.is_finite()||!p.output.is_finite()))||adjustment.mask_asset_id.as_ref().is_some_and(|id|!aids.contains(id.as_str())) {
+        return Err(format!("Invalid PSD adjustment data: {}",l.id));
+      }
+    }
+    if let Some(text)=&psd.text_data {
+      if text.runs.iter().any(|run|run.start>run.end||run.end as usize>text.text.encode_utf16().count()||run.font_size.is_some_and(|size|!size.is_finite()||size<=0.0)||run.color.as_ref().is_some_and(|color|!valid_color(color))) {
+        return Err(format!("Invalid PSD text runs: {}",l.id));
+      }
+    }
     if psd.clipping_base_layer_id.as_ref().is_some_and(|id|!lids.contains(id.as_str())||id==&l.id) { return Err(format!("Invalid PSD clipping base layer: {}",l.id)); }
     if psd.additional_channels.iter().any(|c|c.byte_length.is_some_and(|n|n>2_147_483_648)||c.bit_depth.is_some_and(|d|!matches!(d,1|8|16|32))) { return Err(format!("Invalid PSD channel metadata: {}",l.id)); }
     if psd.tagged_blocks.iter().chain(psd.unknown_data.iter()).any(|b|b.signature.len()!=4||b.key.trim().is_empty()) { return Err(format!("Invalid PSD tagged block: {}",l.id)); }
