@@ -199,9 +199,17 @@ describe('YGS3 native document schema compatibility', () => {
     expect(audit.canBecomeCanonical).toBe(false);
     expect(audit.blockers).toEqual(expect.arrayContaining([
       expect.stringContaining('透视变换'),
-      expect.stringContaining('专色表'),
-      expect.stringContaining('色彩管理配置'),
     ]));
+    // Spot inks and color-management settings now have native YGS3 fields;
+    // they must no longer be reported as data-loss blockers.
+    expect(audit.blockers.some(item => item.includes('专色表'))).toBe(false);
+    expect(audit.blockers.some(item => item.includes('色彩管理配置'))).toBe(false);
+    const native = ygs2ToNativeDocumentV3(document);
+    expect(native.spot_inks).toMatchObject([{ id: 'spot-1', name: 'Brand Red', kind: 'spot' }]);
+    expect(native.color_management).toMatchObject({
+      workingRgbProfile: 'sRGB IEC61966-2.1',
+      renderingIntent: 'relative-colorimetric',
+    });
     expect(audit.blockers.some(item => item.includes('图层类型'))).toBe(false);
     expect(audit.blockers.some(item => item.includes('图层填充不透明度'))).toBe(false);
     expect(audit.blockers.some(item => item.includes('对象名称'))).toBe(false);
@@ -270,10 +278,12 @@ describe('YGS3 native document schema compatibility', () => {
     expect(audit.blockers).toContain('图像资源缺少可迁移的数据或存储地址：asset-missing-payload');
   });
 
-  it('does not report a document as migration-safe while YGS2-only print metadata remains', () => {
-    const audit = auditYgs2DocumentForV3Migration(createDocument('Baseline'));
-    expect(audit.canBecomeCanonical).toBe(false);
-    expect(audit.blockers).toContain('色彩管理配置仍只保存在 YGS2 兼容快照');
+  it('allows canonical migration when color-management metadata is represented natively', () => {
+    const document = createDocument('Baseline');
+    const audit = auditYgs2DocumentForV3Migration(document);
+    expect(audit.canBecomeCanonical).toBe(true);
+    expect(audit.blockers).not.toContain('色彩管理配置仍只保存在 YGS2 兼容快照');
+    expect(ygs2ToNativeDocumentV3(document).color_management).toEqual(document.colorManagement);
   });
 
   it('preserves editable path nodes, Bézier handles and even-odd fill rule', () => {
