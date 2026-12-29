@@ -709,7 +709,7 @@ ${error instanceof Error ? error.message : String(error)}`);
     let processedLayerCount=0;
     const addLayer=async(source:any,parentId:string|null):Promise<void>=>{
       processedLayerCount++;
-      if(processedLayerCount%8===0)await new Promise<void>(resolve=>setTimeout(resolve,0));
+      await new Promise<void>(resolve=>setTimeout(resolve,0));
       const id=createId('psd-layer'),hasChildren=Array.isArray(source.children),children=hasChildren?source.children:[];
       const sourceBitmap=source.__ygsBitmap as ImageBitmap|undefined;
       const hasPixels=!hasChildren&&Boolean(sourceBitmap&&sourceBitmap.width&&sourceBitmap.height);
@@ -736,12 +736,20 @@ ${error instanceof Error ? error.message : String(error)}`);
       next.layers.push(layer);board.layerIds.push(id);
       if(hasPixels){
         const canvas=bitmapToCanvas(sourceBitmap!);
-        const blob:Blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('PSD 图层图像编码失败')),'image/png'));
+        const layerWidth=canvas.width,layerHeight=canvas.height;
+        let blob:Blob;
+        try {
+          blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('PSD 图层图像编码失败')),'image/png'));
+        } finally {
+          // The PNG Blob is independent; release the full RGBA backing store before Base64 conversion.
+          canvas.width=0;
+          canvas.height=0;
+        }
         const reader=new FileReader();
         const dataUrl:string=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
         const assetId=createId('asset'),objectId=createId('image');
-        next.assets[assetId]={id:assetId,mimeType:'image/png',byteLength:blob.size,contentHash:'',storageKey:'embedded:'+assetId,width:canvas.width,height:canvas.height,dataUrl};
-        next.objects[objectId]={id:objectId,name:layer.name,kind:'image',assetId,x:Number(source.left??0),y:Number(source.top??0),width:canvas.width,height:canvas.height,transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:id};
+        next.assets[assetId]={id:assetId,mimeType:'image/png',byteLength:blob.size,contentHash:'',storageKey:'embedded:'+assetId,width:layerWidth,height:layerHeight,dataUrl};
+        next.objects[objectId]={id:objectId,name:layer.name,kind:'image',assetId,x:Number(source.left??0),y:Number(source.top??0),width:layerWidth,height:layerHeight,transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:id};
         layer.objectIds.push(objectId);
       }
       for(const child of children)await addLayer(child,id);

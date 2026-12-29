@@ -57,7 +57,7 @@ export function classifyPsdLayer(layer: PsdLayerLike): PsdLayerKind {
   return 'pixel';
 }
 
-export const MAX_PSD_DECODED_PIXELS = 64_000_000;
+export const MAX_PSD_DECODED_PIXELS = 16_000_000;
 
 /** Estimates raster memory pressure from PSD layer bounds before pixel decoding. */
 export function estimatePsdLayerPixels(layers: readonly PsdLayerLike[], maxDepth = 64): number {

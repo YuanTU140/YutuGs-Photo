@@ -46,7 +46,7 @@ describe('PSD layer import preparation', () => {
   });
 
   it('uses a bounded aggregate decoded-pixel budget to reduce peak memory pressure', () => {
-    expect(MAX_PSD_DECODED_PIXELS).toBe(64_000_000);
+    expect(MAX_PSD_DECODED_PIXELS).toBe(16_000_000);
     expect(() => auditPsdLayerTree([{ __ygsBitmap: { width: 8001, height: 8000 } }])).toThrow(/安全上限/);
   });
 
@@ -55,6 +55,11 @@ describe('PSD layer import preparation', () => {
       { __ygsBitmap: { width: 8000, height: 8000 } },
       { __ygsBitmap: { width: 8000, height: 8000 } },
     ])).toThrow(/总像素/);
+  });
+
+  it('keeps the full import, Base64 asset and renderer working set within a conservative pixel budget', () => {
+    expect(MAX_PSD_DECODED_PIXELS).toBe(16_000_000);
+    expect(() => estimatePsdLayerPixels([{ left: 0, top: 0, right: 5000, bottom: 4000 }])).toThrow(/预计图层及蒙版解码总像素/);
   });
 
   it('preflights aggregate layer and mask pixels before raster decoding', () => {

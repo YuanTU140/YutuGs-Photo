@@ -1,6 +1,6 @@
 import { initializeCanvas, readPsd } from 'ag-psd';
 import { preparePsdTransfer } from './psdTransfer';
-import { estimatePsdLayerPixels } from './psd';
+import { estimatePsdLayerPixels, MAX_PSD_DECODED_PIXELS } from './psd';
 
 type WorkerRequest = { buffer: ArrayBuffer; totalMemoryLimit: number };
 
@@ -26,6 +26,10 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
       skipCompositeImageData: true,
       totalMemoryLimit: Math.min(totalMemoryLimit, 128 * 1024 * 1024),
     }) as unknown as Record<string, unknown>;
+    const metadataWidth = Number(metadata.width ?? 0), metadataHeight = Number(metadata.height ?? 0);
+    if (metadataWidth > 0 && metadataHeight > 0 && metadataWidth * metadataHeight > MAX_PSD_DECODED_PIXELS) {
+      throw new Error(`PSD 文档画布总像素超过 ${MAX_PSD_DECODED_PIXELS.toLocaleString('zh-CN')} 安全上限；请降低画布尺寸或先在 Photoshop 中拆分文档。为避免软件卡死，本次已在解码前停止导入。`);
+    }
     const metadataLayers = Array.isArray(metadata.children) ? metadata.children as Array<Record<string, unknown>> : [];
     estimatePsdLayerPixels(metadataLayers as any);
 
@@ -63,6 +67,10 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
     workerScope.postMessage({ ok: true, psd }, transfer);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (/PSD 文档画布总像素超过/i.test(message)) {
+      workerScope.postMessage({ ok: false, error: message });
+      return;
+    }
     if (/exceeded memory limit|预计图层及蒙版解码总像素超过|单个图层边界超过/i.test(message)) {
       try {
         // If full editable layer decoding exceeds the safety budget, still
