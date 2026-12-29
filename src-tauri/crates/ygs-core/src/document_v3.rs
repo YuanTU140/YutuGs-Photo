@@ -428,8 +428,39 @@ impl NativeDocumentV3 {
  #[test]fn validates_scoped_guides(){let mut d=sample();d.guides.push(NativeGuide{id:"guide".into(),axis:"x".into(),position:25.0,locked:true,visible:true,color:None,artboard_id:Some("board".into()),scope:"artboard".into()});assert!(d.validate().is_ok())}
  #[test]fn rejects_non_finite_guide_position(){let mut d=sample();d.guides.push(NativeGuide{id:"guide".into(),axis:"y".into(),position:f64::NAN,locked:false,visible:true,color:None,artboard_id:Some("board".into()),scope:"artboard".into()});assert!(d.validate().unwrap_err().contains("Invalid guide"))}
  #[test]fn rejects_guide_with_missing_artboard(){let mut d=sample();d.guides.push(NativeGuide{id:"guide".into(),axis:"x".into(),position:25.0,locked:false,visible:true,color:None,artboard_id:Some("missing".into()),scope:"artboard".into()});assert!(d.validate().unwrap_err().contains("missing artboard"))}
- #[test]fn psd_layer_metadata_round_trips_without_losing_descriptors(){let mut d=sample();d.layers[0].psd=Some(PsdLayerMetadata{source_layer_id:Some(42),section_type:Some("pixel".into()),blend_key:Some("norm".into()),clipping:true,clipping_base_layer_id:None,transparency_protected:true,position_protected:false,composite_protected:false,source_bounds:Some(PsdLayerBounds{left:-10.0,top:2.0,right:90.0,bottom:102.0}),user_mask:Some(PsdMaskMetadata{bounds:None,default_color:255,disabled:false,inverted:false,relative:false,density:Some(0.8),feather:Some(1.5),channel_asset_id:None}),vector_mask:Some(serde_json::json!({"paths":[{"closed":true}]})),effects:Some(serde_json::json!({"dropShadow":{"enabled":true}})),text_engine_data:Some("EngineData".into()),smart_object:Some(serde_json::json!({"uniqueId":"abc"})),adjustment:Some(serde_json::json!({"type":"curves"})),fill_data:None,additional_channels:vec![PsdChannelMetadata{channel_id:-2,asset_id:None,compression:Some("zip".into()),bit_depth:Some(16),byte_length:Some(128)}],tagged_blocks:vec![PsdTaggedBlock{signature:"8BIM".into(),key:"luni".into(),payload_base64:Some("AQID".into())}],unknown_data:vec![]});let json=serde_json::to_string(&d).unwrap();let decoded:NativeDocumentV3=serde_json::from_str(&json).unwrap();assert_eq!(decoded,d);assert!(decoded.validate().is_ok())}
+ #[test]fn psd_layer_metadata_round_trips_without_losing_descriptors(){let mut d=sample();d.layers[0].psd=Some(PsdLayerMetadata{source_layer_id:Some(42),section_type:Some("pixel".into()),blend_key:Some("norm".into()),clipping:true,clipping_base_layer_id:None,transparency_protected:true,position_protected:false,composite_protected:false,source_bounds:Some(PsdLayerBounds{left:-10.0,top:2.0,right:90.0,bottom:102.0}),user_mask:Some(PsdMaskMetadata{bounds:None,default_color:255,disabled:false,inverted:false,relative:false,density:Some(0.8),feather:Some(1.5),channel_asset_id:None}),vector_mask:Some(serde_json::json!({"paths":[{"closed":true}]})),vector_mask_data:None,effects:Some(serde_json::json!({"dropShadow":{"enabled":true}})),effects_data:None,text_engine_data:Some("EngineData".into()),text_data:None,smart_object:Some(serde_json::json!({"uniqueId":"abc"})),smart_object_data:None,adjustment:Some(serde_json::json!({"type":"curves"})),adjustment_data:None,fill_data:None,additional_channels:vec![PsdChannelMetadata{channel_id:-2,asset_id:None,compression:Some("zip".into()),bit_depth:Some(16),byte_length:Some(128)}],tagged_blocks:vec![PsdTaggedBlock{signature:"8BIM".into(),key:"luni".into(),payload_base64:Some("AQID".into())}],unknown_data:vec![]});let json=serde_json::to_string(&d).unwrap();let decoded:NativeDocumentV3=serde_json::from_str(&json).unwrap();assert_eq!(decoded,d);assert!(decoded.validate().is_ok())}
  #[test]fn rejects_invalid_psd_layer_bounds_and_mask_values(){let mut d=sample();d.layers[0].psd=Some(PsdLayerMetadata{source_bounds:Some(PsdLayerBounds{left:10.0,top:0.0,right:0.0,bottom:10.0}),..PsdLayerMetadata::default()});assert!(d.validate().unwrap_err().contains("Invalid PSD layer bounds"));let mut d=sample();d.layers[0].psd=Some(PsdLayerMetadata{user_mask:Some(PsdMaskMetadata{density:Some(1.5),..PsdMaskMetadata{bounds:None,default_color:0,disabled:false,inverted:false,relative:false,density:None,feather:None,channel_asset_id:None}}),..PsdLayerMetadata::default()});assert!(d.validate().unwrap_err().contains("Invalid PSD mask parameters"))}
  #[test]fn accepts_photoshop_pass_through_blend_mode(){let mut value=serde_json::to_value(sample()).unwrap();value["layers"][0]["blend_mode"]=serde_json::Value::String("pass through".into());let decoded:NativeDocumentV3=serde_json::from_value(value).unwrap();assert_eq!(decoded.layers[0].blend_mode,BlendMode::PassThrough);let encoded=serde_json::to_value(&decoded).unwrap();assert_eq!(encoded["layers"][0]["blend_mode"],"pass_through");assert!(decoded.validate().is_ok())}
+
+ #[test]
+ fn typed_psd_layer_features_round_trip_as_native_editable_data() {
+  let mut d=sample();
+  d.assets.push(NativeAsset{id:"smart-source".into(),mime_type:"application/psd".into(),kind:NativeAssetKind::Other,data:Arc::new(vec![1,2,3]),external_uri:None,content_hash:None});
+  d.layers[0].psd=Some(PsdLayerMetadata{
+   vector_mask_data:Some(PsdVectorMaskMetadata{paths:vec![NativePath{nodes:vec![PathNode{anchor:Point{x:1.0,y:2.0},in_handle:None,out_handle:None,kind:NodeKind::Corner}],segments:vec![PathSegment::Move{to:0}],closed:true,fill_rule:FillRule::Evenodd}],disabled:false,inverted:false,linked:true,density:Some(0.9),feather:Some(0.5)}),
+   effects_data:Some(PsdLayerEffects{enabled:true,effects:vec![PsdLayerEffect{id:"shadow".into(),kind:PsdLayerEffectKind::DropShadow,enabled:true,blend_key:Some("mul ".into()),opacity:0.75,color:Some(ColorValue::Rgb{r:0,g:0,b:0,a:1.0}),angle_degrees:Some(120.0),distance:Some(8.0),size:Some(12.0),spread:Some(0.2),noise:Some(0.0)}]}),
+   smart_object_data:Some(PsdSmartObjectMetadata{kind:PsdSmartObjectKind::Embedded,asset_id:Some("smart-source".into()),source_uri:None,placed_document_id:None,original_width:Some(800),original_height:Some(600),transform:Matrix::default(),replaceable:true}),
+   adjustment_data:Some(PsdAdjustmentData{kind:PsdAdjustmentKind::Curves,enabled:true,values:HashMap::from([("opacity".into(),0.8)]),curves:HashMap::from([("composite".into(),vec![PsdCurvePoint{input:0.0,output:0.0},PsdCurvePoint{input:1.0,output:0.95}])]),mask_asset_id:None}),
+   text_data:Some(PsdTextMetadata{text:"Hello".into(),engine_data:Some("EngineData".into()),runs:vec![PsdTextRun{start:0,end:5,font_family:Some("Arial".into()),font_size:Some(24.0),font_style:Some("Bold".into()),color:None}],paragraph_data:vec![]}),
+   ..PsdLayerMetadata::default()
+  });
+  assert!(d.validate().is_ok());
+  let encoded=serde_json::to_string(&d).unwrap();
+  let decoded:NativeDocumentV3=serde_json::from_str(&encoded).unwrap();
+  assert_eq!(decoded,d);
+ }
+
+ #[test]
+ fn rejects_typed_psd_features_with_dangling_assets_or_invalid_values() {
+  let mut d=sample();
+  d.layers[0].psd=Some(PsdLayerMetadata{smart_object_data:Some(PsdSmartObjectMetadata{kind:PsdSmartObjectKind::Embedded,asset_id:Some("missing".into()),source_uri:None,placed_document_id:None,original_width:Some(10),original_height:Some(10),transform:Matrix::default(),replaceable:true}),..PsdLayerMetadata::default()});
+  assert!(d.validate().unwrap_err().contains("smart object"));
+  let mut d=sample();
+  d.layers[0].psd=Some(PsdLayerMetadata{effects_data:Some(PsdLayerEffects{enabled:true,effects:vec![PsdLayerEffect{id:"fx".into(),kind:PsdLayerEffectKind::Stroke,enabled:true,blend_key:None,opacity:1.5,color:None,angle_degrees:None,distance:None,size:None,spread:None,noise:None}]}),..PsdLayerMetadata::default()});
+  assert!(d.validate().unwrap_err().contains("layer effects"));
+  let mut d=sample();
+  d.layers[0].psd=Some(PsdLayerMetadata{text_data:Some(PsdTextMetadata{text:"abc".into(),engine_data:None,runs:vec![PsdTextRun{start:0,end:4,font_family:None,font_size:None,font_style:None,color:None}],paragraph_data:vec![]}),..PsdLayerMetadata::default()});
+  assert!(d.validate().unwrap_err().contains("text runs"));
+ }
 
 }
