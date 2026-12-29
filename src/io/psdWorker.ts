@@ -5,8 +5,8 @@ export type PsdWorkerDocument = Record<string, any> & {
   __ygsBitmap?: ImageBitmap;
 };
 
-const MAX_PSD_FILE_BYTES = 1024 * 1024 * 1024;
-const PSD_DECODE_MEMORY_LIMIT = 768 * 1024 * 1024;
+export const MAX_PSD_FILE_BYTES = 512 * 1024 * 1024;
+export const PSD_DECODE_MEMORY_LIMIT = 384 * 1024 * 1024;
 
 export async function readPsdInWorker(file: File): Promise<PsdWorkerDocument> {
   if (file.size > MAX_PSD_FILE_BYTES) {
