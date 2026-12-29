@@ -323,7 +323,7 @@ impl NativeDocumentV3 {
     }
     if let Some(effects)=&psd.effects_data {
       let mut effect_ids=HashSet::new();
-      if effects.effects.iter().any(|effect|effect.id.trim().is_empty()||!effect_ids.insert(effect.id.as_str())||!unit(effect.opacity)||[effect.angle_degrees,effect.distance,effect.size,effect.spread,effect.noise].into_iter().flatten().any(|v|!v.is_finite()||v<0.0)||effect.color.as_ref().is_some_and(|color|!valid_color(color))) {
+      if effects.effects.iter().any(|effect|effect.id.trim().is_empty()||!effect_ids.insert(effect.id.as_str())||!unit(effect.opacity)||effect.angle_degrees.is_some_and(|v|!v.is_finite())||[effect.distance,effect.size,effect.spread,effect.noise].into_iter().flatten().any(|v|!v.is_finite()||v<0.0)||effect.color.as_ref().is_some_and(|color|!valid_color(color))) {
         return Err(format!("Invalid PSD layer effects: {}",l.id));
       }
     }
