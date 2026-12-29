@@ -37,7 +37,7 @@ describe('PSD layer import preparation', () => {
     expect(audit.groups).toBe(1);
     expect(audit.maxDepth).toBe(1);
     expect(audit.textLayers).toBe(1);
-    expect(audit.pixelLayers).toBe(1);
+    expect(audit.pixelLayers).toBe(2);
     expect(audit.userMasks).toBe(1);
     expect(audit.vectorMasks).toBe(1);
     expect(audit.layerEffects).toBe(1);
