@@ -18,8 +18,15 @@ function Set-ServiceStatus([string]$Stage, [string]$Message, [string]$ErrorMessa
   [System.IO.File]::WriteAllText($statusFile, $payload, (New-Object System.Text.UTF8Encoding -ArgumentList $false))
   Write-Output $Message
 }
-Start-Transcript -Path $log -Append | Out-Null
+$transcriptStarted = $false
 try {
+  Set-ServiceStatus "bootstrap-start" "$ServiceName 初始化程序已启动，正在准备运行环境..."
+  try {
+    Start-Transcript -Path $log -Append | Out-Null
+    $transcriptStarted = $true
+  } catch {
+    Write-Warning "无法启动 PowerShell transcript：$($_.Exception.Message)"
+  }
   Set-ServiceStatus "starting" "$ServiceName 正在启动..."
   $lockPath = Join-Path $root "python-runtime.lock"
   $lock = $null
@@ -101,5 +108,5 @@ try {
   Write-Error $_
   exit 1
 } finally {
-  Stop-Transcript | Out-Null
+  if ($transcriptStarted) { try { Stop-Transcript | Out-Null } catch {} }
 }
