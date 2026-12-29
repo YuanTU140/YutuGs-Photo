@@ -144,9 +144,11 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
     if (artboard.background !== 'transparent' && !colorValueToV3(artboard.background)) blockers.add(`画板背景颜色尚未映射到 YGS3：${artboard.id}`);
   }
 
-  const supportedBlendModes = new Set(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'difference', 'erase']);
+  const supportedBlendModes = new Set(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'difference', 'erase', 'pass_through']);
   for (const layer of doc.layers) {
-    if (!supportedBlendModes.has(layer.blendMode.toLowerCase())) blockers.add(`图层混合模式尚未映射到 YGS3：${layer.id}`);
+    const mode = layer.blendMode.trim().toLowerCase().replace(/[ -]+/g, '_');
+    const canonicalMode = mode === 'passthrough' ? 'pass_through' : mode;
+    if (!supportedBlendModes.has(canonicalMode)) blockers.add(`图层混合模式尚未映射到 YGS3：${layer.id}`);
   }
 
   for (const object of Object.values(doc.objects)) {
@@ -318,7 +320,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       id: l.id, name: l.name, parent_id: l.parentId, object_ids: [...l.objectIds],
       visible: l.visible, locked: l.locked, opacity: l.opacity,
       fill_opacity: l.fillOpacity ?? null,
-      blend_mode: l.blendMode || 'normal',
+      blend_mode: (() => { const mode = (l.blendMode || 'normal').trim().toLowerCase().replace(/[ -]+/g, '_'); return mode === 'passthrough' ? 'pass_through' : mode; })(),
       kind: l.kind === 'pixel' ? 'raster' : l.kind,
       psd: psdMetadataToV3(l.psd),
     })),
@@ -402,7 +404,7 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     original.locked = layer.locked;
     original.opacity = layer.opacity;
     original.fillOpacity = layer.fill_opacity ?? undefined;
-    original.blendMode = layer.blend_mode;
+    original.blendMode = layer.blend_mode === 'pass_through' ? 'pass through' : layer.blend_mode;
     original.psd = layer.psd ? {
       sourceLayerId: layer.psd.source_layer_id, sectionType: layer.psd.section_type, blendKey: layer.psd.blend_key,
       clipping: layer.psd.clipping, clippingBaseLayerId: layer.psd.clipping_base_layer_id ?? undefined, transparencyProtected: layer.psd.transparency_protected, positionProtected: layer.psd.position_protected,

@@ -60,6 +60,18 @@ describe('YGS3 native document schema compatibility', () => {
     expect(restored.layers[0]).toMatchObject({ name: 'Artwork', visible: false, opacity: 0.65, blendMode: 'multiply', kind: 'group', fillOpacity: 0.75 });
   });
 
+  it('preserves Photoshop Pass Through group blending through YGS3 validation and roundtrip', () => {
+    const document = createDocument('Pass Through group');
+    document.layers[0].kind = 'group';
+    document.layers[0].blendMode = 'pass through';
+    const audit = auditYgs2DocumentForV3Migration(document);
+    expect(audit.blockers.some(item => item.includes('图层混合模式'))).toBe(false);
+    const native = ygs2ToNativeDocumentV3(document);
+    expect(native.layers[0].blend_mode).toBe('pass_through');
+    const restored = nativeDocumentV3ToYgs2(native);
+    expect(restored.layers[0].blendMode).toBe('pass through');
+  });
+
   it('preserves PSD-native layer metadata through the YGS2/YGS3 bridge', () => {
     const document = createDocument('PSD layer metadata');
     document.layers[0].psd = {
