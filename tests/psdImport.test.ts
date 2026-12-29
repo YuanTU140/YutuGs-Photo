@@ -17,6 +17,7 @@ describe('PSD layer import preparation', () => {
   it('distinguishes group, adjustment and pixel layers', () => {
     expect(classifyPsdLayer({ children: [] })).toBe('group');
     expect(classifyPsdLayer({ adjustment: { type: 'levels' } })).toBe('adjustment');
+    expect(classifyPsdLayer({ text: { text: 'editable' } })).toBe('text');
     expect(classifyPsdLayer({ canvas: {} })).toBe('pixel');
   });
 
@@ -36,6 +37,7 @@ describe('PSD layer import preparation', () => {
     expect(audit.groups).toBe(1);
     expect(audit.maxDepth).toBe(1);
     expect(audit.textLayers).toBe(1);
+    expect(audit.pixelLayers).toBe(1);
     expect(audit.userMasks).toBe(1);
     expect(audit.vectorMasks).toBe(1);
     expect(audit.layerEffects).toBe(1);
@@ -43,6 +45,7 @@ describe('PSD layer import preparation', () => {
     expect(audit.smartObjects).toBe(1);
     expect(audit.adjustmentLayers).toBe(1);
     expect(audit.warnings).toHaveLength(7);
+    expect(audit.warnings[0]).toContain('可编辑文字对象');
   });
 
   it('separates document canvas limits from decoded layer raster limits', () => {
