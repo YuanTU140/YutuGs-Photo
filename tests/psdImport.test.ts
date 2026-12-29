@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditPsdLayerTree, classifyPsdLayer, estimatePsdLayerPixels, MAX_PSD_DECODED_PIXELS, normalizePsdOpacity } from '../src/io/psd';
+import { auditPsdLayerTree, classifyPsdLayer, estimatePsdLayerPixels, MAX_PSD_DECODED_PIXELS, MAX_PSD_DOCUMENT_PIXELS, normalizePsdOpacity } from '../src/io/psd';
 import { MAX_PSD_FILE_BYTES, PSD_DECODE_MEMORY_LIMIT } from '../src/io/psdWorker';
 
 describe('PSD layer import preparation', () => {
@@ -45,9 +45,13 @@ describe('PSD layer import preparation', () => {
     expect(audit.warnings).toHaveLength(7);
   });
 
-  it('uses a bounded aggregate decoded-pixel budget to reduce peak memory pressure', () => {
-    expect(MAX_PSD_DECODED_PIXELS).toBe(16_000_000);
-    expect(() => auditPsdLayerTree([{ __ygsBitmap: { width: 8001, height: 8000 } }])).toThrow(/安全上限/);
+  it('separates document canvas limits from decoded layer raster limits', () => {
+    expect(MAX_PSD_DOCUMENT_PIXELS).toBe(100_000_000);
+    expect(MAX_PSD_DECODED_PIXELS).toBe(64_000_000);
+    // A 6000 × 4000 document canvas is valid; it is not itself decoded as a
+    // composite image during the layered import pass.
+    expect(estimatePsdLayerPixels([{ left: 0, top: 0, right: 6000, bottom: 4000 }])).toBe(24_000_000);
+    expect(() => estimatePsdLayerPixels([{ left: 0, top: 0, right: 9000, bottom: 8000 }])).toThrow(/预计图层及蒙版解码总像素/);
   });
 
   it('rejects PSDs whose decoded layer bitmaps exceed the aggregate pixel budget', () => {
@@ -57,19 +61,14 @@ describe('PSD layer import preparation', () => {
     ])).toThrow(/总像素/);
   });
 
-  it('keeps the full import, Base64 asset and renderer working set within a conservative pixel budget', () => {
-    expect(MAX_PSD_DECODED_PIXELS).toBe(16_000_000);
-    expect(() => estimatePsdLayerPixels([{ left: 0, top: 0, right: 5000, bottom: 4000 }])).toThrow(/预计图层及蒙版解码总像素/);
-  });
-
   it('preflights aggregate layer and mask pixels before raster decoding', () => {
     expect(estimatePsdLayerPixels([
       { left: 0, top: 0, right: 1000, bottom: 1000, mask: { left: 0, top: 0, right: 1000, bottom: 1000 } },
       { left: 0, top: 0, right: 2000, bottom: 1000 },
-    ])).toBe(4_000_000); // layer pixels + independent user-mask pixels + second layer pixels
+    ])).toBe(4_000_000);
     expect(() => estimatePsdLayerPixels([
       { left: 0, top: 0, right: 8000, bottom: 8000 },
-      { left: 0, top: 0, right: 8000, bottom: 8000 },
+      { left: 0, top: 0, right: 1000, bottom: 1000 },
     ])).toThrow(/预计图层及蒙版解码总像素/);
   });
 

@@ -45,8 +45,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 export function normalizePsdOpacity(value: unknown): number {
   const numeric = typeof value === 'number' && Number.isFinite(value) ? value : 255;
-  // ag-psd exposes the PSD byte opacity (0..255); tolerate normalized values
-  // from fixtures and future adapters without turning 128 into fully opaque.
   const normalized = numeric > 1 ? numeric / 255 : numeric;
   return Math.max(0, Math.min(1, normalized));
 }
@@ -57,7 +55,14 @@ export function classifyPsdLayer(layer: PsdLayerLike): PsdLayerKind {
   return 'pixel';
 }
 
-export const MAX_PSD_DECODED_PIXELS = 16_000_000;
+/**
+ * Pixel budgets are deliberately separate:
+ * - document canvas pixels are not decoded when skipCompositeImageData is true;
+ * - layer + independent mask pixels determine the decoded raster working set.
+ * The decoder itself has a 512 MiB allocation ceiling.
+ */
+export const MAX_PSD_DOCUMENT_PIXELS = 100_000_000;
+export const MAX_PSD_DECODED_PIXELS = 64_000_000;
 
 /** Estimates raster memory pressure from PSD layer bounds before pixel decoding. */
 export function estimatePsdLayerPixels(layers: readonly PsdLayerLike[], maxDepth = 64): number {
@@ -67,7 +72,7 @@ export function estimatePsdLayerPixels(layers: readonly PsdLayerLike[], maxDepth
     const right = Number(rightValue ?? left), bottom = Number(bottomValue ?? top);
     if (![left, top, right, bottom].every(Number.isFinite)) throw new Error('PSD 图层边界包含无效数值');
     const width = Math.max(0, right - left), height = Math.max(0, bottom - top);
-    if (width > 10000 || height > 10000 || width * height > 100_000_000) {
+    if (width > 10000 || height > 10000 || width * height > MAX_PSD_DOCUMENT_PIXELS) {
       throw new Error('PSD 单个图层边界超过 10000 × 10000 / 1 亿像素安全上限');
     }
     return width * height;
@@ -122,7 +127,7 @@ export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 5
       if (isObject(layer.placedLayer) || isObject(layer.smartObject) || isObject(layer.smartObjectData)) result.smartObjects++;
       const width = Number(layer.right ?? 0) - Number(layer.left ?? 0);
       const height = Number(layer.bottom ?? 0) - Number(layer.top ?? 0);
-      if (!Number.isFinite(width) || !Number.isFinite(height) || width < 0 || height < 0 || width > 10000 || height > 10000 || width * height > 100000000) {
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width < 0 || height < 0 || width > 10000 || height > 10000 || width * height > MAX_PSD_DOCUMENT_PIXELS) {
         throw new Error('PSD 单个图层边界无效或超过 10000 × 10000 / 1 亿像素安全上限');
       }
       if (Array.isArray(layer.children)) visit(layer.children as PsdLayerLike[], depth + 1);
@@ -138,7 +143,6 @@ export function auditPsdLayerTree(layers: readonly PsdLayerLike[], maxLayers = 5
   if (result.smartObjects) result.warnings.push(`${result.smartObjects} 个智能对象尚未转换为可编辑智能对象。`);
   return result;
 }
-
 
 /** Copies Photoshop descriptors into a bounded JSON-safe payload without duplicating pixel buffers. */
 export function serializePsdDescriptor(value: unknown, maxBytes = 2 * 1024 * 1024): Record<string, unknown> | null {

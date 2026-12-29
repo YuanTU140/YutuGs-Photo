@@ -1,6 +1,6 @@
 import { initializeCanvas, readPsd } from 'ag-psd';
 import { preparePsdTransfer } from './psdTransfer';
-import { estimatePsdLayerPixels, MAX_PSD_DECODED_PIXELS } from './psd';
+import { estimatePsdLayerPixels, MAX_PSD_DOCUMENT_PIXELS } from './psd';
 
 type WorkerRequest = { buffer: ArrayBuffer; totalMemoryLimit: number };
 
@@ -13,12 +13,11 @@ initializeCanvas(((width: number, height: number) => {
   return new OffscreenCanvas(width, height);
 }) as unknown as (width: number, height: number) => HTMLCanvasElement);
 
-
 workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
   try {
     const { buffer, totalMemoryLimit } = event.data;
-    // First inspect layer bounds without allocating their pixel buffers. This
-    // rejects oversized documents before the expensive raster decode begins.
+    // Metadata parsing does not allocate layer pixel buffers. The document
+    // canvas is checked separately from the aggregate layer raster budget.
     const metadata = readPsd(buffer, {
       skipThumbnail: true,
       skipLinkedFilesData: true,
@@ -27,8 +26,8 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
       totalMemoryLimit: Math.min(totalMemoryLimit, 128 * 1024 * 1024),
     }) as unknown as Record<string, unknown>;
     const metadataWidth = Number(metadata.width ?? 0), metadataHeight = Number(metadata.height ?? 0);
-    if (metadataWidth > 0 && metadataHeight > 0 && metadataWidth * metadataHeight > MAX_PSD_DECODED_PIXELS) {
-      throw new Error(`PSD 文档画布总像素超过 ${MAX_PSD_DECODED_PIXELS.toLocaleString('zh-CN')} 安全上限；请降低画布尺寸或先在 Photoshop 中拆分文档。为避免软件卡死，本次已在解码前停止导入。`);
+    if (metadataWidth > 0 && metadataHeight > 0 && metadataWidth * metadataHeight > MAX_PSD_DOCUMENT_PIXELS) {
+      throw new Error(`PSD 文档画布总像素超过 ${MAX_PSD_DOCUMENT_PIXELS.toLocaleString('zh-CN')} 安全上限；请降低画布尺寸或先在 Photoshop 中拆分文档。为避免软件卡死，本次已在解码前停止导入。`);
     }
     const metadataLayers = Array.isArray(metadata.children) ? metadata.children as Array<Record<string, unknown>> : [];
     estimatePsdLayerPixels(metadataLayers as any);
@@ -41,9 +40,6 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
       totalMemoryLimit,
     }) as unknown as Record<string, unknown>;
 
-    // Most layered PSDs do not need the merged preview: decoding it creates
-    // another full-size image and raises peak memory substantially.
-    // Preserve preview-only PSD compatibility with a bounded fallback.
     const children = Array.isArray(psd.children) ? psd.children as Array<Record<string, unknown>> : [];
     const containsLayerCanvas = (layers: Array<Record<string, unknown>>): boolean =>
       layers.some(layer => Boolean(layer.canvas) || (Array.isArray(layer.children) && containsLayerCanvas(layer.children as Array<Record<string, unknown>>)));
@@ -73,8 +69,8 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
     }
     if (/exceeded memory limit|预计图层及蒙版解码总像素超过|单个图层边界超过/i.test(message)) {
       try {
-        // If full editable layer decoding exceeds the safety budget, still
-        // allow the user to open the document as a clearly-marked composite.
+        // Keep the fallback for memory-constrained systems, but clearly mark
+        // it so the application never reports it as a layered PSD import.
         const flattened = readPsd(event.data.buffer, {
           skipThumbnail: true,
           skipLinkedFilesData: true,
