@@ -6,7 +6,7 @@ export type PsdWorkerDocument = Record<string, any> & {
 };
 
 export const MAX_PSD_FILE_BYTES = 512 * 1024 * 1024;
-export const PSD_DECODE_MEMORY_LIMIT = 384 * 1024 * 1024;
+export const PSD_DECODE_MEMORY_LIMIT = 512 * 1024 * 1024;
 
 export async function readPsdInWorker(file: File): Promise<PsdWorkerDocument> {
   if (file.size > MAX_PSD_FILE_BYTES) {
@@ -28,7 +28,11 @@ export async function readPsdInWorker(file: File): Promise<PsdWorkerDocument> {
     };
     worker.onmessage = (event: MessageEvent<{ ok: boolean; psd?: PsdWorkerDocument; error?: string }>) => {
       if (!event.data.ok || !event.data.psd) {
-        finish(() => reject(new Error(event.data.error || 'PSD 后台解析失败')));
+        const message = event.data.error || 'PSD 后台解析失败';
+        const friendly = /exceeded memory limit/i.test(message)
+          ? 'PSD 解码所需内存超过 512 MB 安全预算。请在 Photoshop 中合并隐藏/无用图层、降低图像尺寸或拆分文档后重试；软件已阻止继续分配内存。'
+          : message;
+        finish(() => reject(new Error(friendly)));
         return;
       }
       finish(() => resolve(event.data.psd!));
