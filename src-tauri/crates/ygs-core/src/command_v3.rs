@@ -31,6 +31,11 @@ pub enum EditCommandV3 {
     DeleteGuide { guide_id: String },
     ClearGuides,
     SetDocumentUnits { units: String, resolution_dpi: f64 },
+    SetDocumentColorManagement { settings: Option<serde_json::Value> },
+    SetDocumentSetup { settings: Option<serde_json::Value> },
+    SetDocumentPackaging { settings: Option<serde_json::Value> },
+    SetDocumentSpotInks { spot_inks: Vec<serde_json::Value> },
+    SetDocumentAdjustments { adjustments: std::collections::HashMap<String, Vec<serde_json::Value>> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -276,6 +281,48 @@ impl EditorSessionV3 {
                 next.units = units;
                 next.resolution_dpi = resolution_dpi;
             }
+            EditCommandV3::SetDocumentColorManagement { settings } => {
+                if settings.as_ref().is_some_and(|value| !value.is_object()) {
+                    return Err(EditErrorV3("色彩管理配置必须是 JSON 对象或空值".into()));
+                }
+                next.color_management = settings;
+            }
+            EditCommandV3::SetDocumentSetup { settings } => {
+                if settings.as_ref().is_some_and(|value| !value.is_object()) {
+                    return Err(EditErrorV3("文档设置必须是 JSON 对象或空值".into()));
+                }
+                next.document_setup = settings;
+            }
+            EditCommandV3::SetDocumentPackaging { settings } => {
+                if settings.as_ref().is_some_and(|value| !value.is_object()) {
+                    return Err(EditErrorV3("包装设置必须是 JSON 对象或空值".into()));
+                }
+                next.packaging = settings;
+            }
+            EditCommandV3::SetDocumentSpotInks { spot_inks } => {
+                let mut ids = std::collections::HashSet::new();
+                for ink in &spot_inks {
+                    let Some(object) = ink.as_object() else {
+                        return Err(EditErrorV3("专色条目必须是 JSON 对象".into()));
+                    };
+                    let id = object.get("id").and_then(serde_json::Value::as_str).unwrap_or("");
+                    let name = object.get("name").and_then(serde_json::Value::as_str).unwrap_or("");
+                    let kind = object.get("kind").and_then(serde_json::Value::as_str).unwrap_or("");
+                    if id.trim().is_empty() || name.trim().is_empty() || !ids.insert(id.to_owned())
+                        || !matches!(kind, "spot" | "process") || !object.get("color").is_some_and(serde_json::Value::is_object) {
+                        return Err(EditErrorV3(format!("专色条目无效或 ID 重复：{id}")));
+                    }
+                }
+                next.spot_inks = spot_inks;
+            }
+            EditCommandV3::SetDocumentAdjustments { adjustments } => {
+                for (owner, entries) in &adjustments {
+                    if owner.trim().is_empty() || entries.iter().any(|entry| !entry.is_object()) {
+                        return Err(EditErrorV3("调整层配置必须使用非空所有者 ID 和 JSON 对象条目".into()));
+                    }
+                }
+                next.adjustments = adjustments;
+            }
         }
 
         next.validate().map_err(EditErrorV3)?;
@@ -493,6 +540,65 @@ mod tests {
         assert!(session.undo().unwrap());
         assert_eq!(session.document().units, "px");
         assert_eq!(session.document().resolution_dpi, 300.0);
+    }
+
+    #[test]
+    fn native_document_metadata_commands_are_atomic_undoable_and_redoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let color = serde_json::json!({
+            "workingRgbProfile": "sRGB IEC61966-2.1",
+            "outputCmykProfile": null,
+            "renderingIntent": "relative-colorimetric",
+            "blackPointCompensation": true,
+            "totalInkLimit": 300
+        });
+        let setup = serde_json::json!({"bitDepth": 16, "orientation": "landscape"});
+        let packaging = serde_json::json!({"bagType": "stand-up", "widthCm": 20.0});
+        let spot = serde_json::json!([{"id":"spot-red","name":"Brand Red","kind":"spot","color":{"space":"rgb","r":220,"g":20,"b":40,"a":1.0}}]);
+        let adjustments = std::collections::HashMap::from([
+            ("layer-a".to_string(), vec![serde_json::json!({"id":"adjust-1","kind":"curves","enabled":true})])
+        ]);
+
+        session.apply(EditCommandV3::SetDocumentColorManagement { settings: Some(color.clone()) }).unwrap();
+        session.apply(EditCommandV3::SetDocumentSetup { settings: Some(setup.clone()) }).unwrap();
+        session.apply(EditCommandV3::SetDocumentPackaging { settings: Some(packaging.clone()) }).unwrap();
+        session.apply(EditCommandV3::SetDocumentSpotInks { spot_inks: spot.as_array().unwrap().clone() }).unwrap();
+        session.apply(EditCommandV3::SetDocumentAdjustments { adjustments: adjustments.clone() }).unwrap();
+
+        assert_eq!(session.document().color_management, Some(color.clone()));
+        assert_eq!(session.document().document_setup, Some(setup.clone()));
+        assert_eq!(session.document().packaging, Some(packaging.clone()));
+        assert_eq!(session.document().spot_inks, spot.as_array().unwrap().clone());
+        assert_eq!(session.document().adjustments, adjustments);
+
+        for _ in 0..5 { assert!(session.undo().unwrap()); }
+        assert!(session.document().color_management.is_none());
+        assert!(session.document().document_setup.is_none());
+        assert!(session.document().packaging.is_none());
+        assert!(session.document().spot_inks.is_empty());
+        assert!(session.document().adjustments.is_empty());
+
+        for _ in 0..5 { assert!(session.redo().unwrap()); }
+        assert_eq!(session.document().color_management, Some(color));
+        assert_eq!(session.document().document_setup, Some(setup));
+        assert_eq!(session.document().packaging, Some(packaging));
+        assert_eq!(session.document().spot_inks, spot.as_array().unwrap().clone());
+        assert_eq!(session.document().adjustments, adjustments);
+    }
+
+    #[test]
+    fn invalid_document_metadata_commands_do_not_change_document_or_history() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let before = session.document().clone();
+        assert!(session.apply(EditCommandV3::SetDocumentColorManagement {
+            settings: Some(serde_json::json!(["not", "an", "object"]))
+        }).is_err());
+        assert!(session.apply(EditCommandV3::SetDocumentSpotInks {
+            spot_inks: vec![serde_json::json!({"id":"same","name":"One","kind":"spot","color":{}}),
+                            serde_json::json!({"id":"same","name":"Two","kind":"spot","color":{}})]
+        }).is_err());
+        assert_eq!(session.document(), &before);
+        assert!(!session.can_undo());
     }
 
     #[test]
