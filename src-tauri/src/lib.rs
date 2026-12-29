@@ -446,6 +446,10 @@ fn redo_native_document_v3_session(state: tauri::State<'_, ygs_core::NativeSessi
     state.redo(&session_id).map_err(|error| error.to_string())
 }
 #[tauri::command]
+fn mark_native_document_v3_session_saved(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
+    state.mark_saved(&session_id).map_err(|error| error.to_string())
+}
+#[tauri::command]
 fn snapshot_native_document_v3_session(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
     state.snapshot(&session_id).map_err(|error| error.to_string())
 }
@@ -492,6 +496,7 @@ pub fn run() {
             undo_native_document_v3_session,
             redo_native_document_v3_session,
             snapshot_native_document_v3_session,
+            mark_native_document_v3_session_saved,
             replace_native_document_v3_session_document,
             close_native_document_v3_session,
             import_svg_to_native_document_v3

@@ -11,6 +11,8 @@ pub struct NativeSessionSnapshotV3 {
     pub document: NativeDocumentV3,
     pub can_undo: bool,
     pub can_redo: bool,
+    pub revision: u64,
+    pub is_dirty: bool,
 }
 
 /// Process-wide registry. Each document tab receives a unique session ID;
@@ -39,6 +41,8 @@ impl NativeSessionRegistryV3 {
             document: session.document().clone(),
             can_undo: session.can_undo(),
             can_redo: session.can_redo(),
+            revision: session.revision(),
+            is_dirty: session.is_dirty(),
         }
     }
 
@@ -75,6 +79,14 @@ impl NativeSessionRegistryV3 {
         let session = sessions.get_mut(session_id)
             .ok_or_else(|| EditErrorV3(format!("YGS3 会话不存在：{session_id}")))?;
         session.redo()?;
+        Ok(Self::snapshot_of(session_id, session))
+    }
+
+    pub fn mark_saved(&self, session_id: &str) -> Result<NativeSessionSnapshotV3, EditErrorV3> {
+        let mut sessions = self.lock()?;
+        let session = sessions.get_mut(session_id)
+            .ok_or_else(|| EditErrorV3(format!("YGS3 会话不存在：{session_id}")))?;
+        session.mark_saved();
         Ok(Self::snapshot_of(session_id, session))
     }
 

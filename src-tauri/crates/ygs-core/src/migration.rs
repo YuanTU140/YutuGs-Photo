@@ -5,6 +5,7 @@ use crate::{
     NativeObjectKind, Stroke, Transform, BlendMode, Fill, ColorValue, NativeLayerKind,
 };
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MigrationWarning {
@@ -26,7 +27,7 @@ pub fn migrate_legacy_document(source: &Document) -> Result<MigrationResult, Str
         id: asset.id.clone(),
         mime_type: asset.mime_type.clone(),
         kind: NativeAssetKind::Image,
-        data: asset.data.clone(),
+        data: Arc::new(asset.data.clone()),
         external_uri: None,
         content_hash: None,
     }).collect();
@@ -175,7 +176,7 @@ mod tests {
     #[test]
     fn migrates_embedded_asset_bytes() {
         let result = migrate_legacy_document(&legacy()).unwrap();
-        assert_eq!(result.document.assets[0].data, vec![1,2,3]);
+        assert_eq!(result.document.assets[0].data.as_slice(), &[1,2,3]);
     }
 
     #[test]

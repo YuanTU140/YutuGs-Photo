@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub struct Point { pub x:f64, pub y:f64 }
@@ -118,7 +119,7 @@ pub struct NativeArtboard { pub id:String,pub name:String,pub x:f64,pub y:f64,pu
 #[serde(rename_all="snake_case")]
 pub enum NativeAssetKind { Image, EmbeddedFont, Pattern, Symbol, IccProfile, Other }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct NativeAsset { pub id:String,pub mime_type:String,pub kind:NativeAssetKind,#[serde(default)] pub data:Vec<u8>,#[serde(default)] pub external_uri:Option<String>,#[serde(default)] pub content_hash:Option<String> }
+pub struct NativeAsset { pub id:String,pub mime_type:String,pub kind:NativeAssetKind,#[serde(default)] pub data:Arc<Vec<u8>>,#[serde(default)] pub external_uri:Option<String>,#[serde(default)] pub content_hash:Option<String> }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NativeGuide {
  pub id:String,

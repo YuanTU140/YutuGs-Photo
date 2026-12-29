@@ -41,32 +41,49 @@ impl fmt::Display for EditErrorV3 {
 }
 impl std::error::Error for EditErrorV3 {}
 
-/// Rust-owned YGS3 editing session. Every command is applied to a candidate
-/// document and validated before it becomes visible to the caller. Snapshot
-/// history is intentionally conservative until command-delta history is added.
+/// A history entry stores a document version token. Native image payloads are
+/// shared through Arc, so retaining history does not duplicate their byte buffers.
+struct DocumentHistoryEntry {
+    document: NativeDocumentV3,
+    revision: u64,
+}
+
+/// Rust-owned YGS3 editing session. Commands are validated before commit.
+/// Revision tokens let undo/redo return exactly to a saved checkpoint.
 pub struct EditorSessionV3 {
     document: NativeDocumentV3,
-    undo: Vec<NativeDocumentV3>,
-    redo: Vec<NativeDocumentV3>,
+    undo: Vec<DocumentHistoryEntry>,
+    redo: Vec<DocumentHistoryEntry>,
+    revision: u64,
+    next_revision: u64,
+    saved_revision: u64,
 }
 
 impl EditorSessionV3 {
     pub fn new(document: NativeDocumentV3) -> Result<Self, EditErrorV3> {
         document.validate().map_err(EditErrorV3)?;
-        Ok(Self { document, undo: Vec::new(), redo: Vec::new() })
+        Ok(Self {
+            document, undo: Vec::new(), redo: Vec::new(),
+            revision: 0, next_revision: 1, saved_revision: 0,
+        })
     }
 
     pub fn document(&self) -> &NativeDocumentV3 { &self.document }
     pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
     pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
+    pub fn revision(&self) -> u64 { self.revision }
+    pub fn is_dirty(&self) -> bool { self.revision != self.saved_revision }
+    pub fn mark_saved(&mut self) { self.saved_revision = self.revision; }
 
-    /// Replace the document loaded into this session and reset history.
-    /// Validation happens before mutating the live session.
+    /// Replace the loaded document and reset the history/save checkpoint.
     pub fn replace_document(&mut self, document: NativeDocumentV3) -> Result<(), EditErrorV3> {
         document.validate().map_err(EditErrorV3)?;
         self.document = document;
         self.undo.clear();
         self.redo.clear();
+        self.revision = 0;
+        self.next_revision = 1;
+        self.saved_revision = 0;
         Ok(())
     }
 
@@ -262,21 +279,25 @@ impl EditorSessionV3 {
         }
 
         next.validate().map_err(EditErrorV3)?;
-        self.undo.push(std::mem::replace(&mut self.document, next));
+        self.undo.push(DocumentHistoryEntry { document: std::mem::replace(&mut self.document, next), revision: self.revision });
+        self.revision = self.next_revision;
+        self.next_revision = self.next_revision.checked_add(1).ok_or_else(|| EditErrorV3("文档版本号溢出".into()))?;
         self.redo.clear();
         Ok(())
     }
 
     pub fn undo(&mut self) -> Result<bool, EditErrorV3> {
         if let Some(previous) = self.undo.pop() {
-            self.redo.push(std::mem::replace(&mut self.document, previous));
+            self.redo.push(DocumentHistoryEntry { document: std::mem::replace(&mut self.document, previous.document), revision: self.revision });
+            self.revision = previous.revision;
             Ok(true)
         } else { Ok(false) }
     }
 
     pub fn redo(&mut self) -> Result<bool, EditErrorV3> {
         if let Some(next) = self.redo.pop() {
-            self.undo.push(std::mem::replace(&mut self.document, next));
+            self.undo.push(DocumentHistoryEntry { document: std::mem::replace(&mut self.document, next.document), revision: self.revision });
+            self.revision = next.revision;
             Ok(true)
         } else { Ok(false) }
     }
@@ -310,6 +331,45 @@ mod tests {
             ],
             objects: vec![object], assets: vec![], guides: vec![], source_payloads: Default::default(),
         }
+    }
+
+
+    #[test]
+    fn save_checkpoint_tracks_undo_and_redo_state() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        assert!(!session.is_dirty());
+        session.apply(EditCommandV3::RenameObject { object_id: "shape".into(), name: "Saved".into() }).unwrap();
+        assert!(session.is_dirty());
+        session.mark_saved();
+        assert!(!session.is_dirty());
+        session.apply(EditCommandV3::RenameObject { object_id: "shape".into(), name: "Later".into() }).unwrap();
+        assert!(session.is_dirty());
+        assert!(session.undo().unwrap());
+        assert!(!session.is_dirty(), "undo to the saved revision must clear dirty state");
+        assert!(session.redo().unwrap());
+        assert!(session.is_dirty());
+        assert!(session.undo().unwrap());
+        assert!(!session.is_dirty());
+    }
+
+    #[test]
+    fn document_history_shares_large_asset_buffers() {
+        use std::sync::Arc;
+        let mut document = sample();
+        document.assets.push(crate::NativeAsset {
+            id: "shared-image".into(),
+            mime_type: "image/png".into(),
+            kind: crate::NativeAssetKind::Image,
+            data: Arc::new(vec![7; 1024]),
+            external_uri: None,
+            content_hash: None,
+        });
+        let original_bytes = Arc::clone(&document.assets[0].data);
+        let mut session = EditorSessionV3::new(document).unwrap();
+        session.apply(EditCommandV3::RenameObject { object_id: "shape".into(), name: "Updated".into() }).unwrap();
+        assert!(Arc::ptr_eq(&original_bytes, &session.document().assets[0].data));
+        assert!(session.undo().unwrap());
+        assert!(Arc::ptr_eq(&original_bytes, &session.document().assets[0].data));
     }
 
     #[test]
