@@ -16,7 +16,7 @@ pub use document_v3::{
     NativeDocumentV3, NativeArtboard, NativeLayer, NativeLayerKind, NativeObject, NativeObjectKind,
     NativePath, PathNode, PathSegment, Point, Matrix, Fill, Stroke, Gradient,
     GradientStop, Color, ColorValue, GroupData, ClipPath, Mask, NativeAsset,
-    NativeAssetKind, NativeGuide, NativeSourceFileV3, TextData, Transform, BlendMode, FillRule, NodeKind, PsdLayerMetadata, PsdLayerBounds, PsdMaskMetadata, PsdChannelMetadata, PsdTaggedBlock,
+    NativeAssetKind, NativeGuide, NativeSourceFileV3, TextData, Transform, BlendMode, FillRule, NodeKind, PsdLayerMetadata, PsdLayerBounds, PsdMaskMetadata, PsdChannelMetadata, PsdTaggedBlock, PsdVectorMaskMetadata, PsdLayerEffectKind, PsdLayerEffect, PsdLayerEffects, PsdSmartObjectKind, PsdSmartObjectMetadata, PsdAdjustmentKind, PsdCurvePoint, PsdAdjustmentData, PsdTextRun, PsdTextMetadata,
 };
 
 pub use migration::{migrate_legacy_document, MigrationResult, MigrationWarning};
