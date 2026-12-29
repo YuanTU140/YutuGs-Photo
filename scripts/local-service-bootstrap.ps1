@@ -50,6 +50,10 @@ try {
     }
   } finally { $lock.Dispose() }
 
+  Set-ServiceStatus "python-verify" "正在验证独立 Python 运行环境..."
+  & $python --version
+  if ($LASTEXITCODE -ne 0) { throw "独立 Python 运行环境验证失败。" }
+
   Set-ServiceStatus "copy-service" "正在准备 $ServiceName 服务文件..."
   Get-ChildItem -LiteralPath $ServiceSource -Force | Where-Object { $_.Name -notin @(".venv","models","weights","__pycache__","config.json") } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $serviceRoot -Recurse -Force
