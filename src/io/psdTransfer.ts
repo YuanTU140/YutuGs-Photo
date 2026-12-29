@@ -24,7 +24,7 @@ export function preparePsdTransfer(root: Record<string, unknown>): Transferable[
 
     if (visited.has(value)) return;
     visited.add(value);
-    if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer || value instanceof ImageBitmap) return;
+    if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer || (typeof ImageBitmap !== 'undefined' && value instanceof ImageBitmap)) return;
 
     if (Array.isArray(value)) {
       for (let index = 0; index < value.length; index++) visit(value[index], value as unknown as Record<string, unknown>, String(index));
