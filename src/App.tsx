@@ -758,7 +758,7 @@ ${error instanceof Error ? error.message : String(error)}`);
           if(!maskContext)throw new Error(`PSD 图层“${layer.name}”的蒙版像素无法读取`);
           const maskPixels=maskContext.getImageData(0,0,maskCanvas.width,maskCanvas.height);
           const maskInfo=(source.mask??source.realMask) as any;
-          const density=Number.isFinite(maskInfo?.density)?Math.max(0,Math.min(1,Number(maskInfo.density)/255)):1;
+          const rawDensity=maskInfo?.userMaskDensity??maskInfo?.density;const density=Number.isFinite(rawDensity)?Math.max(0,Math.min(1,Number(rawDensity)/255)):1;
           for(let p=0;p<maskPixels.data.length;p+=4){
             const luminance=Math.round(maskPixels.data[p]*0.2126+maskPixels.data[p+1]*0.7152+maskPixels.data[p+2]*0.0722);
             const normalized=maskInfo?.invert||maskInfo?.inverted?255-luminance:luminance;
