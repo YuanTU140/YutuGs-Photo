@@ -755,10 +755,12 @@ ${error instanceof Error ? error.message : String(error)}`);
     next.metadata.modifiedAt=new Date().toISOString();
     setHistory({type:'replace',document:next});setActiveArtboardId(board.id);setSelection(emptySelection());
     const warnings=[...audit.warnings];
-    if(!sourceDataUrl)warnings.push('原始 PSD 大于 16 MB：为避免将整份 PSD 再复制为 Base64 导致内存暴涨，本次仅导入可编辑图层，不在 YGS 文档内嵌入原始 PSD 文件。请保留原始 PSD 备份。');
+    const flattenedFallback=Boolean((psd as any).__ygsFlattenedFallback);
+    if(flattenedFallback)warnings.unshift('内存安全保护：该 PSD 的完整分层像素解码超过当前安全预算，本次已回退为合并预览单图层打开；原 PSD 图层未导入，不能将本次结果视为分层可编辑导入。请保留原始 PSD 文件。');
+    if(!sourceDataUrl)warnings.push('原始 PSD 大于 16 MB：为避免将整份 PSD 再复制为 Base64 导致内存暴涨，本次不在 YGS 文档内嵌入原始 PSD 文件。请保留原始 PSD 备份。');
     if(Number((psd as any).bitsPerChannel??8)>8)warnings.push('该 PSD 为高于 8 位/通道的文件；当前画布导入路径使用浏览器 RGBA 画布，像素精度会降为 8 位/通道。');
     if(!sourceLayers.length&&!psd.__ygsBitmap)warnings.push('该 PSD 未提供可读取的图层或合并预览，已创建空白文档；请勿将其视为成功导入。');
-    const summary=`PSD 图层导入完成：${audit.total} 层，其中图层组 ${audit.groups} 个、像素图层 ${audit.pixelLayers} 个、调整图层 ${audit.adjustmentLayers} 个。${sourceDataUrl?'原始 PSD 已嵌入 YGS 文档。':'原始 PSD 未嵌入 YGS 文档。'}`;
+    const summary=flattenedFallback?'PSD 合并预览已打开：本次使用单张合并图像，没有导入原始分层结构。':`PSD 图层导入完成：${audit.total} 层，其中图层组 ${audit.groups} 个、像素图层 ${audit.pixelLayers} 个、调整图层 ${audit.adjustmentLayers} 个。${sourceDataUrl?'原始 PSD 已嵌入 YGS 文档。':'原始 PSD 未嵌入 YGS 文档。'}`;
     window.alert([summary,...warnings].join('\\n'));
     } finally {
       if (decodedPsd) releasePsdBitmaps(decodedPsd);
