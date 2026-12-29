@@ -300,7 +300,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
     return { ...base, geometry: { kind: 'text', data: { text: g.text, font_family: g.fontFamily, font_size: g.fontSize, x: g.x, y: g.y, font_weight: g.fontWeight ?? 'normal', font_style: g.fontStyle ?? 'normal', letter_spacing: g.letterSpacing ?? 0, line_height: 0, text_path_id: null, outlined: false } } };
   });
 
-  const assets = Object.values(doc.assets).map(asset => {
+  const assets: NativeDocumentV3Json['assets'] = Object.values(doc.assets).map(asset => {
     let data: number[] = [];
     if (asset.dataUrl) {
       const separator = asset.dataUrl.indexOf(',');
@@ -350,7 +350,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       if (!color) throw new Error(`专色包含无法映射的颜色：${ink.id}`);
       return { id: ink.id, name: ink.name, color, kind: ink.kind };
     }),
-    adjustments: Object.fromEntries(Object.entries(doc.adjustments).map(([key, values]) => [key, values.map(value => ({ ...value, parameters: { ...value.parameters } }))])),
+    adjustments: Object.fromEntries(Object.entries(doc.adjustments ?? {}).map(([key, values]) => [key, values.map(value => ({ ...value, parameters: { ...value.parameters } }))])),
     source_files: (doc.sourceFiles ?? []).map(file => {
       const assetId = `source-file:${file.id}`;
       if (assets.some(asset => asset.id === assetId)) throw new Error(`源文件资源 ID 冲突：${file.id}`);
@@ -375,11 +375,12 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
   restored.colorManagement = native.color_management ? { ...native.color_management, outputCmykProfile: native.color_management.outputCmykProfile ? { ...native.color_management.outputCmykProfile } : null } : undefined;
   restored.documentSetup = native.document_setup ? { ...native.document_setup, bleedMm: { ...native.document_setup.bleedMm } } : undefined;
   restored.packaging = native.packaging ? { ...native.packaging } : undefined;
-  restored.spotInks = native.spot_inks.map(ink => ({ id: ink.id, name: ink.name, kind: ink.kind, color: v3ColorToCss({ type: 'solid', color: ink.color }) ?? '#000000' }));
-  restored.adjustments = Object.fromEntries(Object.entries(native.adjustments).map(([key, values]) => [key, values.map(value => ({ ...value, parameters: { ...value.parameters } }))]));
-  restored.sourceFiles = native.source_files.map(file => {
+  restored.spotInks = (native.spot_inks ?? []).map(ink => ({ id: ink.id, name: ink.name, kind: ink.kind, color: v3ColorToCss({ type: 'solid', color: ink.color }) ?? '#000000' }));
+  restored.adjustments = Object.fromEntries(Object.entries(native.adjustments ?? {}).map(([key, values]) => [key, values.map(value => ({ ...value, parameters: { ...value.parameters } }))]));
+  restored.sourceFiles = (native.source_files ?? []).map(file => {
     const asset = native.assets.find(item => item.id === file.asset_id);
     if (!asset) throw new Error(`YGS3 源文件资源缺失：${file.id}`);
+    if (asset.external_uri && asset.data.length === 0) throw new Error(`YGS3 源文件尚在外部存储，当前兼容画布无法无损读取：${file.id}`);
     return { id: file.id, name: file.name, mimeType: file.mime_type, byteLength: file.byte_length, dataUrl: encodeDataUrlBytes(file.mime_type, asset.data) };
   });
 
