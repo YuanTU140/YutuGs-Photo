@@ -55,3 +55,19 @@ export function bitmapToCanvas(bitmap: ImageBitmap): HTMLCanvasElement {
   bitmap.close();
   return canvas;
 }
+
+
+/** Releases any decoded layer bitmaps that were not consumed by the importer. */
+export function releasePsdBitmaps(document: PsdWorkerDocument): void {
+  const release = (owner: Record<string, any>): void => {
+    const bitmap = owner.__ygsBitmap;
+    if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+    delete owner.__ygsBitmap;
+    if (Array.isArray(owner.children)) {
+      for (const child of owner.children) {
+        if (child && typeof child === 'object') release(child as Record<string, any>);
+      }
+    }
+  };
+  release(document);
+}
