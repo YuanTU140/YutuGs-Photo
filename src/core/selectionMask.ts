@@ -1,4 +1,5 @@
 import type { RasterObject } from './model';
+import { applyProjective } from './projective';
 
 export type PixelSelection = {
   shape: 'rect' | 'ellipse';
@@ -23,14 +24,27 @@ export function rasterizeSelectionMask(width: number, height: number, object: Ra
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const localX = object.x + (x + 0.5) / width * object.width;
     const localY = object.y + (y + 0.5) / height * object.height;
-    const docX = a * localX + c * localY + e;
-    const docY = b * localX + d * localY + f;
+    const affine = { x: a * localX + c * localY + e, y: b * localX + d * localY + f };
+    const documentPoint = object.projectiveTransform ? applyProjective(affine, object.projectiveTransform) : affine;
+    const docX = documentPoint.x;
+    const docY = documentPoint.y;
     const inside = selection.shape === 'rect'
       ? docX >= minX && docX <= maxX && docY >= minY && docY <= maxY
       : ((docX - cx) / rx) ** 2 + ((docY - cy) / ry) ** 2 <= 1;
     if (inside) mask[y * width + x] = 255;
   }
   return mask;
+}
+
+/** Removes the selected portion of each pixel by attenuating alpha; unselected pixels are copied unchanged. */
+export function eraseRgbaWithSelectionMask(original: Uint8ClampedArray, mask: Uint8Array): Uint8ClampedArray {
+  if (original.length !== mask.length * 4) throw new Error('Selection mask and pixel buffers have incompatible lengths');
+  const output = new Uint8ClampedArray(original);
+  for (let pixel = 0; pixel < mask.length; pixel++) {
+    const alphaOffset = pixel * 4 + 3;
+    output[alphaOffset] = Math.round(original[alphaOffset] * (255 - mask[pixel]) / 255);
+  }
+  return output;
 }
 
 function boxBlur(input: Float32Array, width: number, height: number, radius: number): Float32Array {
