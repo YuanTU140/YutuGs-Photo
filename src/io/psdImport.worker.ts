@@ -27,8 +27,10 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
     // Most layered PSDs do not need the merged preview: decoding it creates
     // another full-size image and raises peak memory substantially.
     // Preserve preview-only PSD compatibility with a bounded fallback.
-    const children = Array.isArray(psd.children) ? psd.children : [];
-    const hasLayerPixels = children.length > 0;
+    const children = Array.isArray(psd.children) ? psd.children as Array<Record<string, unknown>> : [];
+    const containsLayerCanvas = (layers: Array<Record<string, unknown>>): boolean =>
+      layers.some(layer => Boolean(layer.canvas) || (Array.isArray(layer.children) && containsLayerCanvas(layer.children as Array<Record<string, unknown>>)));
+    const hasLayerPixels = containsLayerCanvas(children);
     if (!hasLayerPixels && !psd.canvas) {
       const previewOnly = readPsd(buffer, {
         skipThumbnail: true,
