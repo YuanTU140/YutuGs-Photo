@@ -649,6 +649,25 @@ mod tests {
         let metadata = crate::PsdLayerMetadata {
             source_layer_id: Some(7), section_type: Some("pixel".into()), blend_key: Some("mul ".into()),
             clipping: true, transparency_protected: false, position_protected: true, composite_protected: false,
+            vector_mask_data: Some(crate::PsdVectorMaskMetadata {
+                paths: vec![crate::NativePath {
+                    nodes: vec![crate::PathNode { anchor: crate::Point { x: 2.0, y: 3.0 }, in_handle: None, out_handle: None, kind: crate::NodeKind::Corner }],
+                    segments: vec![crate::PathSegment::Move { to: 0 }], closed: true, fill_rule: crate::FillRule::Nonzero,
+                }],
+                disabled: false, inverted: false, linked: true, density: Some(1.0), feather: Some(0.0),
+            }),
+            effects_data: Some(crate::PsdLayerEffects {
+                enabled: true,
+                effects: vec![crate::PsdLayerEffect {
+                    id: "shadow".into(), kind: crate::PsdLayerEffectKind::DropShadow, enabled: true,
+                    blend_key: Some("mul ".into()), opacity: 0.8, color: None,
+                    angle_degrees: Some(-45.0), distance: Some(4.0), size: Some(8.0), spread: Some(0.0), noise: Some(0.0),
+                }],
+            }),
+            adjustment_data: Some(crate::PsdAdjustmentData {
+                kind: crate::PsdAdjustmentKind::Curves, enabled: true,
+                values: std::collections::HashMap::new(), curves: std::collections::HashMap::new(), mask_asset_id: None,
+            }),
             ..crate::PsdLayerMetadata::default()
         };
         session.apply(EditCommandV3::SetLayerPsdMetadata { layer_id: "layer-a".into(), metadata: Some(metadata.clone()) }).unwrap();
