@@ -13,6 +13,15 @@ describe('editable warp and content-aware engines',()=>{
   expect(removeWarpMeshSplit(splitWarpMesh(mesh,'horizontal'),'horizontal',1).rows).toBe(2);
   expect(removeWarpMeshSplit(splitWarpMesh(mesh,'vertical'),'vertical',1).columns).toBe(2);
  });
+ it('preserves non-uniform source spacing across repeated mesh splits and removal',()=>{
+  let mesh=createWarpMesh({x:0,y:0,width:100,height:80});
+  mesh=splitWarpMesh(mesh,'horizontal');
+  mesh=splitWarpMesh(mesh,'horizontal');
+  expect(mesh.rowPositions).toEqual([0,0.25,0.5,1]);
+  expect(mapPointThroughWarpMesh({x:23,y:41},mesh)).toEqual({x:23,y:41});
+  const reduced=removeWarpMeshSplit(mesh,'horizontal',1);
+  expect(mapPointThroughWarpMesh({x:23,y:41},reduced)).toEqual({x:23,y:41});
+ });
  it('maps vector path anchors and bezier handles through a moved mesh node',()=>{
   const mesh=moveWarpMeshPoint(splitWarpMesh(createWarpMesh({x:0,y:0,width:10,height:10}),'horizontal'),1,0,{x:-2,y:5});
   const warped=warpVectorPath(path,mesh);
