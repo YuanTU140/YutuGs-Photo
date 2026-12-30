@@ -131,7 +131,28 @@ function validateRgba(image:RgbaImage){if(!Number.isInteger(image.width)||!Numbe
 function luminance(data:Uint8ClampedArray,index:number){const alpha=data[index+3]/255;return (0.299*data[index]+0.587*data[index+1]+0.114*data[index+2])*alpha+255*(1-alpha);}
 function energyAt(image:RgbaImage,x:number,y:number){const l=(xx:number,yy:number)=>luminance(image.data,(Math.max(0,Math.min(image.height-1,yy))*image.width+Math.max(0,Math.min(image.width-1,xx)))*4);return Math.abs(l(x+1,y)-l(x-1,y))+Math.abs(l(x,y+1)-l(x,y-1));}
 export function findLowestEnergyVerticalSeam(image:RgbaImage):number[]{
-  validateRgba(image);const {width,height}=image,previous=new Float64Array(width),current=new Float64Array(width),back=new Int32Array(width*height);
+  validateRgba(image);
+  const {width,height}=image;
+  const scale=Math.min(1,384/Math.max(width,height));
+  if(scale<1){
+    const smallWidth=Math.max(1,Math.round(width*scale)),smallHeight=Math.max(1,Math.round(height*scale));
+    const smallData=new Uint8ClampedArray(smallWidth*smallHeight*4);
+    for(let y=0;y<smallHeight;y++)for(let x=0;x<smallWidth;x++){
+      const sx=Math.min(width-1,Math.floor((x+0.5)*width/smallWidth)),sy=Math.min(height-1,Math.floor((y+0.5)*height/smallHeight));
+      const from=(sy*width+sx)*4,to=(y*smallWidth+x)*4;smallData.set(image.data.subarray(from,from+4),to);
+    }
+    const coarse=findLowestEnergyVerticalSeam({width:smallWidth,height:smallHeight,data:smallData});
+    const seam:number[]=new Array(height);let previousX=0;
+    for(let y=0;y<height;y++){
+      const sampleY=height<=1?0:y*(smallHeight-1)/(height-1),lo=Math.floor(sampleY),hi=Math.min(smallHeight-1,lo+1),t=sampleY-lo;
+      const coarseX=coarse[lo]*(1-t)+coarse[hi]*t;
+      const mapped=Math.round(coarseX*(width-1)/Math.max(1,smallWidth-1));
+      const x=y===0?mapped:Math.max(previousX-1,Math.min(previousX+1,mapped));
+      seam[y]=Math.max(0,Math.min(width-1,x));previousX=seam[y];
+    }
+    return seam;
+  }
+  const previous=new Float64Array(width),current=new Float64Array(width),back=new Int32Array(width*height);
   for(let x=0;x<width;x++)previous[x]=energyAt(image,x,0);
   for(let y=1;y<height;y++){for(let x=0;x<width;x++){let best=x,cost=previous[x];if(x>0&&previous[x-1]<cost){best=x-1;cost=previous[x-1];}if(x+1<width&&previous[x+1]<cost){best=x+1;cost=previous[x+1];}current[x]=cost+energyAt(image,x,y);back[y*width+x]=best;}previous.set(current);}
   let x=0;for(let i=1;i<width;i++)if(previous[i]<previous[x])x=i;
@@ -151,7 +172,7 @@ function insertVerticalSeam(image:RgbaImage,seam:number[]):RgbaImage{
 }
 function resizeWidth(image:RgbaImage,target:number):RgbaImage{let result=image;while(result.width!==target){const seam=findLowestEnergyVerticalSeam(result);result=target<result.width?removeVerticalSeam(result,seam):insertVerticalSeam(result,seam);}return result;}
 export function resizeContentAwareRgba(image:RgbaImage,targetWidth:number,targetHeight:number):RgbaImage{
-  validateRgba(image);if(!Number.isInteger(targetWidth)||!Number.isInteger(targetHeight)||targetWidth<1||targetHeight<1||targetWidth>8192||targetHeight>8192||Math.abs(targetWidth-image.width)+Math.abs(targetHeight-image.height)>2048)throw new Error('Content-aware resize target is outside supported limits');
+  validateRgba(image);const steps=Math.abs(targetWidth-image.width)+Math.abs(targetHeight-image.height);if(!Number.isInteger(targetWidth)||!Number.isInteger(targetHeight)||targetWidth<1||targetHeight<1||targetWidth>8192||targetHeight>8192||steps>2048||steps*Math.min(384,image.width)*Math.min(384,image.height)>140_000_000)throw new Error('内容识别缩放目标超出单次计算预算，请缩小本次尺寸变化后再试');
   let result=resizeWidth({width:image.width,height:image.height,data:new Uint8ClampedArray(image.data)},targetWidth);
   if(result.height!==targetHeight){const transposed=transposeRgba(result),resized=resizeWidth(transposed,targetHeight);result=transposeRgba(resized);}
   return result;
