@@ -34,6 +34,8 @@ export type NativeSessionSnapshotV3 = {
   document: NativeDocumentV3Json;
   canUndo: boolean;
   canRedo: boolean;
+  revision: number;
+  isDirty: boolean;
 };
 
 const cloneDocument = (document: NativeDocumentV3Json): NativeDocumentV3Json =>
@@ -87,6 +89,9 @@ export class NativeDocumentV3Controller {
   get document(): NativeDocumentV3Json { return cloneDocument(this.current.document); }
   get canUndo(): boolean { return this.current.canUndo; }
   get canRedo(): boolean { return this.current.canRedo; }
+  get revision(): number { return this.current.revision; }
+  get isDirty(): boolean { return this.current.isDirty; }
+  get snapshot(): NativeSessionSnapshotV3 { return { ...this.current, document: this.document }; }
 
   validate(): Promise<void> {
     return this.enqueue(async () => {
@@ -98,12 +103,19 @@ export class NativeDocumentV3Controller {
   }
 
   apply(command: NativeEditCommandV3): Promise<NativeDocumentV3Json> {
+    return this.applyBatch([command]).then(snapshot => snapshot.document);
+  }
+
+  /** Submit related edits atomically; Rust records the entire batch as one undo step. */
+  applyBatch(commands: NativeEditCommandV3[]): Promise<NativeSessionSnapshotV3> {
+    if (!commands.length) return Promise.reject(new Error('YGS3 command batch cannot be empty'));
     return this.enqueue(async () => {
-      const snapshot = await invoke<NativeSessionSnapshotV3>('apply_native_document_v3_session_command', {
+      const snapshot = await invoke<NativeSessionSnapshotV3>('apply_native_document_v3_session_commands', {
         sessionId: this.sessionId,
-        command,
+        commands,
       });
-      return this.accept(snapshot);
+      this.accept(snapshot);
+      return this.snapshot;
     });
   }
 
