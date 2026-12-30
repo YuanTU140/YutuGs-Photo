@@ -20,6 +20,7 @@ describe('persistent Rust YGS3 session controller', () => {
       canRedo,
       revision: canUndo ? 1 : 0,
       isDirty: canUndo,
+      selection: [],
     });
     invokeMock
       .mockResolvedValueOnce(snapshot())
@@ -63,8 +64,8 @@ describe('persistent Rust YGS3 session controller', () => {
 
   it('submits command batches through Rust and exposes the returned revision metadata', async () => {
     const document = ygs2ToNativeDocumentV3(createDocument('Batch session'));
-    const initial: NativeSessionSnapshotV3 = { sessionId: 'batch-tab', document, canUndo: false, canRedo: false, revision: 0, isDirty: false };
-    const updated: NativeSessionSnapshotV3 = { sessionId: 'batch-tab', document, canUndo: true, canRedo: false, revision: 1, isDirty: true };
+    const initial: NativeSessionSnapshotV3 = { sessionId: 'batch-tab', document, canUndo: false, canRedo: false, revision: 0, isDirty: false, selection: [] };
+    const updated: NativeSessionSnapshotV3 = { sessionId: 'batch-tab', document, canUndo: true, canRedo: false, revision: 1, isDirty: true, selection: [] };
     invokeMock.mockResolvedValueOnce(initial).mockResolvedValueOnce(updated);
     const controller = await NativeDocumentV3Controller.open('batch-tab', document);
     const result = await controller.applyBatch([
@@ -75,6 +76,17 @@ describe('persistent Rust YGS3 session controller', () => {
     expect(controller.snapshot.canUndo).toBe(true);
     expect(invokeMock.mock.calls[1][0]).toBe('apply_native_document_v3_session_commands');
     expect(invokeMock.mock.calls[1][1]).toMatchObject({ sessionId: 'batch-tab', commands: [{ command: 'rename_layer' }] });
+  });
+
+  it('delegates object selection to Rust and returns the canonical selected IDs', async () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('Selection session'));
+    const initial: NativeSessionSnapshotV3 = { sessionId: 'select-tab', document, canUndo: false, canRedo: false, revision: 0, isDirty: false, selection: [] };
+    const selected: NativeSessionSnapshotV3 = { ...initial, selection: ['object-1'] };
+    invokeMock.mockResolvedValueOnce(initial).mockResolvedValueOnce(selected);
+    const controller = await NativeDocumentV3Controller.open('select-tab', document);
+    const result = await controller.selectObjects(['object-1']);
+    expect(result.selection).toEqual(['object-1']);
+    expect(invokeMock.mock.calls[1][0]).toBe('select_native_document_v3_session_objects');
   });
 
   it('replaces the opened document through Rust and clears the session history', async () => {
@@ -106,6 +118,7 @@ describe('persistent Rust YGS3 session controller', () => {
       canRedo: false,
       revision: 0,
       isDirty: false,
+      selection: [],
     };
     invokeMock.mockResolvedValueOnce(snapshot).mockResolvedValueOnce(snapshot);
 
@@ -123,7 +136,7 @@ describe('persistent Rust YGS3 session controller', () => {
     const docA = ygs2ToNativeDocumentV3(createDocument('Tab A'));
     const docB = ygs2ToNativeDocumentV3(createDocument('Tab B'));
     const snapshot = (sessionId: string, document: typeof docA): NativeSessionSnapshotV3 => ({
-      sessionId, document, canUndo: false, canRedo: false, revision: 0, isDirty: false,
+      sessionId, document, canUndo: false, canRedo: false, revision: 0, isDirty: false, selection: [],
     });
     invokeMock
       .mockResolvedValueOnce(snapshot('tab-a', docA))
