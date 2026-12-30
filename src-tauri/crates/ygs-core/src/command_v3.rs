@@ -407,6 +407,37 @@ mod tests {
 
 
     #[test]
+    fn command_batch_is_atomic_and_undoes_as_one_history_entry() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        session.apply_batch(vec![
+            EditCommandV3::RenameObject { object_id: "shape".into(), name: "Batch renamed".into() },
+            EditCommandV3::SetLayerOpacity { layer_id: "layer-a".into(), opacity: 0.5 },
+        ]).unwrap();
+        assert_eq!(session.document().objects[0].name, "Batch renamed");
+        assert_eq!(session.document().layers[0].opacity, 0.5);
+        assert_eq!(session.revision(), 1, "one batch must create exactly one revision");
+        assert!(session.can_undo());
+        session.undo().unwrap();
+        assert_eq!(session.document().objects[0].name, "Shape");
+        assert_eq!(session.document().layers[0].opacity, 1.0);
+        assert!(session.can_redo());
+    }
+
+    #[test]
+    fn failed_command_batch_leaves_document_and_history_unchanged() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let before = session.document().clone();
+        let result = session.apply_batch(vec![
+            EditCommandV3::RenameObject { object_id: "shape".into(), name: "Must roll back".into() },
+            EditCommandV3::RenameObject { object_id: "missing".into(), name: "Invalid".into() },
+        ]);
+        assert!(result.is_err());
+        assert_eq!(session.document(), &before);
+        assert_eq!(session.revision(), 0);
+        assert!(!session.can_undo());
+    }
+
+    #[test]
     fn save_checkpoint_tracks_undo_and_redo_state() {
         let mut session = EditorSessionV3::new(sample()).unwrap();
         assert!(!session.is_dirty());
