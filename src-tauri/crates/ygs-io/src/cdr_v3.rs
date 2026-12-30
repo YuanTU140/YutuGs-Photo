@@ -239,6 +239,7 @@ fn convert_shape(
         name: shape.name.clone().unwrap_or_else(|| format!("对象 {}", shape.id.raw())),
         layer_id: layer_id.to_string(),
         transform,
+        projective_transform: None,
         geometry,
         fill,
         stroke,
