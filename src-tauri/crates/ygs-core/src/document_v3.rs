@@ -362,7 +362,16 @@ impl NativeDocumentV3 {
   // Guard the transform and editable path data before render or hit-test code consumes them.
   for object in &self.objects {
    if !object.transform.matrix.0.iter().all(|value|value.is_finite())||!object.transform.opacity.is_finite()||!(0.0..=1.0).contains(&object.transform.opacity){
-   if object.projective_transform.as_ref().is_some_and(|matrix|!matrix.iter().all(|value|value.is_finite())) { return Err(format!("Invalid projective transform: {}",object.id)); }
+   if let Some(matrix) = object.projective_transform {
+    if !matrix.iter().all(|value| value.is_finite()) {
+     return Err(format!("Invalid projective transform: {}", object.id));
+    }
+    let [a,b,c,d,e,f,g,h,i] = matrix;
+    let determinant = a*(e*i-f*h) + b*(f*g-d*i) + c*(d*h-e*g);
+    if !determinant.is_finite() || determinant.abs() < 1e-12 {
+     return Err(format!("Singular projective transform: {}", object.id));
+    }
+   }
     return Err(format!("Invalid object transform: {}",object.id))
    }
    if !object.stroke.width.is_finite()||object.stroke.width<0.0||!object.stroke.miter_limit.is_finite()||object.stroke.miter_limit<0.0||!object.stroke.dash_offset.is_finite()||object.stroke.dash_array.iter().any(|value|!value.is_finite()||*value<0.0)||!valid_fill(&object.stroke.paint)||object.fill.as_ref().is_some_and(|fill|!valid_fill(fill)){
