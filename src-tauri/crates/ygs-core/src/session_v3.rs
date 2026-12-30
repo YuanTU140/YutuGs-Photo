@@ -66,6 +66,14 @@ impl NativeSessionRegistryV3 {
         Ok(Self::snapshot_of(session_id, session))
     }
 
+    pub fn apply_batch(&self, session_id: &str, commands: Vec<EditCommandV3>) -> Result<NativeSessionSnapshotV3, EditErrorV3> {
+        let mut sessions = self.lock()?;
+        let session = sessions.get_mut(session_id)
+            .ok_or_else(|| EditErrorV3(format!("YGS3 会话不存在：{session_id}")))?;
+        session.apply_batch(commands)?;
+        Ok(Self::snapshot_of(session_id, session))
+    }
+
     pub fn undo(&self, session_id: &str) -> Result<NativeSessionSnapshotV3, EditErrorV3> {
         let mut sessions = self.lock()?;
         let session = sessions.get_mut(session_id)
