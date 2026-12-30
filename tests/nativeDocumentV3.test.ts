@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, identityMatrix, type VectorObject } from '../src/core/model';
-import { auditYgs2DocumentForV3Migration, nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3 } from '../src/core/nativeDocumentV3';
+import { auditYgs2DocumentForV3Migration, nativeDocumentV3ToCanvasProjection, nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3 } from '../src/core/nativeDocumentV3';
 
 describe('YGS3 native document schema compatibility', () => {
   it('round-trips names, transforms, gradient paints, stroke attributes and layer state', () => {
@@ -367,4 +367,46 @@ describe('YGS3 native document schema compatibility', () => {
       kind: 'smooth',
     });
   });
+
+  it('creates a display-only canvas projection for native imports without a YGS2 snapshot', () => {
+    const source = createDocument('Native CDR projection', 420, 297);
+    const layer = source.layers[0];
+    const shape: VectorObject = {
+      id: 'cdr-rect', name: 'Imported rectangle', kind: 'rect',
+      geometry: { x: 12, y: 18, width: 90, height: 45 },
+      transform: identityMatrix(), opacity: 0.8, visible: true, locked: false, layerId: layer.id,
+      fill: '#cc3300', stroke: '#222222', strokeWidth: 1.5,
+    };
+    source.objects[shape.id] = shape;
+    layer.objectIds.push(shape.id);
+    const native = ygs2ToNativeDocumentV3(source);
+    delete native.source_payloads.ygs2_json;
+    native.name = 'Imported CDR';
+    native.units = 'mm';
+
+    native.objects.push({
+      ...native.objects[0], id: 'cdr-unknown', name: 'Preserved unknown shape',
+      geometry: { kind: 'unknown', format: 'cdr', payload: 'opaque-source-payload' },
+    });
+    native.layers[0].object_ids.push('cdr-unknown');
+
+    const projection = nativeDocumentV3ToCanvasProjection(native);
+    expect(projection.id).toBe(native.id);
+    expect(projection.name).toBe('Imported CDR');
+    expect(projection.units).toBe('mm');
+    expect(projection.artboards[0]).toMatchObject({ width: 420, height: 297 });
+    expect(projection.objects['cdr-rect']).toMatchObject({ name: 'Imported rectangle', kind: 'rect' });
+    expect(projection.layers[0].objectIds).toEqual(['cdr-rect']);
+    expect(projection.objects['cdr-unknown']).toBeUndefined();
+    expect(native.objects.some(item => item.id === 'cdr-unknown')).toBe(true);
+    expect(native.source_payloads.ygs2_json).toBeUndefined();
+  });
+
+  it('keeps the strict lossless restore API strict when no source snapshot exists', () => {
+    const native = ygs2ToNativeDocumentV3(createDocument('No legacy snapshot'));
+    delete native.source_payloads.ygs2_json;
+    expect(() => nativeDocumentV3ToYgs2(native)).toThrow('没有 YGS2 兼容快照');
+    expect(nativeDocumentV3ToCanvasProjection(native).name).toBe('No legacy snapshot');
+  });
+
 });
