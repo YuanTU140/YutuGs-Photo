@@ -9,7 +9,9 @@ type BuiltinProfile = { id: string; description: string; color_space: string; sh
 const SERVICE = 'http://127.0.0.1:8767';
 const DEFAULT_PROFILE = 'generic-cmyk';
 
-async function rasterizeSvgForPrint(svg:string,dpi:number):Promise<Blob> {
+const MAX_EXPORT_PIXELS = 100_000_000;
+
+async function rasterizeSvgForPrint(svg:string,dpi:number):Promise<{blob:Blob;effectiveDpi:number;width:number;height:number}> {
   const sourceUrl=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
   try {
     const image=new Image();
@@ -18,10 +20,20 @@ async function rasterizeSvgForPrint(svg:string,dpi:number):Promise<Blob> {
       image.onerror=()=>reject(new Error('画板 SVG 无法在软件渲染引擎中正确栅格化。'));
       image.src=sourceUrl;
     });
-    const scale=dpi/96;
+    const requestedScale=dpi/96;
+    const requestedWidth=Math.max(1,Math.round(image.naturalWidth*requestedScale));
+    const requestedHeight=Math.max(1,Math.round(image.naturalHeight*requestedScale));
+    const requestedPixels=requestedWidth*requestedHeight;
+    // Keep browser and Pillow peak memory bounded. If the requested resolution exceeds
+    // the safe raster budget, preserve the page dimensions and calculate the highest
+    // safe DPI instead of aborting the export with a hard 100-million-pixel error.
+    const effectiveDpi=requestedPixels>MAX_EXPORT_PIXELS
+      ? Math.max(72,Math.floor(dpi*Math.sqrt(MAX_EXPORT_PIXELS/requestedPixels)))
+      : dpi;
+    const scale=effectiveDpi/96;
     const width=Math.max(1,Math.round(image.naturalWidth*scale));
     const height=Math.max(1,Math.round(image.naturalHeight*scale));
-    if(width*height>100_000_000) throw new Error('当前 DPI 下导出像素超过 1 亿，请降低分辨率或缩小画板。');
+    if(width*height>MAX_EXPORT_PIXELS) throw new Error('当前设备可用内存不足以安全完成该尺寸导出。请降低 DPI 或分批导出画板。');
     const canvas=document.createElement('canvas');
     canvas.width=width; canvas.height=height;
     const context=canvas.getContext('2d');
@@ -32,7 +44,7 @@ async function rasterizeSvgForPrint(svg:string,dpi:number):Promise<Blob> {
     const blob=await new Promise<Blob>((resolve,reject)=>{
       canvas.toBlob(result=>result?resolve(result):reject(new Error('画板 PNG 栅格化失败。')),'image/png');
     });
-    return blob;
+    return {blob,effectiveDpi,width,height};
   } finally { URL.revokeObjectURL(sourceUrl); }
 }
 
@@ -120,17 +132,20 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
     setBusy(true); setMessage('正在使用内置 ICC 执行色彩转换并生成文件…');
     try {
       const body = new FormData();
-      const rasterArtwork=await rasterizeSvgForPrint(svg,dpi);
-      body.append('artwork',rasterArtwork,`${fileName}.png`);
+      const rasterized=await rasterizeSvgForPrint(svg,dpi);
+      body.append('artwork',rasterized.blob,`${fileName}.png`);
       body.append('profile_id',DEFAULT_PROFILE);
-      body.append('format',format); body.append('dpi',String(dpi)); body.append('quality',String(quality));
+      body.append('format',format); body.append('dpi',String(rasterized.effectiveDpi)); body.append('quality',String(quality));
       body.append('intent',intent); body.append('black_point_compensation',String(bpc)); body.append('total_ink_limit',String(tac));
       const response = await fetch(`${SERVICE}/v1/export/cmyk`,{method:'POST',body,signal:AbortSignal.timeout(180000)});
       if (!response.ok) { const error=await response.json().catch(()=>({})); throw new Error(error.detail ?? `导出失败：HTTP ${response.status}`); }
-      const blob=await response.blob(); const url=URL.createObjectURL(blob); const anchor=document.createElement('a');
-      anchor.href=url; anchor.download=`${fileName}.${format}`; anchor.click(); window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+      const blob=await response.blob();
+      const bytes=Array.from(new Uint8Array(await blob.arrayBuffer()));
+      const savedPath=await invoke<string|null>('save_export_file',{fileName,extension:format,bytes});
+      if(!savedPath){setMessage('已取消保存，未生成文件。');return;}
       const tacAfter=response.headers.get('X-YutuGs-TAC-Max-After');
-      setMessage(`CMYK ${format.toUpperCase()} 已导出。内置 ICC：${response.headers.get('X-YutuGs-Output-Profile')??profile.description}；最大总墨量：${tacAfter??'未知'}%。当前仍为画板栅格化合成输出，不保留可编辑矢量对象或图层。`);
+      const dpiNote=rasterized.effectiveDpi<dpi? `；原设定 ${dpi} DPI 超出安全像素预算，已自动调整为 ${rasterized.effectiveDpi} DPI（${rasterized.width.toLocaleString()} × ${rasterized.height.toLocaleString()} px）`: `；输出分辨率 ${rasterized.effectiveDpi} DPI`;
+      setMessage(`CMYK ${format.toUpperCase()} 已保存：${savedPath}。内置 ICC：${response.headers.get('X-YutuGs-Output-Profile')??profile.description}；最大总墨量：${tacAfter??'未知'}%${dpiNote}。当前仍为画板栅格化合成输出，不保留可编辑矢量对象或图层。`);
     } catch(error) { setMessage(error instanceof Error?error.message:String(error)); }
     finally { setBusy(false); }
   };
