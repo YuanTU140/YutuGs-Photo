@@ -50,9 +50,11 @@ import { formatDocumentValue, toDocumentPixels } from './core/units';
 import { DEFAULT_SHORTCUTS, eventToShortcut, findShortcutConflicts, type ShortcutBinding } from './core/shortcuts';
 import { canvasBlob, compositeCanvas, encodeRasterEps, encodeRasterPdf, renderSvgCanvas } from './io/portableFormats';
 import { getNativeEngineInfo } from './nativeBridge';
-import { auditYgs2DocumentForV3Migration, ygs2ToNativeDocumentV3 } from './core/nativeDocumentV3';
+import { auditYgs2DocumentForV3Migration, nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3 } from './core/nativeDocumentV3';
 import { nativeSessionIdForTab } from './core/nativeSessionBinding';
 import { NativeDocumentV3SessionManager } from './core/nativeEditorV3';
+import type { NativeSessionSnapshotV3 } from './core/nativeEditorV3';
+import { toNativeEditCommandsV3 } from './core/nativeCommandBridge';
 import { convertPathAnchor as convertWarpPathAnchor, createWarpMesh, splitWarpMesh, removeWarpMeshSplit, addPuppetPin, moveWarpMeshPoint, resizeContentAwareRgba } from './core/warp';
 
 type HistoryAction = { type: 'undo' } | { type: 'redo' } | { type: 'command'; command: EditorCommand } | { type: 'replace'; document: ReturnType<typeof createDocument> } | { type: 'restore'; state: HistoryState };
@@ -86,11 +88,78 @@ function formatPropertyColor(label:string,color:string|null|undefined,colorMode:
 export default function App() {
   const [documentTabs,setDocumentTabs]=useState(()=>{const id=createId('tab');return [{id,nativeSessionId:nativeSessionIdForTab(id),history:createHistory(createDocument()),viewport:defaultViewport(),activeArtboardId:null as Id|null,selection:emptySelection()}];});
   const [activeDocumentTabId,setActiveDocumentTabId]=useState(documentTabs[0].id);
-  const [history,setHistory]=useReducer(historyReducer,documentTabs[0].history);
+  const [history,dispatchHistory]=useReducer(historyReducer,documentTabs[0].history);
   const nativeSessionManagerRef=useRef(new NativeDocumentV3SessionManager());
   const nativeSessionDocumentIdsRef=useRef(new Map<string,string>());
   const nativeSessionInitializationPromisesRef=useRef(new Map<string,Promise<void>>());
   const [nativeSessionStates,setNativeSessionStates]=useState<Record<string,'initializing'|'ready'|'blocked'|'error'>>({});
+  const historyRef=useRef(history);
+  const nativeCommandQueueRef=useRef<Promise<void>>(Promise.resolve());
+  const commitHistoryState=(next:HistoryState)=>{historyRef.current=next;dispatchHistory({type:'restore',state:next});};
+  const syncHistoryFromNativeSnapshot=(snapshot:NativeSessionSnapshotV3,operation:'command'|'undo'|'redo')=>{
+    const current=historyRef.current;
+    const document=nativeDocumentV3ToYgs2(snapshot.document);
+    const next:HistoryState=operation==='command'
+      ?{...current,document,past:[...current.past,current.document].slice(-current.limit),future:[]}
+      :operation==='undo'
+        ?{...current,document,past:current.past.slice(0,-1),future:[current.document,...current.future]}
+        :{...current,document,past:[...current.past,current.document].slice(-current.limit),future:current.future.slice(1)};
+    commitHistoryState(next);
+  };
+  const syncNativeSessionToHistory=async(tabId:string,sessionId:string,document:HistoryState['document'])=>{
+    const audit=auditYgs2DocumentForV3Migration(document);
+    const existing=nativeSessionManagerRef.current.get(sessionId);
+    if(!audit.canBecomeCanonical){
+      if(existing)await nativeSessionManagerRef.current.closeTab(sessionId);
+      setNativeSessionStates(current=>({...current,[tabId]:'blocked'}));
+      return;
+    }
+    const nativeDocument=ygs2ToNativeDocumentV3(document);
+    if(existing)await existing.replace(nativeDocument);
+    else await nativeSessionManagerRef.current.openTab(sessionId,nativeDocument);
+    setNativeSessionStates(current=>({...current,[tabId]:'ready'}));
+  };
+  const enqueueNativeCommandTask=(task:()=>Promise<void>)=>{
+    const queued=nativeCommandQueueRef.current.then(task);
+    nativeCommandQueueRef.current=queued.catch(()=>undefined);
+    return queued;
+  };
+  const setHistory=(action:HistoryAction)=>{
+    const tab=documentTabs.find(item=>item.id===activeDocumentTabId);
+    if(!tab){const next=historyReducer(historyRef.current,action);commitHistoryState(next);return;}
+    void enqueueNativeCommandTask(async()=>{
+      const initialization=nativeSessionInitializationPromisesRef.current.get(tab.id);
+      if(initialization)await initialization.catch(()=>undefined);
+      const controller=nativeSessionManagerRef.current.get(tab.nativeSessionId);
+      if(action.type==='command'&&controller&&nativeSessionStates[tab.id]==='ready'){
+        try{
+          const commands=toNativeEditCommandsV3(action.command,controller.document);
+          if(commands!==null){
+            if(!commands.length)return;
+            const snapshot=await controller.applyBatch(commands);
+            syncHistoryFromNativeSnapshot(snapshot,'command');
+            return;
+          }
+        }catch(error){
+          setNativeSessionStates(current=>({...current,[tab.id]:'error'}));
+          window.alert(`YGS3 原生命令提交失败：${error instanceof Error?error.message:String(error)}`);
+          return;
+        }
+      }
+      if(action.type==='undo'&&controller&&controller.canUndo&&nativeSessionStates[tab.id]==='ready'){
+        try{await controller.undo();syncHistoryFromNativeSnapshot(controller.snapshot,'undo');return;}
+        catch(error){setNativeSessionStates(current=>({...current,[tab.id]:'error'}));window.alert(`YGS3 撤销失败：${error instanceof Error?error.message:String(error)}`);return;}
+      }
+      if(action.type==='redo'&&controller&&controller.canRedo&&nativeSessionStates[tab.id]==='ready'){
+        try{await controller.redo();syncHistoryFromNativeSnapshot(controller.snapshot,'redo');return;}
+        catch(error){setNativeSessionStates(current=>({...current,[tab.id]:'error'}));window.alert(`YGS3 重做失败：${error instanceof Error?error.message:String(error)}`);return;}
+      }
+      const next=historyReducer(historyRef.current,action);
+      commitHistoryState(next);
+      try{await syncNativeSessionToHistory(tab.id,tab.nativeSessionId,next.document);}
+      catch(error){setNativeSessionStates(current=>({...current,[tab.id]:'error'}));}
+    });
+  };
   const savedDocumentRef = useRef(history.document);
   const closeRequestInProgressRef = useRef(false);
   const requestApplicationCloseRef = useRef<() => Promise<void>>(async () => {});
