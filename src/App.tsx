@@ -442,6 +442,18 @@ export default function App() {
     });
   };
   const addDocumentTab=(document:ReturnType<typeof createDocument>)=>{
+    void enqueueNativeCommandTask(async()=>{
+      const previousId=activeDocumentTabIdRef.current;
+      const id=createId('tab');
+      const nextTab={id,nativeSessionId:nativeSessionIdForTab(id),history:createHistory(document),viewport:defaultViewport(),activeArtboardId:document.artboards[0]?.id??null,selection:emptySelection()};
+      setDocumentTabs(current=>[...current.map(tab=>tab.id===previousId?{...tab,history:historyRef.current,viewport,activeArtboardId,selection}:tab),nextTab]);
+      activeDocumentTabIdRef.current=nextTab.id;
+      setActiveDocumentTabId(nextTab.id);
+      commitHistoryState(nextTab.history);
+      setViewport(nextTab.viewport);setActiveArtboardId(nextTab.activeArtboardId);setLocalSelection(emptySelection());
+      setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);
+    });
+  };
     const previousId=activeDocumentTabIdRef.current;
     const id=createId('tab');
     const nextTab={id,nativeSessionId:nativeSessionIdForTab(id),history:createHistory(document),viewport:defaultViewport(),activeArtboardId:document.artboards[0]?.id??null,selection:emptySelection()};
@@ -452,7 +464,40 @@ export default function App() {
     setViewport(nextTab.viewport);setActiveArtboardId(nextTab.activeArtboardId);setLocalSelection(emptySelection());
     setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);
   };
-  const closeDocumentTab=(id:string)=>{const target=documentTabs.find(tab=>tab.id===id);if(!target)return;if(target.history.past.length&&!window.confirm('该文档可能包含未保存的修改，确定关闭吗？'))return;const pendingInitialization=nativeSessionInitializationPromisesRef.current.get(id);void enqueueNativeCommandTask(async()=>{if(pendingInitialization)await pendingInitialization.catch(()=>undefined);await nativeSessionManagerRef.current.closeTab(target.nativeSessionId).catch(()=>false);});nativeSessionDocumentIdsRef.current.delete(id);nativeSessionInitializationPromisesRef.current.delete(id);setNativeSessionStates(current=>{const next={...current};delete next[id];return next;});if(documentTabs.length===1){const blank=createHistory(createDocument());const onlyId=createId('tab');const only={id:onlyId,nativeSessionId:nativeSessionIdForTab(onlyId),history:blank,viewport:defaultViewport(),activeArtboardId:null,selection:emptySelection()};setDocumentTabs([only]);activeDocumentTabIdRef.current=only.id;setActiveDocumentTabId(only.id);commitHistoryState(blank);setViewport(defaultViewport());setActiveArtboardId(null);setLocalSelection(emptySelection());return;}const remaining=documentTabs.filter(tab=>tab.id!==id);setDocumentTabs(remaining);if(id===activeDocumentTabIdRef.current){const next=remaining[Math.max(0,documentTabs.findIndex(tab=>tab.id===id)-1)];activeDocumentTabIdRef.current=next.id;setActiveDocumentTabId(next.id);commitHistoryState(next.history);setViewport(next.viewport);setActiveArtboardId(next.activeArtboardId);setLocalSelection(next.selection);}};
+  const closeDocumentTab=(id:string)=>{
+    const target=documentTabs.find(tab=>tab.id===id);
+    if(!target)return;
+    const isActive=id===activeDocumentTabIdRef.current;
+    const dirty=isActive?historyRef.current.past.length>0:target.history.past.length>0;
+    if(dirty&&!window.confirm('该文档可能包含未保存的修改，确定关闭吗？'))return;
+    void enqueueNativeCommandTask(async()=>{
+      const currentActive=activeDocumentTabIdRef.current;
+      const latestTabs=documentTabs.map(tab=>tab.id===currentActive?{...tab,history:historyRef.current,viewport,activeArtboardId,selection}:tab);
+      const targetIndex=latestTabs.findIndex(tab=>tab.id===id);
+      const pendingInitialization=nativeSessionInitializationPromisesRef.current.get(id);
+      if(pendingInitialization)await pendingInitialization.catch(()=>undefined);
+      await nativeSessionManagerRef.current.closeTab(target.nativeSessionId).catch(()=>false);
+      nativeSessionDocumentIdsRef.current.delete(id);
+      nativeSessionInitializationPromisesRef.current.delete(id);
+      setNativeSessionStates(current=>{const next={...current};delete next[id];return next;});
+      const remaining=latestTabs.filter(tab=>tab.id!==id);
+      if(!remaining.length){
+        const blank=createHistory(createDocument());
+        const onlyId=createId('tab');
+        const only={id:onlyId,nativeSessionId:nativeSessionIdForTab(onlyId),history:blank,viewport:defaultViewport(),activeArtboardId:null,selection:emptySelection()};
+        setDocumentTabs([only]);
+        activeDocumentTabIdRef.current=only.id;setActiveDocumentTabId(only.id);commitHistoryState(blank);
+        setViewport(defaultViewport());setActiveArtboardId(null);setLocalSelection(emptySelection());
+        return;
+      }
+      setDocumentTabs(remaining);
+      if(id===currentActive){
+        const next=remaining[Math.max(0,targetIndex-1)];
+        activeDocumentTabIdRef.current=next.id;setActiveDocumentTabId(next.id);commitHistoryState(next.history);
+        setViewport(next.viewport);setActiveArtboardId(next.activeArtboardId);setLocalSelection(next.selection);
+      }
+    });
+  };
   const workspaceModalOpen = showSecondaryPrintWorkspace || showPackagingAuditWorkspace || showPrintWorkspace || showAiWorkspace;
   const artboard = doc.artboards.find(item => item.id === activeArtboardId) ?? doc.artboards[0];
   const listedGuides = useMemo(() => (doc.guides ?? []).filter(guide => guide.scope === 'canvas' || !guide.artboardId || guide.artboardId === artboard.id), [doc.guides, artboard.id]);
