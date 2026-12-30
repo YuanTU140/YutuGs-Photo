@@ -7,6 +7,7 @@ export type NativeEditCommandV3 =
   | { command: 'set_object_visibility'; object_id: string; visible: boolean }
   | { command: 'set_object_locked'; object_id: string; locked: boolean }
   | { command: 'set_object_transform'; object_id: string; transform: NativeDocumentV3Json['objects'][number]['transform'] }
+  | { command: 'set_object_projective_transform'; object_id: string; transform: NativeDocumentV3Json['objects'][number]['projective_transform'] }
   | { command: 'set_object_fill'; object_id: string; fill: V3Fill | null }
   | { command: 'set_object_stroke'; object_id: string; stroke: NativeDocumentV3Json['objects'][number]['stroke'] }
   | { command: 'set_text_content'; object_id: string; text: string }
