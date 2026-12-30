@@ -460,6 +460,21 @@ fn read_dropped_file(path: String) -> Result<DroppedFile, String> {
     Ok(DroppedFile { name, bytes })
 }
 
+/// Parse a CDR binary file with the native CDR engine and return its structural audit.
+#[tauri::command]
+fn inspect_cdr_bytes(bytes: Vec<u8>, file_name: String) -> Result<serde_json::Value, String> {
+    let (_document, report) = ygs_io::parse_cdr_bytes(&bytes, &file_name)?;
+    Ok(serde_json::json!({
+        "formatVersion": report.format_version,
+        "pages": report.pages,
+        "layers": report.layers,
+        "shapes": report.shapes,
+        "skippedObjects": report.skipped_objects,
+        "bitmapEffectsOmitted": report.bitmap_effects_omitted,
+        "warnings": report.warnings,
+    }))
+}
+
 /// Import SVG source into editable native YGS3 objects without rasterizing the page.
 #[tauri::command]
 fn import_svg_to_native_document_v3(source: String, file_name: Option<String>) -> Result<serde_json::Value, String> {
@@ -556,6 +571,7 @@ pub fn run() {
             save_document_file,
             save_export_file,
             read_dropped_file,
+            inspect_cdr_bytes,
             validate_native_document,
             validate_native_document_v3,
             apply_native_document_v3_command,

@@ -1,8 +1,10 @@
 //! Pinned CDR engine boundary.
 //!
-//! This module deliberately keeps TraceDraw's document model opaque to the
-//! rest of YutuGs. The next CDR phase will translate this model to/from YGS3;
-//! UI and persistence code must not depend directly on TraceDraw types.
+//! TraceDraw's parsed document remains opaque here. CDR-3 will map it into
+//! NativeDocumentV3 without leaking upstream model types into the editor.
+
+/// Maximum input size accepted by the CDR parser (512 MiB).
+pub const MAX_CDR_FILE_BYTES: usize = 512 * 1024 * 1024;
 
 /// A successfully parsed CDR document held by the audited engine.
 #[derive(Debug)]
@@ -10,19 +12,21 @@ pub struct CdrDocument {
     inner: tracedraw_core::Document,
 }
 
-/// A compact, stable summary of what the CDR parser understood.
+/// A compact, serializable summary of what the CDR parser understood.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CdrImportReport {
+    pub format_version: Option<String>,
     pub pages: usize,
     pub layers: usize,
     pub shapes: usize,
     pub skipped_objects: usize,
+    pub bitmap_effects_omitted: bool,
     pub warnings: Vec<String>,
 }
 
-/// Parse CDR bytes without converting them to YGS3 yet.
+/// Parse CDR bytes into the upstream document model and return an audit report.
 ///
-/// Parsing is best-effort: callers must inspect the report and present warnings
+/// Parsing is best-effort: callers must inspect the report and surface warnings
 /// rather than silently claiming that every source feature was preserved.
 pub fn parse_cdr_bytes(
     bytes: &[u8],
@@ -31,13 +35,21 @@ pub fn parse_cdr_bytes(
     if bytes.is_empty() {
         return Err("CDR input is empty".into());
     }
+    if bytes.len() > MAX_CDR_FILE_BYTES {
+        return Err(format!(
+            "CDR input exceeds the {} MiB safety limit",
+            MAX_CDR_FILE_BYTES / (1024 * 1024)
+        ));
+    }
     let (inner, report) = tracedraw_cdr::open_bytes(bytes, title)
         .map_err(|error| format!("CDR parser rejected the input: {error}"))?;
     let summary = CdrImportReport {
+        format_version: report.version.as_ref().map(|version| format!("{version:?}")),
         pages: report.pages,
         layers: report.layers,
         shapes: report.shapes,
         skipped_objects: report.skipped_objects,
+        bitmap_effects_omitted: report.bitmap_effects_omitted,
         warnings: report.warnings,
     };
     Ok((CdrDocument { inner }, summary))
@@ -70,6 +82,12 @@ mod tests {
     fn arbitrary_non_cdr_input_is_rejected() {
         let error = parse_cdr_bytes(b"not a CDR document", "invalid").unwrap_err();
         assert!(error.contains("CDR parser rejected"));
+    }
+
+    #[test]
+    fn oversized_input_is_rejected_before_parser_invocation() {
+        let error = parse_cdr_bytes(&vec![0; MAX_CDR_FILE_BYTES + 1], "large").unwrap_err();
+        assert!(error.contains("safety limit"));
     }
 
     #[test]

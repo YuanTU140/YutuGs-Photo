@@ -5,7 +5,7 @@ mod cdr;
 
 pub use svg::{import_svg, ImportOptions, ImportReport, IoError, SVG_MAX_BYTES};
 pub use psd::{inspect_psd_bytes, inspect_psd_file, PsdInspectionReport, MAX_PSD_FILE_BYTES};
-pub use cdr::{parse_cdr_bytes, write_cdr_bytes, cdr_writer_versions, CdrDocument, CdrImportReport};
+pub use cdr::{parse_cdr_bytes, write_cdr_bytes, cdr_writer_versions, CdrDocument, CdrImportReport, MAX_CDR_FILE_BYTES};
 
 /// Identify supported vector document families by file extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
