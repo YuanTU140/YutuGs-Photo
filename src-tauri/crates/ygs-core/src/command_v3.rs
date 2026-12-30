@@ -242,6 +242,7 @@ impl EditorSessionV3 {
                     return Err(EditErrorV3("请先移动或删除该图层的子图层".into()));
                 }
                 next.layers.retain(|item| item.id != layer_id);
+                next.adjustments.remove(&layer_id);
                 for artboard in &mut next.artboards {
                     artboard.layer_ids.retain(|id| id != &layer_id);
                 }
