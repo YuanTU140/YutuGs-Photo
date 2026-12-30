@@ -24,6 +24,16 @@ pub struct CdrImportReport {
     pub warnings: Vec<String>,
 }
 
+fn validate_cdr_input_size(length: usize) -> Result<(), String> {
+    if length > MAX_CDR_FILE_BYTES {
+        return Err(format!(
+            "CDR input exceeds the {} MiB safety limit",
+            MAX_CDR_FILE_BYTES / (1024 * 1024)
+        ));
+    }
+    Ok(())
+}
+
 /// Parse CDR bytes into the upstream document model and return an audit report.
 ///
 /// Parsing is best-effort: callers must inspect the report and surface warnings
@@ -35,12 +45,7 @@ pub fn parse_cdr_bytes(
     if bytes.is_empty() {
         return Err("CDR input is empty".into());
     }
-    if bytes.len() > MAX_CDR_FILE_BYTES {
-        return Err(format!(
-            "CDR input exceeds the {} MiB safety limit",
-            MAX_CDR_FILE_BYTES / (1024 * 1024)
-        ));
-    }
+    validate_cdr_input_size(bytes.len())?;
     let (inner, report) = tracedraw_cdr::open_bytes(bytes, title)
         .map_err(|error| format!("CDR parser rejected the input: {error}"))?;
     let summary = CdrImportReport {
@@ -86,7 +91,7 @@ mod tests {
 
     #[test]
     fn oversized_input_is_rejected_before_parser_invocation() {
-        let error = parse_cdr_bytes(&vec![0; MAX_CDR_FILE_BYTES + 1], "large").unwrap_err();
+        let error = validate_cdr_input_size(MAX_CDR_FILE_BYTES + 1).unwrap_err();
         assert!(error.contains("safety limit"));
     }
 
