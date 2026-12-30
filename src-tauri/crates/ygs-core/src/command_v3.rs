@@ -471,6 +471,42 @@ mod tests {
     }
 
     #[test]
+    fn layer_state_and_order_commands_are_undoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        session.apply_batch(vec![
+            EditCommandV3::SetLayerLocked { layer_id: "layer-a".into(), locked: true },
+            EditCommandV3::SetLayerOpacity { layer_id: "layer-a".into(), opacity: 0.6 },
+            EditCommandV3::SetLayerFillOpacity { layer_id: "layer-a".into(), fill_opacity: Some(0.4) },
+            EditCommandV3::SetLayerBlendMode { layer_id: "layer-a".into(), blend_mode: BlendMode::Multiply },
+            EditCommandV3::ReorderLayer { layer_id: "layer-b".into(), artboard_id: "board".into(), target_index: 0 },
+        ]).unwrap();
+        let layer = session.document().layers.iter().find(|item| item.id == "layer-a").unwrap();
+        assert!(layer.locked);
+        assert_eq!(layer.opacity, 0.6);
+        assert_eq!(layer.fill_opacity, Some(0.4));
+        assert_eq!(layer.blend_mode, BlendMode::Multiply);
+        assert_eq!(session.document().artboards[0].layer_ids, vec!["layer-b", "layer-a"]);
+        session.undo().unwrap();
+        let restored = session.document().layers.iter().find(|item| item.id == "layer-a").unwrap();
+        assert!(!restored.locked);
+        assert_eq!(restored.opacity, 1.0);
+        assert_eq!(restored.fill_opacity, None);
+        assert_eq!(restored.blend_mode, BlendMode::Normal);
+        assert_eq!(session.document().artboards[0].layer_ids, vec!["layer-a", "layer-b"]);
+    }
+
+    #[test]
+    fn invalid_layer_fill_opacity_does_not_commit() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let before = session.document().clone();
+        assert!(session.apply(EditCommandV3::SetLayerFillOpacity {
+            layer_id: "layer-a".into(), fill_opacity: Some(1.5),
+        }).is_err());
+        assert_eq!(session.document(), &before);
+        assert!(!session.can_undo());
+    }
+
+    #[test]
     fn save_checkpoint_tracks_undo_and_redo_state() {
         let mut session = EditorSessionV3::new(sample()).unwrap();
         assert!(!session.is_dirty());
