@@ -14,6 +14,8 @@ export type NativeEditCommandV3 =
   | { command: 'insert_object'; object: NativeDocumentV3Json['objects'][number]; layer_index: number }
   | { command: 'delete_object'; object_id: string }
   | { command: 'set_path_node'; object_id: string; node_index: number; node: V3PathNode }
+  | { command: 'insert_layer'; layer: NativeDocumentV3Json['layers'][number]; artboard_id: string; layer_index: number }
+  | { command: 'delete_layer'; layer_id: string }
   | { command: 'set_layer_visibility'; layer_id: string; visible: boolean }
   | { command: 'set_layer_locked'; layer_id: string; locked: boolean }
   | { command: 'set_layer_opacity'; layer_id: string; opacity: number }
