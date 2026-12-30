@@ -1,4 +1,4 @@
-param(
+﻿param(
   [Parameter(Mandatory=$true)][ValidateSet("packaging-audit-service","local-ai-service","local-print-service")][string]$ServiceName,
   [Parameter(Mandatory=$true)][string]$ServiceSource,
   [Parameter(Mandatory=$true)][int]$Port
