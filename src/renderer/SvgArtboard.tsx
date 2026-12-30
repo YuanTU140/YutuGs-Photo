@@ -2,6 +2,8 @@ import type { ReactNode, CSSProperties } from 'react';
 import type { Artboard, EditorObject, VectorObject, RasterAsset, Guide, Layer, YgsDocument, Adjustment } from '../core/model';
 import type { Viewport } from '../core/viewport';
 import { projectiveToCssMatrix3d, projectiveIdentity } from '../core/projective';
+import { warpVectorPath, puppetWarpVectorPath } from '../core/warp';
+import type { VectorPath } from '../core/model';
 
 type Props = { artboard: Artboard; objects: Record<string, EditorObject>; assets?: Record<string, RasterAsset>; viewport: Viewport; previewTransforms?: Record<string, EditorObject['transform']>; previewProjectives?: Record<string, NonNullable<EditorObject['projectiveTransform']>>; selectionBounds?: { minX: number; minY: number; maxX: number; maxY: number } | null; marquee?: { x: number; y: number; width: number; height: number } | null; guides?: Guide[]; showGoldenGuides?: boolean; packaging?: YgsDocument['packaging']; layers?: Layer[]; adjustments?: Record<string, Adjustment[]>; active?: boolean; transformMode?: 'free'|'perspective'|'distort'; infiniteOffset?: number; infiniteDocument?: { width:number; height:number; background:string } };
 function pathData(g: any, _id?: string) { return g.segments.map((segment: any, i: number) => { const target=g.nodes[segment.to]?.anchor;if(!target)return '';if(segment.type==='move')return `${i?' ':' '}M ${target.x} ${target.y}`;if(segment.type==='line')return `L ${target.x} ${target.y}`;if(segment.type==='quadratic'&&segment.control)return `Q ${segment.control.x} ${segment.control.y} ${target.x} ${target.y}`;if(segment.type==='cubic'&&segment.from!==undefined){const from=g.nodes[segment.from],c1=from?.outHandle??from?.anchor,c2=g.nodes[segment.to]?.inHandle??target;return `C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${target.x} ${target.y}`;}return '';}).join(' ')+(g.closed?' Z':''); }
@@ -10,11 +12,23 @@ function renderObject(object: EditorObject, assets: Record<string, RasterAsset>,
   const projectiveStyle=projective&&!projectiveIdentity(projective)?{transform:projectiveToCssMatrix3d(projective),transformOrigin:'0 0',transformBox:'view-box' as const}:undefined;
   if (object.kind === 'image') { const asset=assets[object.assetId];if(!asset?.dataUrl)return null;const mask=object.maskAssetId?assets[object.maskAssetId]:null;return <g key={object.id} style={projectiveStyle}><g transform={`matrix(${(previewTransform??object.transform).join(' ')})`} mask={mask?.dataUrl?`url(#raster-layer-mask-${object.id})`:undefined}><image href={asset.dataUrl} x={object.x} y={object.y} width={object.width} height={object.height} opacity={object.opacity}/></g></g>; }
   const vector=object as VectorObject; if(vector.compositeMode==='erase')return null;
+  const primitivePath=(kind:'rect'|'ellipse',g:{x:number;y:number;width:number;height:number}):VectorPath=>{
+    if(kind==='rect')return {nodes:[{anchor:{x:g.x,y:g.y},inHandle:null,outHandle:null,kind:'corner'},{anchor:{x:g.x+g.width,y:g.y},inHandle:null,outHandle:null,kind:'corner'},{anchor:{x:g.x+g.width,y:g.y+g.height},inHandle:null,outHandle:null,kind:'corner'},{anchor:{x:g.x,y:g.y+g.height},inHandle:null,outHandle:null,kind:'corner'}],segments:[{type:'move',to:0},{type:'line',to:1},{type:'line',to:2},{type:'line',to:3},{type:'line',to:0}],closed:true,fillRule:'nonzero'};
+    const k=0.5522847498307936,rx=g.width/2,ry=g.height/2,cx=g.x+rx,cy=g.y+ry;
+    const nodes=[{anchor:{x:cx+rx,y:cy},inHandle:{x:cx+rx,y:cy-k*ry},outHandle:{x:cx+rx,y:cy+k*ry},kind:'smooth' as const},{anchor:{x:cx,y:cy+ry},inHandle:{x:cx+k*rx,y:cy+ry},outHandle:{x:cx-k*rx,y:cy+ry},kind:'smooth' as const},{anchor:{x:cx-rx,y:cy},inHandle:{x:cx-rx,y:cy+k*ry},outHandle:{x:cx-rx,y:cy-k*ry},kind:'smooth' as const},{anchor:{x:cx,y:cy-ry},inHandle:{x:cx-k*rx,y:cy-ry},outHandle:{x:cx+k*rx,y:cy-ry},kind:'smooth' as const}];
+    return {nodes,segments:[{type:'move',to:0},{type:'cubic',from:0,to:1},{type:'cubic',from:1,to:2},{type:'cubic',from:2,to:3},{type:'cubic',from:3,to:0}],closed:true,fillRule:'nonzero'};
+  };
+  let warpedPath:VectorPath|null=null;
+  if(vector.kind==='path')warpedPath=vector.geometry as VectorPath;
+  else if(vector.kind==='rect'||vector.kind==='ellipse')warpedPath=primitivePath(vector.kind,vector.geometry as {x:number;y:number;width:number;height:number});
+  if(warpedPath&&vector.warpMesh)warpedPath=warpVectorPath(warpedPath,vector.warpMesh);
+  if(warpedPath&&vector.puppetPins?.length)warpedPath=puppetWarpVectorPath(warpedPath,vector.puppetPins);
   const common={transform:`matrix(${(previewTransform??object.transform).join(' ')})`,opacity:object.opacity,fill:vector.gradient?`url(#object-gradient-${object.id})`:vector.fill??'none',stroke:vector.strokeGradient?`url(#object-stroke-gradient-${object.id})`:vector.stroke??'none',strokeWidth:vector.strokeWidth,fillOpacity,strokeLinecap:vector.strokeLinecap??'round',strokeLinejoin:vector.strokeLinejoin??'round',strokeDasharray:vector.strokeDasharray??undefined,strokeMiterlimit:vector.strokeMiterlimit??4,filter:vector.filter?`url(#object-filter-${object.id})`:undefined};
   let shape;
   if(vector.kind==='rect'){const g=vector.geometry as {x:number;y:number;width:number;height:number};shape=<rect x={g.x} y={g.y} width={g.width} height={g.height} {...common}/>;}
   else if(vector.kind==='ellipse'){const g=vector.geometry as {x:number;y:number;width:number;height:number};shape=<ellipse cx={g.x+g.width/2} cy={g.y+g.height/2} rx={g.width/2} ry={g.height/2} {...common}/>;}
   else if(vector.kind==='text'){const g=vector.geometry as {x:number;y:number;text:string;fontSize:number;fontFamily:string;fontWeight?:string;fontStyle?:string;letterSpacing?:number};shape=<text x={g.x} y={g.y} letterSpacing={g.letterSpacing??0} fontSize={g.fontSize} fontFamily={g.fontFamily} fontWeight={g.fontWeight??'400'} fontStyle={g.fontStyle??'normal'} {...common}>{g.text}</text>;}
+  else if(warpedPath){const g=warpedPath;shape=<path d={pathData(g, object.id)} fillRule={g.fillRule??'nonzero'} {...common}/>;}
   else {const g=vector.geometry as any;shape=<path d={pathData(g, object.id)} fillRule={g.fillRule??'nonzero'} {...common}/>;}
   return <g key={object.id} style={projectiveStyle}>{shape}</g>;
 }
