@@ -1360,9 +1360,6 @@ PSD/AI/CDR 原生兼容仍需专用格式解析器。')}],
     e.preventDefault();setPenContextMenu(null);
     if(activeTool==='pen-photoshop'||activeTool.startsWith('pen-ps-')){setPenContextMenu({x:e.clientX,y:e.clientY,family:'photoshop'});return;}
     if(activeTool==='pen-illustrator'||activeTool.startsWith('pen-ai-')){setPenContextMenu({x:e.clientX,y:e.clientY,family:'illustrator'});return;}
-    const local=stagePoint(e,e.currentTarget),hit=hitTest(objects,local,8/viewport.zoom);
-    const ids=hit?(selection.objectIds.includes(hit.id)?selection.objectIds:[hit.id]):selection.objectIds;
-    if(ids.length){if(hit&&!selection.objectIds.includes(hit.id))setSelection({objectIds:[hit.id],activeObjectId:hit.id,artboardId:artboard.id});setObjectContextMenu({x:e.clientX,y:e.clientY,ids:[...ids]});return;}
     const activeDrag=dragRef.current;
     if(activeDrag?.kind==='move'&&activeDrag.ids.length&&Math.hypot(activeDrag.current.x-activeDrag.start.x,activeDrag.current.y-activeDrag.start.y)>2/viewport.zoom){
       const worldMatrix=createInteractiveTransform(identityMatrix(),'move',activeDrag.start,activeDrag.current,activeDrag.bounds);
@@ -1372,6 +1369,9 @@ PSD/AI/CDR 原生兼容仍需专用格式解析器。')}],
       if(copies.length)setSelection({objectIds:copies.map(copy=>copy.id),activeObjectId:copies[copies.length-1].id,artboardId:artboard.id});
       dragRef.current=null;setDrag(null);setPreviewTransforms({});setPreviewProjectives({});return;
     }
+    const local=stagePoint(e,e.currentTarget),hit=hitTest(objects,local,8/viewport.zoom);
+    const ids=hit?(selection.objectIds.includes(hit.id)?selection.objectIds:[hit.id]):selection.objectIds;
+    if(activeTool==='node'&&ids.length){if(hit&&!selection.objectIds.includes(hit.id))setSelection({objectIds:[hit.id],activeObjectId:hit.id,artboardId:artboard.id});setObjectContextMenu({x:e.clientX,y:e.clientY,ids:[...ids]});return;}
     const pending=pendingMirrorRef.current;
     if(pending){const dx=pending.current.x-pending.start.x,dy=pending.current.y-pending.start.y,b=pending.bounds;const mirror=affineToProjective([1,0,0,-1,dx,(b?.minY??0)+(b?.maxY??0)+dy]);const copies:EditorObject[]=[];for(const id of pending.ids){const original=doc.objects[id];if(!original||original.locked)continue;const copy=structuredClone(original);copy.id=createId(original.kind);copy.name=(original.name||'对象')+' - 垂直镜像副本';copy.projectiveTransform=multiplyProjective(mirror,pending.initialProjectives?.[id]??identityProjective());copies.push(copy);}for(const copy of copies)setHistory({type:'command',command:{type:'object.add',object:copy}});if(copies.length)setSelection({objectIds:copies.map(copy=>copy.id),activeObjectId:copies[copies.length-1].id,artboardId:artboard.id});pendingMirrorRef.current=null;setPreviewProjectives({});return;}
     const last=lastMoveRef.current;
