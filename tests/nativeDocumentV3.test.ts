@@ -142,6 +142,25 @@ describe('YGS3 native document schema compatibility', () => {
     expect((restored.objects[text.id] as VectorObject).geometry).toMatchObject({ x: 125, y: 240 });
   });
 
+  it('projects native YGS3 layer additions and deletions into the compatibility renderer', () => {
+    const native = ygs2ToNativeDocumentV3(createDocument('Layer projection'));
+    const board = native.artboards[0];
+    native.layers.push({
+      id: 'native-added-layer', name: 'Native added layer', parent_id: null, object_ids: [],
+      visible: true, locked: false, opacity: 1, fill_opacity: null, blend_mode: 'normal', kind: 'vector', psd: null,
+    });
+    board.layer_ids.push('native-added-layer');
+    let restored = nativeDocumentV3ToYgs2(native);
+    expect(restored.layers.some(layer => layer.id === 'native-added-layer')).toBe(true);
+    expect(restored.artboards[0].layerIds).toContain('native-added-layer');
+
+    native.layers = native.layers.filter(layer => layer.id !== 'native-added-layer');
+    board.layer_ids = board.layer_ids.filter(id => id !== 'native-added-layer');
+    restored = nativeDocumentV3ToYgs2(native);
+    expect(restored.layers.some(layer => layer.id === 'native-added-layer')).toBe(false);
+    expect(restored.artboards[0].layerIds).not.toContain('native-added-layer');
+  });
+
   it('rejects malformed embedded asset data instead of silently dropping bytes', () => {
     const document = createDocument('Invalid asset');
     document.assets['broken-asset'] = {
