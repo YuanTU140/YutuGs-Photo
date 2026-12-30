@@ -57,6 +57,20 @@ describe('YGS3 native command bridge', () => {
 
   });
 
+  it('translates native layer creation and deletion without a full-document reset', () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('Layer lifecycle'));
+    const layer = { id: 'layer-new', name: 'New layer', parentId: null, objectIds: [], visible: true, locked: false, opacity: 1, blendMode: 'normal', kind: 'vector' as const };
+    expect(toNativeEditCommandsV3({ type: 'layer.add', layer, artboardId: document.artboards[0].id }, document)).toEqual([{
+      command: 'insert_layer',
+      artboard_id: document.artboards[0].id,
+      layer_index: document.artboards[0].layer_ids.length,
+      layer: expect.objectContaining({ id: layer.id, name: layer.name, object_ids: [], kind: 'vector' }),
+    }]);
+    expect(toNativeEditCommandsV3({ type: 'layer.delete', id: document.layers[0].id }, document)).toEqual([{
+      command: 'delete_layer', layer_id: document.layers[0].id,
+    }]);
+  });
+
   it('refuses unsupported blend modes rather than silently degrading them', () => {
     const document = ygs2ToNativeDocumentV3(createDocument('Unsupported blend'));
     expect(toNativeEditCommandsV3({
