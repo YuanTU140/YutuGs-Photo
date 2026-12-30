@@ -96,6 +96,17 @@ mod tests {
     }
 
     #[test]
+    fn parses_real_cdr27_fixture_and_reports_its_structure() {
+        let bytes = include_bytes!("../tests/fixtures/gaussian-blur.cdr");
+        let (_document, report) = parse_cdr_bytes(bytes, "Gaussian control").unwrap();
+        assert_eq!(report.format_version, Some("Version(27)".into()));
+        assert_eq!(report.pages, 1);
+        assert_eq!(report.shapes, 2);
+        assert_eq!(report.skipped_objects, 0);
+        assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    }
+
+    #[test]
     fn writer_version_range_is_pinned_and_expected() {
         assert_eq!(cdr_writer_versions(), 7..=27);
     }
