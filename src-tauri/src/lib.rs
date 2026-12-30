@@ -420,17 +420,14 @@ fn save_export_file(file_name: String, extension: String, bytes: Vec<u8>) -> Res
         "tif" | "tiff" => ("导出 TIFF 文件", "TIFF 图像"),
         _ => return Err(format!("不支持的导出扩展名：{extension}")),
     };
-    let mut dialog = rfd::FileDialog::new()
-        .set_title(title)
-        .set_file_name(format!("{file_name}.{extension}"));
-    dialog = match extension.as_str() {
-        "jpg" => dialog.add_filter(label, &["jpg", "jpeg"]),
-        "psd" => dialog.add_filter(label, &["psd"]),
-        "pdf" => dialog.add_filter(label, &["pdf"]),
-        "eps" => dialog.add_filter(label, &["eps"]),
-        _ => dialog.add_filter(label, &["tif", "tiff"]),
+    let selected_path = match extension.as_str() {
+        "jpg" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["jpg", "jpeg"]).save_file(),
+        "psd" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["psd"]).save_file(),
+        "pdf" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["pdf"]).save_file(),
+        "eps" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["eps"]).save_file(),
+        _ => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["tif", "tiff"]).save_file(),
     };
-    let Some(mut path) = dialog.save_file() else { return Ok(None); };
+    let Some(mut path) = selected_path else { return Ok(None); };
     if !path.extension().and_then(|value| value.to_str()).is_some_and(|value| value.eq_ignore_ascii_case(&extension)) {
         path.set_extension(&extension);
     }
