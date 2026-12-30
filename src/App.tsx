@@ -371,8 +371,8 @@ export default function App() {
   const outlineCopyDragRef=useRef<{pointerId:number;sourceId:Id}|null>(null);
   const spacePressed=useRef(false);
   const doc = history.document;
-  // This currently validates a YGS3 projection only. Keep the UI explicit:
-  // the React canvas/history still uses YGS2 until every blocker is migrated.
+  // Rust YGS3 is authoritative for the native command families already bridged.
+  // The YGS2 projection remains a compatibility renderer for commands not yet migrated.
   useEffect(() => {
     let cancelled = false;
     const nativeDocument = ygs2ToNativeDocumentV3(doc);
@@ -382,8 +382,8 @@ export default function App() {
         if (cancelled) return;
         setNativeEngineLabel(
           migrationAudit.canBecomeCanonical
-            ? 'YGS3 结构校验通过 · 主编辑模型仍为 YGS2'
-            : `YGS3 结构校验通过 · ${migrationAudit.blockers.length} 项兼容数据待迁移 · 主编辑模型 YGS2`,
+            ? 'YGS3 结构校验通过 · 原生编辑命令由 Rust 会话执行'
+            : `YGS3 结构校验通过 · ${migrationAudit.blockers.length} 项兼容数据待迁移 · 暂不启用原生会话`,
         );
       })
       .catch(error => {
