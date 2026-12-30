@@ -1,5 +1,6 @@
 import type { EditorObject, Matrix, Point, VectorObject } from './model';
 import { applyProjective, invertProjective } from './projective';
+import { warpVectorPath, puppetWarpVectorPath } from './warp';
 
 export type Bounds = { x: number; y: number; width: number; height: number; minX: number; minY: number; maxX: number; maxY: number };
 const boundsFrom = (points: Point[]): Bounds | null => {
@@ -49,7 +50,7 @@ function pathPoints(g: Extract<VectorObject['geometry'], {nodes: unknown[]}>, sa
   }
   return out;
 }
-export function getLocalBounds(object: EditorObject): Bounds | null {
+function getUndeformedLocalBounds(object: EditorObject): Bounds | null {
   if(object.kind==='image') return boundsFrom([{x:object.x,y:object.y},{x:object.x+object.width,y:object.y+object.height}]);
   const v=object as VectorObject;
   if(v.kind==='rect'||v.kind==='ellipse') { const g=v.geometry as {x:number;y:number;width:number;height:number}; return boundsFrom([{x:g.x,y:g.y},{x:g.x+g.width,y:g.y+g.height}]); }
@@ -62,6 +63,13 @@ export function getLocalBounds(object: EditorObject): Bounds | null {
     for(const t of ts) points.push(cubicPoint(p0,p1,p2,p3,t));
   }
   return boundsFrom(points);
+}
+export function getLocalBounds(object: EditorObject): Bounds | null {
+  const base=getUndeformedLocalBounds(object);if(!base||object.kind==='image')return base;
+  const vector=object as VectorObject;
+  if(vector.warpMesh?.points.length){const points=vector.warpMesh.points;const xs=points.map(p=>p.x),ys=points.map(p=>p.y);const minX=Math.min(...xs),minY=Math.min(...ys),maxX=Math.max(...xs),maxY=Math.max(...ys);return {x:minX,y:minY,width:maxX-minX,height:maxY-minY,minX,minY,maxX,maxY};}
+  if(vector.puppetPins?.length){const points=[{x:base.minX,y:base.minY},{x:base.maxX,y:base.minY},{x:base.maxX,y:base.maxY},{x:base.minX,y:base.maxY},...vector.puppetPins.map(pin=>pin.target)];return boundsFrom(points);}
+  return base;
 }
 export function getObjectBounds(object: EditorObject): Bounds | null {
   const b=getLocalBounds(object); if(!b)return null;
