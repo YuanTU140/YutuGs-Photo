@@ -523,6 +523,19 @@ mod tests {
     }
 
     #[test]
+    fn object_selection_is_validated_and_removed_objects_are_pruned() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        session.select_objects(vec!["shape".into()]).unwrap();
+        assert_eq!(session.selection(), &["shape"]);
+        assert!(session.select_objects(vec!["missing".into()]).is_err());
+        assert!(session.select_objects(vec!["shape".into(), "shape".into()]).is_err());
+        session.apply(EditCommandV3::DeleteObject { object_id: "shape".into() }).unwrap();
+        assert!(session.selection().is_empty());
+        assert!(session.undo().unwrap());
+        assert!(session.selection().is_empty(), "undo must not silently reselect a restored object");
+    }
+
+    #[test]
     fn save_checkpoint_tracks_undo_and_redo_state() {
         let mut session = EditorSessionV3::new(sample()).unwrap();
         assert!(!session.is_dirty());
