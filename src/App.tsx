@@ -454,16 +454,6 @@ export default function App() {
       setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);
     });
   };
-    const previousId=activeDocumentTabIdRef.current;
-    const id=createId('tab');
-    const nextTab={id,nativeSessionId:nativeSessionIdForTab(id),history:createHistory(document),viewport:defaultViewport(),activeArtboardId:document.artboards[0]?.id??null,selection:emptySelection()};
-    setDocumentTabs(current=>[...current.map(tab=>tab.id===previousId?{...tab,history:historyRef.current,viewport,activeArtboardId,selection}:tab),nextTab]);
-    activeDocumentTabIdRef.current=nextTab.id;
-    setActiveDocumentTabId(nextTab.id);
-    commitHistoryState(nextTab.history);
-    setViewport(nextTab.viewport);setActiveArtboardId(nextTab.activeArtboardId);setLocalSelection(emptySelection());
-    setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);
-  };
   const closeDocumentTab=(id:string)=>{
     const target=documentTabs.find(tab=>tab.id===id);
     if(!target)return;
