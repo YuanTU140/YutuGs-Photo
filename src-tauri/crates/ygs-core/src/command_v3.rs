@@ -534,6 +534,27 @@ mod tests {
     }
 
     #[test]
+    fn layer_creation_and_deletion_are_native_undoable_commands() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let layer = crate::NativeLayer {
+            id: "layer-c".into(), name: "C".into(), parent_id: None, object_ids: vec![],
+            visible: true, locked: false, opacity: 1.0, blend_mode: BlendMode::Normal,
+            kind: crate::NativeLayerKind::Vector, fill_opacity: None, psd: None,
+        };
+        session.apply(EditCommandV3::InsertLayer { layer, artboard_id: "board".into(), layer_index: 1 }).unwrap();
+        assert_eq!(session.document().artboards[0].layer_ids, vec!["layer-a", "layer-c", "layer-b"]);
+        session.apply(EditCommandV3::DeleteLayer { layer_id: "layer-c".into() }).unwrap();
+        assert_eq!(session.document().artboards[0].layer_ids, vec!["layer-a", "layer-b"]);
+        session.undo().unwrap();
+        assert!(session.document().layers.iter().any(|item| item.id == "layer-c"));
+        session.undo().unwrap();
+        assert!(!session.document().layers.iter().any(|item| item.id == "layer-c"));
+        session.redo().unwrap();
+        session.redo().unwrap();
+        assert!(!session.document().layers.iter().any(|item| item.id == "layer-c"));
+    }
+
+    #[test]
     fn layer_state_and_order_commands_are_undoable() {
         let mut session = EditorSessionV3::new(sample()).unwrap();
         session.apply_batch(vec![
