@@ -215,6 +215,7 @@ export default function App() {
   const [contextTransformEditor,setContextTransformEditor]=useState<{kind:'scale'|'rotate'|'skew';value:string}|null>(null);
   const [contentAwareEditor,setContentAwareEditor]=useState<{objectId:Id;width:string;height:string}|null>(null);
   const [contentAwareBusy,setContentAwareBusy]=useState(false);
+  const [puppetAddMode,setPuppetAddMode]=useState(false);
   const [curve3Points,setCurve3Points]=useState<Point[]>([]);
   const [curve3PreviewPoint,setCurve3PreviewPoint]=useState<Point|null>(null);
   const [nodePreview,setNodePreview]=useState<{id:Id;geometry:import('./core/model').VectorPath}|null>(null);
@@ -282,6 +283,7 @@ export default function App() {
   }, [doc]);
   useEffect(()=>{setDocumentTabs(current=>current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab));},[activeDocumentTabId,history,viewport,activeArtboardId,selection]);
   useEffect(()=>{setPenPathSelection(null);},[activeDocumentTabId]);
+  useEffect(()=>{if(activeTool!=='node')setPuppetAddMode(false);},[activeTool]);
   const switchDocumentTab=(id:string)=>{if(id===activeDocumentTabId)return;setDocumentTabs(current=>current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab));const target=documentTabs.find(tab=>tab.id===id);if(!target)return;setActiveDocumentTabId(id);setHistory({type:'restore',state:target.history});setViewport(target.viewport);setActiveArtboardId(target.activeArtboardId);setSelection(target.selection);setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);};
   const addDocumentTab=(document:ReturnType<typeof createDocument>)=>{const nextTab={id:createId('tab'),history:createHistory(document),viewport:defaultViewport(),activeArtboardId:document.artboards[0]?.id??null,selection:emptySelection()};setDocumentTabs(current=>[...current.map(tab=>tab.id===activeDocumentTabId?{...tab,history,viewport,activeArtboardId,selection}:tab),nextTab]);setActiveDocumentTabId(nextTab.id);setHistory({type:'restore',state:nextTab.history});setViewport(nextTab.viewport);setActiveArtboardId(nextTab.activeArtboardId);setSelection(emptySelection());setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);};
   const closeDocumentTab=(id:string)=>{const target=documentTabs.find(tab=>tab.id===id);if(!target)return;if(target.history.past.length&&!window.confirm('该文档可能包含未保存的修改，确定关闭吗？'))return;if(documentTabs.length===1){const blank=createHistory(createDocument());const only={id:createId('tab'),history:blank,viewport:defaultViewport(),activeArtboardId:null,selection:emptySelection()};setDocumentTabs([only]);setActiveDocumentTabId(only.id);setHistory({type:'restore',state:blank});setViewport(defaultViewport());setActiveArtboardId(null);setSelection(emptySelection());return;}const remaining=documentTabs.filter(tab=>tab.id!==id);setDocumentTabs(remaining);if(id===activeDocumentTabId){const next=remaining[Math.max(0,documentTabs.findIndex(tab=>tab.id===id)-1)];setActiveDocumentTabId(next.id);setHistory({type:'restore',state:next.history});setViewport(next.viewport);setActiveArtboardId(next.activeArtboardId);setSelection(next.selection);}};
@@ -386,7 +388,7 @@ export default function App() {
     }catch(error){window.alert('内容识别缩放失败：'+(error instanceof Error?error.message:String(error)));}
     finally{setContentAwareBusy(false);}
   };
-  const startPuppetWarp=()=>{
+  const startPuppetWarp=()=>{setPuppetAddMode(true);
     const patches:Array<{id:Id;patch:Partial<EditorObject>}>=[]; 
     for(const object of selectedObjects){
       if(object.kind==='image'||object.kind==='text')continue;
@@ -522,6 +524,13 @@ ${error instanceof Error ? error.message : String(error)}`);
     if(event.button===0)lastMoveRef.current=null;if(penContextMenu)setPenContextMenu(null);
     if(!stageRef.current)return;
     const rect=stageRef.current.getBoundingClientRect(),screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
+    if(event.button===0&&puppetAddMode&&selection.objectIds.length===1&&stageRef.current){
+      const selected=doc.objects[selection.objectIds[0]],world=stagePoint(event,stageRef.current);
+      if(selected&&selected.kind!=='image'&&selected.kind!=='text'&&hitTest(objects,world,2/viewport.zoom)?.id===selected.id){
+        const unprojected=selected.projectiveTransform?applyProjective(world,invertProjective(selected.projectiveTransform)):world,local=applyMatrix(unprojected,invertMatrix(selected.transform)),bounds=getLocalBounds(selected);
+        if(bounds){const pin=addPuppetPin(selected.puppetPins??[],{id:createId('puppet-pin'),source:local,target:local,radius:Math.max(12,Math.hypot(bounds.width,bounds.height)*0.55)});setHistory({type:'command',command:{type:'object.update.batch',patches:[{id:selected.id,patch:{puppetPins:pin}}]}});event.preventDefault();return;}
+      }
+    }
     if(event.button===0&&event.target instanceof Element){
       const warpRow=event.target.getAttribute('data-warp-row'),warpColumn=event.target.getAttribute('data-warp-column'),puppetPinId=event.target.getAttribute('data-puppet-pin');
       const targetId=selection.objectIds.length===1?selection.objectIds[0]:null,target=targetId?doc.objects[targetId]:null;
