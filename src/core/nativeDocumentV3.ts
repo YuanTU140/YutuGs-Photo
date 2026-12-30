@@ -1,4 +1,5 @@
-import type { YgsDocument, VectorObject, RasterObject, VectorPath, Color, PsdLayerMetadata } from './model';
+import { createDocument } from './model';
+import type { YgsDocument, VectorObject, RasterObject, VectorPath, Color, PsdLayerMetadata, EditorObject } from './model';
 
 export type V3Color =
   | { space: 'rgb'; r: number; g: number; b: number; a: number }
@@ -493,4 +494,100 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     });
   }
   return restored;
+}
+
+
+/**
+ * Builds a deliberately lossy *display-only* compatibility projection for native
+ * documents that do not carry a YGS2 source snapshot (for example, freshly imported
+ * CDR files). The Rust YGS3 session remains authoritative; unsupported native object
+ * kinds and paints stay in YGS3 and are not rewritten or deleted by this projection.
+ */
+export function nativeDocumentV3ToCanvasProjection(native: NativeDocumentV3Json): YgsDocument {
+  if (native.magic !== 'YGS3' || native.schema_version !== 3) throw new Error('不支持的 YGS3 文档版本');
+  if (native.source_payloads?.ygs2_json) return nativeDocumentV3ToYgs2(native);
+
+  const firstBoard = native.artboards[0];
+  const seed = createDocument(native.name, firstBoard?.width ?? 1920, firstBoard?.height ?? 1080);
+  seed.id = native.id;
+  seed.name = native.name;
+  seed.units = native.units ?? 'px';
+  seed.resolutionDpi = native.resolution_dpi ?? 300;
+  seed.colorMode = native.color_space.toLowerCase().includes('cmyk') ? 'CMYK' : 'RGB';
+  seed.artboards = native.artboards.map(board => ({
+    id: board.id, name: board.name, x: board.x, y: board.y, width: board.width, height: board.height,
+    layerIds: [...board.layer_ids],
+    background: board.background ? (v3ColorToCss({ type: 'solid', color: board.background }) ?? 'transparent') : 'transparent',
+  }));
+  seed.layers = native.layers.map(layer => ({
+    id: layer.id, name: layer.name, parentId: layer.parent_id, objectIds: [], visible: layer.visible,
+    locked: layer.locked, opacity: layer.opacity, fillOpacity: layer.fill_opacity ?? undefined,
+    blendMode: layer.blend_mode === 'pass_through' ? 'pass through' : layer.blend_mode,
+    kind: layer.kind === 'raster' ? 'pixel' : layer.kind === 'text' ? 'vector' : layer.kind,
+    psd: null,
+  }));
+  seed.objects = {};
+  seed.assets = {};
+  const displayObjects: NativeDocumentV3Json['objects'] = [];
+  for (const item of native.objects) {
+    const base = {
+      id: item.id, name: item.name, transform: [...item.transform.matrix] as EditorObject['transform'],
+      projectiveTransform: item.projective_transform ? [...item.projective_transform] as NonNullable<EditorObject['projectiveTransform']> : undefined,
+      opacity: item.transform.opacity, visible: item.visible, locked: item.locked, layerId: item.layer_id,
+    };
+    let object: EditorObject | null = null;
+    try {
+      if (item.geometry.kind === 'image') {
+        const asset = native.assets.find(value => value.id === item.geometry.asset_id);
+        if (!asset || asset.external_uri || !asset.data.length) continue;
+        const mime = asset.mime_type || 'application/octet-stream';
+        seed.assets[asset.id] = {
+          id: asset.id, mimeType: mime, byteLength: asset.data.length, contentHash: asset.content_hash ?? '',
+          storageKey: `embedded:${asset.id}`, width: Math.max(1, Math.ceil(item.geometry.width)),
+          height: Math.max(1, Math.ceil(item.geometry.height)), dataUrl: encodeDataUrlBytes(mime, asset.data),
+        };
+        object = { ...base, kind: 'image', assetId: asset.id, x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height };
+      } else if (item.geometry.kind === 'path' || item.geometry.kind === 'rectangle' || item.geometry.kind === 'ellipse' || item.geometry.kind === 'text') {
+        const fill = v3FillToLegacy(item.fill);
+        const stroke = v3FillToLegacy(item.stroke.paint);
+        const paint = {
+          fill: fill.color, gradient: fill.gradient, stroke: stroke.color, strokeGradient: stroke.gradient,
+          strokeWidth: item.stroke.width, strokeLinecap: item.stroke.line_cap as VectorObject['strokeLinecap'],
+          strokeLinejoin: item.stroke.line_join as VectorObject['strokeLinejoin'], strokeMiterlimit: item.stroke.miter_limit,
+          strokeDasharray: item.stroke.dash_array.length ? item.stroke.dash_array.join(' ') : null,
+          compositeMode: item.blend_mode as VectorObject['compositeMode'],
+        };
+        if (item.geometry.kind === 'path') object = { ...base, ...paint, kind: 'path', geometry: item.geometry.path };
+        if (item.geometry.kind === 'rectangle') object = { ...base, ...paint, kind: 'rect', geometry: { x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height } };
+        if (item.geometry.kind === 'ellipse') object = { ...base, ...paint, kind: 'ellipse', geometry: { x: item.geometry.cx - item.geometry.rx, y: item.geometry.cy - item.geometry.ry, width: item.geometry.rx * 2, height: item.geometry.ry * 2 } };
+        if (item.geometry.kind === 'text') {
+          const text = item.geometry.data;
+          object = { ...base, ...paint, kind: 'text', geometry: { x: text.x, y: text.y, text: text.text, fontFamily: text.font_family, fontSize: text.font_size, fontWeight: text.font_weight, fontStyle: text.font_style, letterSpacing: text.letter_spacing } };
+        }
+      }
+    } catch {
+      // A display projection must never coerce an unsupported native paint to a different one.
+      object = null;
+    }
+    if (!object) continue;
+    seed.objects[object.id] = object;
+    displayObjects.push(item);
+  }
+  const displayIds = new Set(displayObjects.map(item => item.id));
+  seed.layers = seed.layers.map(layer => {
+    const nativeLayer = native.layers.find(item => item.id === layer.id)!;
+    return { ...layer, objectIds: nativeLayer.object_ids.filter(id => displayIds.has(id)) };
+  });
+  seed.guides = (native.guides ?? []).map(guide => ({
+    id: guide.id, axis: guide.axis, position: guide.position, locked: guide.locked, visible: guide.visible,
+    color: guide.color ? (v3ColorToCss({ type: 'solid', color: guide.color }) ?? undefined) : undefined,
+    artboardId: guide.artboard_id ?? undefined, scope: guide.scope,
+  }));
+  const displayNative: NativeDocumentV3Json = {
+    ...native, objects: displayObjects,
+    layers: native.layers.map(layer => ({ ...layer, object_ids: layer.object_ids.filter(id => displayIds.has(id)), psd: null })),
+    spot_inks: [], source_files: [],
+    source_payloads: { ...native.source_payloads, ygs2_json: JSON.stringify(seed) },
+  };
+  return nativeDocumentV3ToYgs2(displayNative);
 }
