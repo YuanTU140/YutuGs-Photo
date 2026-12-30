@@ -27,6 +27,28 @@ describe('YGS3 native command bridge', () => {
     }]);
   });
 
+  it('translates object movement and multi-object transforms to native matrix commands', () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('Transform bridge'));
+    const layer = document.layers[0];
+    const object = {
+      id: 'shape-a', name: 'Shape A', layer_id: layer.id,
+      transform: { matrix: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number], opacity: 0.8 },
+      geometry: { kind: 'rectangle' as const, x: 0, y: 0, width: 20, height: 10, rx: 0, ry: 0 },
+      fill: null,
+      stroke: { paint: { type: 'none' as const }, width: 0, line_cap: 'butt', line_join: 'miter', miter_limit: 4, dash_array: [], dash_offset: 0 },
+      clip_path: null, mask: null, blend_mode: 'normal', visible: true, locked: false,
+    };
+    document.objects.push(object);
+    layer.object_ids.push(object.id);
+    expect(toNativeEditCommandsV3({
+      type: 'object.transform', id: object.id, matrix: [1, 0, 0, 1, 25, 40],
+    }, document)).toEqual([{
+      command: 'set_object_transform', object_id: object.id,
+      transform: { matrix: [1, 0, 0, 1, 25, 40], opacity: 0.8 },
+    }]);
+    expect(toNativeEditCommandsV3({ type: 'object.reorder', id: object.id, direction: 'up' }, document)).toEqual([]);
+  });
+
   it('refuses unsupported blend modes rather than silently degrading them', () => {
     const document = ygs2ToNativeDocumentV3(createDocument('Unsupported blend'));
     expect(toNativeEditCommandsV3({
@@ -34,10 +56,5 @@ describe('YGS3 native command bridge', () => {
     }, document)).toBeNull();
   });
 
-  it('does not emit a command for an object reorder already at the requested edge', () => {
-    const document = ygs2ToNativeDocumentV3(createDocument('Empty layer'));
-    expect(toNativeEditCommandsV3({
-      type: 'object.reorder', id: 'missing', direction: 'up',
-    }, document)).toThrow();
-  });
+
 });
