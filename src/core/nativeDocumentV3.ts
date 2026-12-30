@@ -89,6 +89,7 @@ export type NativeDocumentV3Json = {
   objects: Array<{
     id: string; name: string; layer_id: string;
     transform: { matrix: [number, number, number, number, number, number]; opacity: number };
+    projective_transform: [number, number, number, number, number, number, number, number, number] | null;
     geometry: V3Geometry; fill: V3Fill | null;
     stroke: { paint: V3Fill; width: number; line_cap: string; line_join: string; miter_limit: number; dash_array: number[]; dash_offset: number };
     clip_path: { object_id: string; inverted: boolean } | null;
@@ -167,7 +168,6 @@ export function auditYgs2DocumentForV3Migration(doc: YgsDocument): Ygs3Migration
   }
 
   for (const object of Object.values(doc.objects)) {
-    if (object.projectiveTransform) blockers.add(`透视变换尚未映射到 YGS3：${object.id}`);
     if (object.kind === 'image') {
       const asset = doc.assets[object.assetId];
       if (!asset) blockers.add(`图像资源引用缺失：${object.id}`);
@@ -263,6 +263,7 @@ export function ygs2ToNativeDocumentV3(doc: YgsDocument): NativeDocumentV3Json {
       name: object.name,
       layer_id: object.layerId,
       transform: { matrix: [...object.transform] as [number, number, number, number, number, number], opacity: object.opacity },
+      projective_transform: object.projectiveTransform ? [...object.projectiveTransform] as [number, number, number, number, number, number, number, number, number] : null,
       fill: vectorForPaint ? paintToV3(vectorForPaint.fill, vectorForPaint.gradient) : null,
       stroke: {
         paint: vectorForPaint ? paintToV3(vectorForPaint.stroke, vectorForPaint.strokeGradient) : { type: 'none' } as V3Fill,
@@ -401,6 +402,7 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     original.name = item.name;
     original.layerId = item.layer_id;
     original.transform = [...item.transform.matrix] as YgsDocument['objects'][string]['transform'];
+    original.projectiveTransform = item.projective_transform ? [...item.projective_transform] : undefined;
     original.visible = item.visible;
     original.locked = item.locked;
     original.opacity = item.transform.opacity;
