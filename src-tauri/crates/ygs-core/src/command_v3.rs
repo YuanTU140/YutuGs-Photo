@@ -10,6 +10,7 @@ pub enum EditCommandV3 {
     SetObjectVisibility { object_id: String, visible: bool },
     SetObjectLocked { object_id: String, locked: bool },
     SetObjectTransform { object_id: String, transform: Transform },
+    SetObjectProjectiveTransform { object_id: String, transform: Option<[f64; 9]> },
     SetObjectFill { object_id: String, fill: Option<Fill> },
     SetObjectStroke { object_id: String, stroke: Stroke },
     SetTextContent { object_id: String, text: String },
@@ -133,6 +134,14 @@ impl EditorSessionV3 {
                 let object = next.objects.iter_mut().find(|item| item.id == object_id)
                     .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
                 object.transform = transform;
+            }
+            EditCommandV3::SetObjectProjectiveTransform { object_id, transform } => {
+                if transform.as_ref().is_some_and(|matrix| !matrix.iter().all(|value| value.is_finite())) {
+                    return Err(EditErrorV3(format!("对象透视变换包含非有限数值：{object_id}")));
+                }
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                object.projective_transform = transform;
             }
             EditCommandV3::SetObjectFill { object_id, fill } => {
                 let object = next.objects.iter_mut().find(|item| item.id == object_id)
@@ -435,7 +444,7 @@ mod tests {
     fn sample() -> NativeDocumentV3 {
         let object = NativeObject {
             id: "shape".into(), name: "Shape".into(), layer_id: "layer-a".into(),
-            transform: Transform::default(),
+            transform: Transform::default(), projective_transform: None,
             geometry: NativeObjectKind::Path { path: NativePath {
                 nodes: vec![PathNode { anchor: Point { x: 0.0, y: 0.0 }, in_handle: None, out_handle: None, kind: NodeKind::Corner }],
                 segments: vec![PathSegment::Move { to: 0 }], closed: false, fill_rule: FillRule::Nonzero,
