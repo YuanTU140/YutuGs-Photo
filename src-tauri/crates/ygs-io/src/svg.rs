@@ -233,7 +233,7 @@ fn walk(node: Node<'_, '_>, layer_id: &str, next_id: &mut usize, objects: &mut V
         let name = child.attribute("id").map(str::to_string).unwrap_or_else(|| format!("{tag} {next_id}"));
         let style_opacity = style.get("opacity").and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite()).unwrap_or(1.0).clamp(0.0,1.0);
         let opacity = (parent_opacity * style_opacity).clamp(0.0,1.0);
-        objects.push(NativeObject { id:id.clone(), name, layer_id:layer_id.into(), transform:Transform{matrix:Matrix(matrix),opacity},
+        objects.push(NativeObject { id:id.clone(), name, layer_id:layer_id.into(), transform:Transform{matrix:Matrix(matrix),opacity}, projective_transform:None,
             geometry, fill, stroke, clip_path:clip_ref.map(|object_id|ClipPath{object_id,inverted:false}), mask:mask_ref.map(|(object_id,luminance)|Mask{object_id,luminance}), blend_mode:BlendMode::Normal, visible:true, locked:false });
         object_ids.push(id);
     }
@@ -614,14 +614,14 @@ fn parse_clip_and_mask_definitions(root:Node<'_,'_>,layer_id:&str,next_id:&mut u
             let child_matrix=child.attribute("transform").map(parse_transform).unwrap_or([1.0,0.0,0.0,1.0,0.0,0.0]);
             let matrix=multiply_transform(definition_matrix,child_matrix);
             objects.push(NativeObject{id:id.clone(),name:child.attribute("id").unwrap_or(definition_id).to_string(),layer_id:layer_id.into(),
-                transform:Transform{matrix:Matrix(matrix),opacity},geometry,fill,stroke:Stroke::default(),clip_path:None,mask:None,
+                transform:Transform{matrix:Matrix(matrix),opacity},projective_transform:None,geometry,fill,stroke:Stroke::default(),clip_path:None,mask:None,
                 blend_mode:BlendMode::Normal,visible:false,locked:true});
             object_ids.push(id.clone());child_ids.push(id);
         }
         if child_ids.is_empty(){warnings.push(format!("SVG 定义 #{definition_id} 没有可转换的裁剪/蒙版几何对象。"));continue;}
         let reference=if child_ids.len()==1{child_ids[0].clone()}else{
             *next_id+=1;let id=format!("svg-definition-group-{next_id}");
-            objects.push(NativeObject{id:id.clone(),name:definition_id.to_string(),layer_id:layer_id.into(),transform:Transform::default(),
+            objects.push(NativeObject{id:id.clone(),name:definition_id.to_string(),layer_id:layer_id.into(),transform:Transform::default(),projective_transform:None,
                 geometry:NativeObjectKind::Group{data:GroupData{child_ids,isolated:true}},fill:None,stroke:Stroke::default(),
                 clip_path:None,mask:None,blend_mode:BlendMode::Normal,visible:false,locked:true});
             object_ids.push(id.clone());id
