@@ -1,5 +1,6 @@
 import type { EditorCommand } from './commands';
-import type { NativeDocumentV3Json } from './nativeDocumentV3';
+import { reduceDocument } from './commands';
+import { nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3, type NativeDocumentV3Json } from './nativeDocumentV3';
 import type { NativeEditCommandV3 } from './nativeEditorV3';
 
 const matrixTuple = (matrix: readonly number[]): [number, number, number, number, number, number] => [matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]];
@@ -103,6 +104,18 @@ export function toNativeEditCommandsV3(
       }
       return result;
     }
+    case 'layer.add': {
+      const legacy = nativeDocumentV3ToYgs2(document);
+      const nextLegacy = reduceDocument(legacy, command);
+      const projected = ygs2ToNativeDocumentV3(nextLegacy);
+      const layer = projected.layers.find(item => item.id === command.layer.id);
+      const artboard = document.artboards.find(item => item.id === command.artboardId);
+      if (!layer || !artboard) throw new Error('无法为新图层生成完整的 YGS3 原生数据');
+      return [{ command: 'insert_layer', layer, artboard_id: command.artboardId, layer_index: artboard.layer_ids.length }];
+    }
+    case 'layer.delete':
+      if (!document.layers.some(item => item.id === command.id)) throw new Error(`YGS3 图层不存在：${command.id}`);
+      return [{ command: 'delete_layer', layer_id: command.id }];
     case 'layer.update': {
       const layer = document.layers.find(item => item.id === command.id);
       if (!layer) throw new Error(`YGS3 图层不存在：${command.id}`);
