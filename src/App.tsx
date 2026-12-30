@@ -335,6 +335,7 @@ export default function App() {
       const bounds=getLocalBounds(object);if(!bounds)continue;
       let mesh=object.warpMesh??createWarpMesh({x:bounds.minX,y:bounds.minY,width:Math.max(1,bounds.width),height:Math.max(1,bounds.height)});
       try{
+        if(operation==='remove'&&!object.warpMesh)continue;
         if(operation==='horizontal')mesh=splitWarpMesh(mesh,'horizontal');
         else if(operation==='vertical')mesh=splitWarpMesh(mesh,'vertical');
         else if(operation==='cross'){mesh=splitWarpMesh(mesh,'horizontal');mesh=splitWarpMesh(mesh,'vertical');}
@@ -524,7 +525,7 @@ ${error instanceof Error ? error.message : String(error)}`);
     if(event.button===0)lastMoveRef.current=null;if(penContextMenu)setPenContextMenu(null);
     if(!stageRef.current)return;
     const rect=stageRef.current.getBoundingClientRect(),screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
-    if(event.button===0&&puppetAddMode&&selection.objectIds.length===1&&stageRef.current){
+    if(event.button===0&&puppetAddMode&&selection.objectIds.length===1&&stageRef.current&&!(event.target instanceof Element&&(event.target.hasAttribute('data-puppet-pin')||event.target.hasAttribute('data-warp-row')))){
       const selected=doc.objects[selection.objectIds[0]],world=stagePoint(event,stageRef.current);
       if(selected&&selected.kind!=='image'&&selected.kind!=='text'&&hitTest(objects,world,2/viewport.zoom)?.id===selected.id){
         const unprojected=selected.projectiveTransform?applyProjective(world,invertProjective(selected.projectiveTransform)):world,local=applyMatrix(unprojected,invertMatrix(selected.transform)),bounds=getLocalBounds(selected);
