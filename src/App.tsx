@@ -94,6 +94,7 @@ export default function App() {
   const nativeSessionInitializationPromisesRef=useRef(new Map<string,Promise<void>>());
   const [nativeSessionStates,setNativeSessionStates]=useState<Record<string,'initializing'|'ready'|'blocked'|'error'>>({});
   const historyRef=useRef(history);
+  const setLocalSelectionRef=useRef<(value:SelectionState|((current:SelectionState)=>SelectionState))=>void>(()=>{});
   const nativeCommandQueueRef=useRef<Promise<void>>(Promise.resolve());
   const commitHistoryState=(next:HistoryState)=>{historyRef.current=next;dispatchHistory({type:'restore',state:next});};
   const syncHistoryFromNativeSnapshot=(snapshot:NativeSessionSnapshotV3,operation:'command'|'undo'|'redo')=>{
@@ -105,7 +106,7 @@ export default function App() {
         ?{...current,document,past:current.past.slice(0,-1),future:[current.document,...current.future]}
         :{...current,document,past:[...current.past,current.document].slice(-current.limit),future:current.future.slice(1)};
     commitHistoryState(next);
-    setLocalSelection(current=>{const ids=snapshot.selection;const active= current.activeObjectId&&ids.includes(current.activeObjectId)?current.activeObjectId:ids.at(-1)??null;return {...current,objectIds:ids,activeObjectId:active};});
+    setLocalSelectionRef.current(current=>{const ids=snapshot.selection;const active= current.activeObjectId&&ids.includes(current.activeObjectId)?current.activeObjectId:ids.at(-1)??null;return {...current,objectIds:ids,activeObjectId:active};});
   };
   const syncNativeSessionToHistory=async(tabId:string,sessionId:string,document:HistoryState['document'])=>{
     const audit=auditYgs2DocumentForV3Migration(document);
@@ -167,6 +168,7 @@ export default function App() {
   const [viewport, setViewport] = useState(defaultViewport());
   const [activeTool, setActiveTool] = useState('select');
   const [selection, setLocalSelection] = useState<SelectionState>(emptySelection);
+  setLocalSelectionRef.current=setLocalSelection;
   const setSelection=(next:SelectionState)=>{
     const tab=documentTabs.find(item=>item.id===activeDocumentTabId);
     if(!tab){setLocalSelection(next);return;}
