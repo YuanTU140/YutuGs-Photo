@@ -475,6 +475,30 @@ fn inspect_cdr_bytes(bytes: Vec<u8>, file_name: String) -> Result<serde_json::Va
     }))
 }
 
+/// Parse CDR, convert it to validated YGS3, and create the document's long-lived Rust session.
+#[tauri::command]
+fn import_cdr_to_native_document_v3_session(
+    state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>,
+    session_id: String,
+    bytes: Vec<u8>,
+    file_name: String,
+) -> Result<serde_json::Value, String> {
+    let imported = ygs_io::import_cdr_to_ygs3(&bytes, &file_name)?;
+    let report = imported.report;
+    let snapshot = state.create(session_id, imported.document)
+        .map_err(|error| error.to_string())?;
+    Ok(serde_json::json!({
+        "session": snapshot,
+        "report": {
+            "pages": report.pages,
+            "layers": report.layers,
+            "editableObjects": report.editable_objects,
+            "preservedUnknownObjects": report.preserved_unknown_objects,
+            "warnings": report.warnings,
+        }
+    }))
+}
+
 /// Import SVG source into editable native YGS3 objects without rasterizing the page.
 #[tauri::command]
 fn import_svg_to_native_document_v3(source: String, file_name: Option<String>) -> Result<serde_json::Value, String> {
@@ -572,6 +596,7 @@ pub fn run() {
             save_export_file,
             read_dropped_file,
             inspect_cdr_bytes,
+            import_cdr_to_native_document_v3_session,
             validate_native_document,
             validate_native_document_v3,
             apply_native_document_v3_command,
@@ -621,4 +646,30 @@ pub fn run() {
                 stop_local_services(app_handle);
             }
         });
+}
+
+
+#[cfg(test)]
+mod cdr_session_integration_tests {
+    use super::*;
+
+    #[test]
+    fn real_cdr_fixture_converts_and_enters_a_rust_owned_ygs3_session() {
+        let bytes = include_bytes!("../crates/ygs-io/tests/fixtures/gaussian-blur.cdr");
+        let imported = ygs_io::import_cdr_to_ygs3(bytes, "gaussian-blur.cdr")
+            .expect("CDR fixture should parse and convert into YGS3");
+        assert_eq!(imported.report.pages, 1);
+        assert_eq!(imported.document.magic, "YGS3");
+        assert_eq!(imported.document.objects.len(), 2);
+        imported.document.validate().expect("converted YGS3 document should validate");
+
+        let registry = ygs_core::NativeSessionRegistryV3::default();
+        let snapshot = registry.create("cdr-fixture-session".into(), imported.document)
+            .expect("converted CDR document should create a native session");
+        assert_eq!(snapshot.document.name, "gaussian-blur.cdr");
+        assert_eq!(snapshot.document.artboards.len(), 1);
+        assert_eq!(snapshot.document.objects.len(), 2);
+        assert!(!snapshot.is_dirty);
+        assert_eq!(registry.snapshot("cdr-fixture-session").unwrap(), snapshot);
+    }
 }
