@@ -443,7 +443,18 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
 
   for (const layer of native.layers) {
     const original = restored.layers.find(item => item.id === layer.id);
-    if (!original) throw new Error(`YGS3 新增图层尚未具备安全的 YGS2 回退映射：${layer.id}`);
+    if (!original) {
+      if (layer.psd) throw new Error(`YGS3 新增图层的 PSD 专有元数据尚未具备 YGS2 回退映射：${layer.id}`);
+      restored.layers.push({
+        id: layer.id, name: layer.name, parentId: layer.parent_id,
+        objectIds: [...layer.object_ids], visible: layer.visible, locked: layer.locked,
+        opacity: layer.opacity, fillOpacity: layer.fill_opacity ?? undefined,
+        blendMode: layer.blend_mode === 'pass_through' ? 'pass through' : layer.blend_mode,
+        kind: layer.kind === 'raster' ? 'pixel' : layer.kind === 'text' ? 'vector' : layer.kind,
+        psd: null,
+      });
+      continue;
+    }
     original.name = layer.name;
     original.parentId = layer.parent_id;
     original.objectIds = [...layer.object_ids];
@@ -468,6 +479,9 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     } : null;
     original.kind = layer.kind === 'raster' ? 'pixel' : layer.kind === 'text' ? 'vector' : layer.kind;
   }
+  const nativeLayerIds = new Set(native.layers.map(item => item.id));
+  restored.layers = restored.layers.filter(layer => nativeLayerIds.has(layer.id));
+
   for (const artboard of native.artboards) {
     const original = restored.artboards.find(item => item.id === artboard.id);
     if (!original) throw new Error(`YGS3 新增画板尚未具备安全的 YGS2 回退映射：${artboard.id}`);
