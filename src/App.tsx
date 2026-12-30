@@ -145,7 +145,7 @@ export default function App() {
       const initialization=nativeSessionInitializationPromisesRef.current.get(tab.id);
       if(initialization)await initialization.catch(()=>undefined);
       const controller=nativeSessionManagerRef.current.get(tab.nativeSessionId);
-      if(action.type==='command'&&controller&&nativeSessionStates[tab.id]==='ready'){
+      if(action.type==='command'&&controller){
         try{
           const commands=toNativeEditCommandsV3(action.command,controller.document);
           if(commands!==null){
@@ -160,11 +160,11 @@ export default function App() {
           return;
         }
       }
-      if(action.type==='undo'&&controller&&controller.canUndo&&nativeSessionStates[tab.id]==='ready'){
+      if(action.type==='undo'&&controller&&controller.canUndo){
         try{await controller.undo();syncHistoryFromNativeSnapshot(controller.snapshot,'undo');return;}
         catch(error){setNativeSessionStates(current=>({...current,[tab.id]:'error'}));window.alert(`YGS3 撤销失败：${error instanceof Error?error.message:String(error)}`);return;}
       }
-      if(action.type==='redo'&&controller&&controller.canRedo&&nativeSessionStates[tab.id]==='ready'){
+      if(action.type==='redo'&&controller&&controller.canRedo){
         try{await controller.redo();syncHistoryFromNativeSnapshot(controller.snapshot,'redo');return;}
         catch(error){setNativeSessionStates(current=>({...current,[tab.id]:'error'}));window.alert(`YGS3 重做失败：${error instanceof Error?error.message:String(error)}`);return;}
       }
