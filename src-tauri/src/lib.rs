@@ -408,6 +408,44 @@ fn save_document_file(file_name: String, bytes: Vec<u8>) -> Result<Option<String
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+/// Save a generated export through the native Windows Save As dialog.
+#[tauri::command]
+fn save_export_file(file_name: String, extension: String, bytes: Vec<u8>) -> Result<Option<String>, String> {
+    let extension = extension.trim().trim_start_matches('.').to_ascii_lowercase();
+    let (title, label) = match extension.as_str() {
+        "jpg" => ("导出 JPEG 文件", "JPEG 图像"),
+        "psd" => ("导出 Photoshop 文件", "Photoshop PSD"),
+        "pdf" => ("导出 PDF 文件", "PDF 文档"),
+        "eps" => ("导出 EPS 文件", "EPS 文件"),
+        "tif" | "tiff" => ("导出 TIFF 文件", "TIFF 图像"),
+        _ => return Err(format!("不支持的导出扩展名：{extension}")),
+    };
+    let mut dialog = rfd::FileDialog::new()
+        .set_title(title)
+        .set_file_name(format!("{file_name}.{extension}"));
+    dialog = match extension.as_str() {
+        "jpg" => dialog.add_filter(label, &["jpg", "jpeg"]),
+        "psd" => dialog.add_filter(label, &["psd"]),
+        "pdf" => dialog.add_filter(label, &["pdf"]),
+        "eps" => dialog.add_filter(label, &["eps"]),
+        _ => dialog.add_filter(label, &["tif", "tiff"]),
+    };
+    let Some(mut path) = dialog.save_file() else { return Ok(None); };
+    if !path.extension().and_then(|value| value.to_str()).is_some_and(|value| value.eq_ignore_ascii_case(&extension)) {
+        path.set_extension(&extension);
+    }
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new().create(true).truncate(true).write(true).open(&path)
+        .map_err(|error| format!("无法创建导出文件：{error}"))?;
+    file.write_all(&bytes).map_err(|error| format!("写入导出文件失败：{error}"))?;
+    file.sync_all().map_err(|error| format!("同步导出文件失败：{error}"))?;
+    let saved_len = std::fs::metadata(&path).map_err(|error| format!("验证导出文件失败：{error}"))?.len();
+    if saved_len != bytes.len() as u64 {
+        return Err(format!("导出文件校验失败：预期 {} 字节，实际 {} 字节", bytes.len(), saved_len));
+    }
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 /// Read a file explicitly dropped onto the desktop window.
 #[tauri::command]
 fn read_dropped_file(path: String) -> Result<DroppedFile, String> {
@@ -515,6 +553,7 @@ pub fn run() {
             list_installed_fonts,
             save_secondary_print_svg,
             save_document_file,
+            save_export_file,
             read_dropped_file,
             validate_native_document,
             validate_native_document_v3,
