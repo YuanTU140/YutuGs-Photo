@@ -180,7 +180,7 @@ export default function App() {
         const ids=snapshot.selection;
         const active=next.activeObjectId&&ids.includes(next.activeObjectId)?next.activeObjectId:ids.at(-1)??null;
         setLocalSelection({...next,objectIds:ids,activeObjectId:active});
-      }catch(error){
+      }catch{
         setNativeSessionStates(current=>({...current,[tab.id]:'error'}));
         setLocalSelection(next);
       }
