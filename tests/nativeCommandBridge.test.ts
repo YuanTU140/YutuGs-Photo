@@ -47,6 +47,14 @@ describe('YGS3 native command bridge', () => {
       transform: { matrix: [1, 0, 0, 1, 25, 40], opacity: 0.8 },
     }]);
     expect(toNativeEditCommandsV3({ type: 'object.reorder', id: object.id, direction: 'up' }, document)).toEqual([]);
+    expect(toNativeEditCommandsV3({
+      type: 'object.projective.batch',
+      transforms: [{ id: object.id, matrix: [1, 0, 0, 0, 1, 0, 0.001, 0.002, 1] }],
+    }, document)).toEqual([{
+      command: 'set_object_projective_transform', object_id: object.id,
+      transform: [1, 0, 0, 0, 1, 0, 0.001, 0.002, 1],
+    }]);
+
   });
 
   it('refuses unsupported blend modes rather than silently degrading them', () => {
