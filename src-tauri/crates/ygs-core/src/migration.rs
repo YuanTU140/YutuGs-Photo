@@ -92,6 +92,7 @@ pub fn migrate_legacy_document(source: &Document) -> Result<MigrationResult, Str
             name: object.id.clone(),
             layer_id: object.layer_id.clone(),
             transform: Transform::default(),
+            projective_transform: None,
             geometry,
             fill: object.fill.as_deref().and_then(parse_hex_color).map(|color| Fill::Solid { color }),
             stroke: Stroke {
