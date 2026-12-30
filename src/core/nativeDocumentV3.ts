@@ -536,9 +536,10 @@ export function nativeDocumentV3ToCanvasProjection(native: NativeDocumentV3Json)
       opacity: item.transform.opacity, visible: item.visible, locked: item.locked, layerId: item.layer_id,
     };
     let object: EditorObject | null = null;
+    const geometry = item.geometry;
     try {
-      if (item.geometry.kind === 'image') {
-        const asset = native.assets.find(value => value.id === item.geometry.asset_id);
+      if (geometry.kind === 'image') {
+        const asset = native.assets.find(value => value.id === geometry.asset_id);
         if (!asset || asset.external_uri || !asset.data.length) continue;
         const mime = asset.mime_type || 'application/octet-stream';
         seed.assets[asset.id] = {
@@ -546,8 +547,8 @@ export function nativeDocumentV3ToCanvasProjection(native: NativeDocumentV3Json)
           storageKey: `embedded:${asset.id}`, width: Math.max(1, Math.ceil(item.geometry.width)),
           height: Math.max(1, Math.ceil(item.geometry.height)), dataUrl: encodeDataUrlBytes(mime, asset.data),
         };
-        object = { ...base, kind: 'image', assetId: asset.id, x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height };
-      } else if (item.geometry.kind === 'path' || item.geometry.kind === 'rectangle' || item.geometry.kind === 'ellipse' || item.geometry.kind === 'text') {
+        object = { ...base, kind: 'image', assetId: asset.id, x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height };
+      } else if (geometry.kind === 'path' || geometry.kind === 'rectangle' || geometry.kind === 'ellipse' || geometry.kind === 'text') {
         const fill = v3FillToLegacy(item.fill);
         const stroke = v3FillToLegacy(item.stroke.paint);
         if (item.fill && item.fill.type !== 'none' && !fill.color && !fill.gradient) throw new Error('原生填充颜色无法安全投影');
@@ -559,11 +560,11 @@ export function nativeDocumentV3ToCanvasProjection(native: NativeDocumentV3Json)
           strokeDasharray: item.stroke.dash_array.length ? item.stroke.dash_array.join(' ') : null,
           compositeMode: item.blend_mode as VectorObject['compositeMode'],
         };
-        if (item.geometry.kind === 'path') object = { ...base, ...paint, kind: 'path', geometry: item.geometry.path };
-        if (item.geometry.kind === 'rectangle') object = { ...base, ...paint, kind: 'rect', geometry: { x: item.geometry.x, y: item.geometry.y, width: item.geometry.width, height: item.geometry.height } };
-        if (item.geometry.kind === 'ellipse') object = { ...base, ...paint, kind: 'ellipse', geometry: { x: item.geometry.cx - item.geometry.rx, y: item.geometry.cy - item.geometry.ry, width: item.geometry.rx * 2, height: item.geometry.ry * 2 } };
-        if (item.geometry.kind === 'text') {
-          const text = item.geometry.data;
+        if (geometry.kind === 'path') object = { ...base, ...paint, kind: 'path', geometry: { nodes: geometry.path.nodes, segments: geometry.path.segments, closed: geometry.path.closed, fillRule: geometry.path.fill_rule } };
+        if (geometry.kind === 'rectangle') object = { ...base, ...paint, kind: 'rect', geometry: { x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height } };
+        if (geometry.kind === 'ellipse') object = { ...base, ...paint, kind: 'ellipse', geometry: { x: geometry.cx - geometry.rx, y: geometry.cy - geometry.ry, width: geometry.rx * 2, height: geometry.ry * 2 } };
+        if (geometry.kind === 'text') {
+          const text = geometry.data;
           object = { ...base, ...paint, kind: 'text', geometry: { x: text.x, y: text.y, text: text.text, fontFamily: text.font_family, fontSize: text.font_size, fontWeight: text.font_weight, fontStyle: text.font_style, letterSpacing: text.letter_spacing } };
         }
       }
