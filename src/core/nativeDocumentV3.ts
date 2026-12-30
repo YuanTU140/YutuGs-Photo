@@ -89,7 +89,7 @@ export type NativeDocumentV3Json = {
   objects: Array<{
     id: string; name: string; layer_id: string;
     transform: { matrix: [number, number, number, number, number, number]; opacity: number };
-    projective_transform: [number, number, number, number, number, number, number, number, number] | null;
+    projective_transform?: [number, number, number, number, number, number, number, number, number] | null;
     geometry: V3Geometry; fill: V3Fill | null;
     stroke: { paint: V3Fill; width: number; line_cap: string; line_join: string; miter_limit: number; dash_array: number[]; dash_offset: number };
     clip_path: { object_id: string; inverted: boolean } | null;
