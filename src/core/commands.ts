@@ -16,7 +16,7 @@ export type EditorCommand =
   | { type: 'object.transform.batch'; transforms: Array<{ id: Id; matrix: EditorObject['transform'] }> }
   | { type: 'object.projective.batch'; transforms: Array<{ id: Id; matrix: NonNullable<EditorObject['projectiveTransform']> }> }
   | { type: 'object.align'; ids: Id[]; axis: AlignAxis; relativeTo?: 'selection' | Id }
-  | { type: 'object.distribute'; ids: Id[]; axis: 'horizontal' | 'vertical' }
+  | { type: 'object.distribute'; ids: Id[]; axis: 'horizontal' | 'vertical'; gap?: number }
   | { type: 'ai.result.add'; artboardId: Id; layer: Layer; asset: RasterAsset; object: EditorObject }
   | { type: 'asset.add'; asset: RasterAsset }
   | { type: 'raster.assets.replace'; replacements: Array<{ objectId: Id; asset: RasterAsset }> }
@@ -130,7 +130,7 @@ export function reduceDocument(doc: YgsDocument, command: EditorCommand): YgsDoc
       const first = measured[0].bounds!;
       const last = measured[measured.length - 1].bounds!;
       const totalSize = measured.reduce((sum, item) => sum + (horizontal ? item.bounds!.width : item.bounds!.height), 0);
-      const gap = ((horizontal ? last.maxX - first.minX : last.maxY - first.minY) - totalSize) / (measured.length - 1);
+      const gap = command.gap ?? ((horizontal ? last.maxX - first.minX : last.maxY - first.minY) - totalSize) / (measured.length - 1);
       if (!Number.isFinite(gap)) throw new Error('Unable to calculate distribution spacing');
       let cursor = horizontal ? first.minX : first.minY;
       for (const item of measured) {
