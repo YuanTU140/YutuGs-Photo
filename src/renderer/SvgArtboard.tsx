@@ -25,10 +25,10 @@ function renderObject(object: EditorObject, assets: Record<string, RasterAsset>,
   if(warpedPath&&vector.puppetPins?.length)warpedPath=puppetWarpVectorPath(warpedPath,vector.puppetPins);
   const common={transform:`matrix(${(previewTransform??object.transform).join(' ')})`,opacity:object.opacity,fill:vector.gradient?`url(#object-gradient-${object.id})`:vector.fill??'none',stroke:vector.strokeGradient?`url(#object-stroke-gradient-${object.id})`:vector.stroke??'none',strokeWidth:vector.strokeWidth,fillOpacity,strokeLinecap:vector.strokeLinecap??'round',strokeLinejoin:vector.strokeLinejoin??'round',strokeDasharray:vector.strokeDasharray??undefined,strokeMiterlimit:vector.strokeMiterlimit??4,filter:vector.filter?`url(#object-filter-${object.id})`:undefined};
   let shape;
-  if(vector.kind==='rect'){const g=vector.geometry as {x:number;y:number;width:number;height:number};shape=<rect x={g.x} y={g.y} width={g.width} height={g.height} {...common}/>;}
+  if(warpedPath&&vector.kind!=='text'){const g=warpedPath;shape=<path d={pathData(g, object.id)} fillRule={g.fillRule??'nonzero'} {...common}/>;}
+  else if(vector.kind==='rect'){const g=vector.geometry as {x:number;y:number;width:number;height:number};shape=<rect x={g.x} y={g.y} width={g.width} height={g.height} {...common}/>;}
   else if(vector.kind==='ellipse'){const g=vector.geometry as {x:number;y:number;width:number;height:number};shape=<ellipse cx={g.x+g.width/2} cy={g.y+g.height/2} rx={g.width/2} ry={g.height/2} {...common}/>;}
   else if(vector.kind==='text'){const g=vector.geometry as {x:number;y:number;text:string;fontSize:number;fontFamily:string;fontWeight?:string;fontStyle?:string;letterSpacing?:number};shape=<text x={g.x} y={g.y} letterSpacing={g.letterSpacing??0} fontSize={g.fontSize} fontFamily={g.fontFamily} fontWeight={g.fontWeight??'400'} fontStyle={g.fontStyle??'normal'} {...common}>{g.text}</text>;}
-  else if(warpedPath){const g=warpedPath;shape=<path d={pathData(g, object.id)} fillRule={g.fillRule??'nonzero'} {...common}/>;}
   else {const g=vector.geometry as any;shape=<path d={pathData(g, object.id)} fillRule={g.fillRule??'nonzero'} {...common}/>;}
   return <g key={object.id} style={projectiveStyle}>{shape}</g>;
 }
