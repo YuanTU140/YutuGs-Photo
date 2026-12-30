@@ -333,6 +333,31 @@ impl EditorSessionV3 {
         Ok(())
     }
 
+    /// Apply a group of native commands as one atomic, undoable history entry.
+    /// Commands are first evaluated on an isolated working session; any failure
+    /// leaves the live document, revision, and history untouched.
+    pub fn apply_batch(&mut self, commands: Vec<EditCommandV3>) -> Result<(), EditErrorV3> {
+        if commands.is_empty() {
+            return Err(EditErrorV3("YGS3 命令批次不能为空".into()));
+        }
+        if commands.len() > 10_000 {
+            return Err(EditErrorV3("单个 YGS3 命令批次超过 10000 条限制".into()));
+        }
+        let mut working = EditorSessionV3::new(self.document.clone())?;
+        for command in commands {
+            working.apply(command)?;
+        }
+        let next = working.document;
+        next.validate().map_err(EditErrorV3)?;
+        let previous = std::mem::replace(&mut self.document, next);
+        self.undo.push(DocumentHistoryEntry { document: previous, revision: self.revision });
+        self.revision = self.next_revision;
+        self.next_revision = self.next_revision.checked_add(1)
+            .ok_or_else(|| EditErrorV3("文档版本号溢出".into()))?;
+        self.redo.clear();
+        Ok(())
+    }
+
     pub fn undo(&mut self) -> Result<bool, EditErrorV3> {
         if let Some(previous) = self.undo.pop() {
             self.redo.push(DocumentHistoryEntry { document: std::mem::replace(&mut self.document, previous.document), revision: self.revision });
