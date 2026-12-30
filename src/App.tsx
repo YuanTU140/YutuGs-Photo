@@ -96,6 +96,7 @@ export default function App() {
   const [nativeSessionStates,setNativeSessionStates]=useState<Record<string,'initializing'|'ready'|'blocked'|'error'>>({});
   const historyRef=useRef(history);
   const setLocalSelectionRef=useRef<(value:SelectionState|((current:SelectionState)=>SelectionState))=>void>(()=>{});
+  const selectionRef=useRef<SelectionState>(emptySelection());
   const nativeCommandQueueRef=useRef<Promise<void>>(Promise.resolve());
   const commitHistoryState=(next:HistoryState)=>{historyRef.current=next;dispatchHistory({type:'restore',state:next});};
   const syncHistoryFromNativeSnapshot=(snapshot:NativeSessionSnapshotV3,operation:'command'|'undo'|'redo')=>{
@@ -118,8 +119,18 @@ export default function App() {
       return;
     }
     const nativeDocument=ygs2ToNativeDocumentV3(document);
-    if(existing)await existing.replace(nativeDocument);
-    else await nativeSessionManagerRef.current.openTab(sessionId,nativeDocument);
+    const selectedIds=selectionRef.current.objectIds.filter(id=>nativeDocument.objects.some(object=>object.id===id));
+    if(existing){
+      await existing.replace(nativeDocument);
+      if(selectedIds.length)await existing.selectObjects(selectedIds);
+    }else{
+      const opened=await nativeSessionManagerRef.current.openTab(sessionId,nativeDocument);
+      if(selectedIds.length)await opened.selectObjects(selectedIds);
+    }
+    setLocalSelectionRef.current(current=>({
+      ...current,objectIds:selectedIds,
+      activeObjectId:current.activeObjectId&&selectedIds.includes(current.activeObjectId)?current.activeObjectId:selectedIds.at(-1)??null,
+    }));
     setNativeSessionStates(current=>({...current,[tabId]:'ready'}));
   };
   const enqueueNativeCommandTask=(task:()=>Promise<void>)=>{
@@ -169,6 +180,7 @@ export default function App() {
   const [viewport, setViewport] = useState(defaultViewport());
   const [activeTool, setActiveTool] = useState('select');
   const [selection, setLocalSelection] = useState<SelectionState>(emptySelection);
+  selectionRef.current=selection;
   setLocalSelectionRef.current=setLocalSelection;
   const setSelection=(next:SelectionState)=>{
     const tab=documentTabs.find(item=>item.id===activeDocumentTabIdRef.current);
