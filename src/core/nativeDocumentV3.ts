@@ -544,8 +544,8 @@ export function nativeDocumentV3ToCanvasProjection(native: NativeDocumentV3Json)
         const mime = asset.mime_type || 'application/octet-stream';
         seed.assets[asset.id] = {
           id: asset.id, mimeType: mime, byteLength: asset.data.length, contentHash: asset.content_hash ?? '',
-          storageKey: `embedded:${asset.id}`, width: Math.max(1, Math.ceil(item.geometry.width)),
-          height: Math.max(1, Math.ceil(item.geometry.height)), dataUrl: encodeDataUrlBytes(mime, asset.data),
+          storageKey: `embedded:${asset.id}`, width: Math.max(1, Math.ceil(geometry.width)),
+          height: Math.max(1, Math.ceil(geometry.height)), dataUrl: encodeDataUrlBytes(mime, asset.data),
         };
         object = { ...base, kind: 'image', assetId: asset.id, x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height };
       } else if (geometry.kind === 'path' || geometry.kind === 'rectangle' || geometry.kind === 'ellipse' || geometry.kind === 'text') {
