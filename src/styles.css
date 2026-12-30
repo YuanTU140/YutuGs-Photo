@@ -782,3 +782,18 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .pen-context-menu button{width:100%;text-align:left;padding:7px 9px;border:0;border-radius:4px;background:transparent;color:#e7edf7;font-size:11px;cursor:pointer}
 .pen-context-menu button:hover{background:#3b4657}
 .pen-context-menu button.active{background:#51446e;color:#fff}
+
+/* Contextual object actions and per-object layer previews */
+.object-context-menu{z-index:2147482000;min-width:218px;max-height:min(82vh,620px);overflow:auto;padding:7px;background:#252a33;border:1px solid #596273;border-radius:6px;box-shadow:0 12px 34px #0009;display:flex;flex-direction:column;gap:2px;color:#e4e8ef;font-size:12px}
+.object-context-menu>b{padding:5px 7px;color:#b9c4d5;font-size:10px;font-weight:650}
+.object-context-menu>button{width:100%;padding:6px 8px;text-align:left;border:0;border-radius:3px;background:transparent;color:inherit;font-size:11px;cursor:pointer}
+.object-context-menu>button:hover:not(:disabled){background:#414a5a}
+.object-context-menu>button:disabled{opacity:.38;cursor:not-allowed}
+.object-context-menu .object-context-close{text-align:center;margin-top:4px;background:#353d4b}
+.object-context-separator{height:1px;margin:4px 2px;background:#454d5b}
+.layer-row.object-row{min-height:29px;background:#20242b}
+.layer-row.object-row.selected{background:#51427a;outline:1px solid #8772c4}
+.layer-object-thumb{width:26px;height:25px;flex:0 0 26px;display:grid;place-items:center;overflow:hidden;border:1px solid #505b6d;border-radius:3px;background:#e8ebf0}
+.layer-object-thumb img,.layer-object-thumb svg{display:block;width:100%;height:100%;object-fit:contain}
+.color-picker-trigger b{display:none!important}
+.color-picker-trigger.is-stroke i{background:#fff!important;border:2px solid #c7ccd5!important;box-shadow:inset 0 0 0 1px #737b88}
