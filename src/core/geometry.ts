@@ -102,7 +102,9 @@ export function hitTestObject(object:EditorObject, point:Point, tolerance=5):boo
     const nx=(local.x-(g.x+rx))/rx, ny=(local.y-(g.y+ry))/ry;
     return nx*nx+ny*ny<=1+(tolerance/Math.max(1,Math.min(rx,ry)));
   }
-  const g=v.geometry as Extract<VectorObject['geometry'],{nodes:unknown[]}>;
+  let g=v.geometry as Extract<VectorObject['geometry'],{nodes:unknown[]}>;
+  if(v.warpMesh)g=warpVectorPath(g,v.warpMesh) as typeof g;
+  if(v.puppetPins?.length)g=puppetWarpVectorPath(g,v.puppetPins) as typeof g;
   const pts=pathPoints(g,24); for(let i=1;i<pts.length;i++)if(distanceToSegment(local,pts[i-1],pts[i])<=tolerance)return true;
   if(g.closed&&pts.length>2){if(distanceToSegment(local,pts[pts.length-1],pts[0])<=tolerance)return true;const fill=v.fill??'none';if(fill!=='none'){let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;const crosses=((yi>local.y)!==(yj>local.y))&&(local.x<(xj-xi)*(local.y-yi)/(yj-yi+Number.EPSILON)+xi);if(crosses)inside=!inside;}if(inside)return true;}}
   return false;
