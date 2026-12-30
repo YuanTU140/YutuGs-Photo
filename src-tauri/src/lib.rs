@@ -544,6 +544,10 @@ fn apply_native_document_v3_session_command(state: tauri::State<'_, ygs_core::Na
     state.apply(&session_id, command).map_err(|error| error.to_string())
 }
 #[tauri::command]
+fn apply_native_document_v3_session_commands(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String, commands: Vec<ygs_core::EditCommandV3>) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
+    state.apply_batch(&session_id, commands).map_err(|error| error.to_string())
+}
+#[tauri::command]
 fn undo_native_document_v3_session(state: tauri::State<'_, ygs_core::NativeSessionRegistryV3>, session_id: String) -> Result<ygs_core::NativeSessionSnapshotV3, String> {
     state.undo(&session_id).map_err(|error| error.to_string())
 }
@@ -602,6 +606,7 @@ pub fn run() {
             apply_native_document_v3_command,
             create_native_document_v3_session,
             apply_native_document_v3_session_command,
+            apply_native_document_v3_session_commands,
             undo_native_document_v3_session,
             redo_native_document_v3_session,
             snapshot_native_document_v3_session,
