@@ -769,7 +769,7 @@ mod tests {
         let mut session = EditorSessionV3::new(sample()).unwrap();
         let text = NativeObject {
             id: "label".into(), name: "Label".into(), layer_id: "layer-a".into(),
-            transform: Transform::default(),
+            transform: Transform::default(), projective_transform: None,
             geometry: NativeObjectKind::Text { data: TextData {
                 text: "before".into(), font_family: "Arial".into(), font_size: 18.0, x: 0.0, y: 0.0,
                 font_weight: "normal".into(), font_style: "normal".into(),
