@@ -414,6 +414,8 @@ fn save_export_file(file_name: String, extension: String, bytes: Vec<u8>) -> Res
     let extension = extension.trim().trim_start_matches('.').to_ascii_lowercase();
     let (title, label) = match extension.as_str() {
         "jpg" => ("导出 JPEG 文件", "JPEG 图像"),
+        "png" => ("导出 PNG 文件", "PNG 图像"),
+        "svg" => ("导出 SVG 文件", "SVG 矢量图"),
         "psd" => ("导出 Photoshop 文件", "Photoshop PSD"),
         "pdf" => ("导出 PDF 文件", "PDF 文档"),
         "eps" => ("导出 EPS 文件", "EPS 文件"),
@@ -422,6 +424,8 @@ fn save_export_file(file_name: String, extension: String, bytes: Vec<u8>) -> Res
     };
     let selected_path = match extension.as_str() {
         "jpg" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["jpg", "jpeg"]).save_file(),
+        "png" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["png"]).save_file(),
+        "svg" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["svg"]).save_file(),
         "psd" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["psd"]).save_file(),
         "pdf" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["pdf"]).save_file(),
         "eps" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["eps"]).save_file(),
