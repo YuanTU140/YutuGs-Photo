@@ -66,6 +66,7 @@ pub struct EditorSessionV3 {
     revision: u64,
     next_revision: u64,
     saved_revision: u64,
+    selection: Vec<String>,
 }
 
 impl EditorSessionV3 {
@@ -73,7 +74,7 @@ impl EditorSessionV3 {
         document.validate().map_err(EditErrorV3)?;
         Ok(Self {
             document, undo: Vec::new(), redo: Vec::new(),
-            revision: 0, next_revision: 1, saved_revision: 0,
+            revision: 0, next_revision: 1, saved_revision: 0, selection: Vec::new(),
         })
     }
 
@@ -83,6 +84,18 @@ impl EditorSessionV3 {
     pub fn revision(&self) -> u64 { self.revision }
     pub fn is_dirty(&self) -> bool { self.revision != self.saved_revision }
     pub fn mark_saved(&mut self) { self.saved_revision = self.revision; }
+    pub fn selection(&self) -> &[String] { &self.selection }
+    pub fn select_objects(&mut self, object_ids: Vec<String>) -> Result<(), EditErrorV3> {
+        let mut unique = std::collections::HashSet::new();
+        for id in &object_ids {
+            if !unique.insert(id) { return Err(EditErrorV3(format!("选择列表包含重复对象：{id}"))); }
+            if !self.document.objects.iter().any(|object| object.id == *id) {
+                return Err(EditErrorV3(format!("无法选择不存在的 YGS3 对象：{id}")));
+            }
+        }
+        self.selection = object_ids;
+        Ok(())
+    }
 
     /// Replace the loaded document and reset the history/save checkpoint.
     pub fn replace_document(&mut self, document: NativeDocumentV3) -> Result<(), EditErrorV3> {
@@ -93,6 +106,7 @@ impl EditorSessionV3 {
         self.revision = 0;
         self.next_revision = 1;
         self.saved_revision = 0;
+        self.selection.clear();
         Ok(())
     }
 
@@ -363,6 +377,7 @@ impl EditorSessionV3 {
         self.revision = self.next_revision;
         self.next_revision = self.next_revision.checked_add(1).ok_or_else(|| EditErrorV3("文档版本号溢出".into()))?;
         self.redo.clear();
+        self.selection.retain(|id| self.document.objects.iter().any(|object| object.id == *id));
         Ok(())
     }
 
@@ -388,6 +403,7 @@ impl EditorSessionV3 {
         self.next_revision = self.next_revision.checked_add(1)
             .ok_or_else(|| EditErrorV3("文档版本号溢出".into()))?;
         self.redo.clear();
+        self.selection.retain(|id| self.document.objects.iter().any(|object| object.id == *id));
         Ok(())
     }
 
