@@ -211,7 +211,7 @@ fn convert_shape(
 
     let coeffs = shape.transform.as_coeffs();
     let transform = Transform {
-        matrix: Matrix(*coeffs),
+        matrix: Matrix(coeffs),
         opacity: shape.opacity.clamp(0.0, 1.0),
     };
     let stroke = if let Some(width) = stroke {
