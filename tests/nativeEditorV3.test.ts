@@ -92,8 +92,8 @@ describe('persistent Rust YGS3 session controller', () => {
   it('replaces the opened document through Rust and clears the session history', async () => {
     const original = ygs2ToNativeDocumentV3(createDocument('Original'));
     const replacement = ygs2ToNativeDocumentV3(createDocument('Replacement'));
-    const initial: NativeSessionSnapshotV3 = { sessionId: 'tab-2', document: original, canUndo: true, canRedo: false, revision: 1, isDirty: true };
-    const replaced: NativeSessionSnapshotV3 = { sessionId: 'tab-2', document: replacement, canUndo: false, canRedo: false, revision: 0, isDirty: false };
+    const initial: NativeSessionSnapshotV3 = { sessionId: 'tab-2', document: original, canUndo: true, canRedo: false, revision: 1, isDirty: true, selection: [] };
+    const replaced: NativeSessionSnapshotV3 = { sessionId: 'tab-2', document: replacement, canUndo: false, canRedo: false, revision: 0, isDirty: false, selection: [] };
     invokeMock.mockResolvedValueOnce(initial).mockResolvedValueOnce(replaced);
 
     const controller = await NativeDocumentV3Controller.open('tab-2', original);
