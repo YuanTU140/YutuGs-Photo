@@ -17,7 +17,11 @@ pub enum EditCommandV3 {
     DeleteObject { object_id: String },
     SetPathNode { object_id: String, node_index: usize, node: PathNode },
     SetLayerVisibility { layer_id: String, visible: bool },
+    SetLayerLocked { layer_id: String, locked: bool },
     SetLayerOpacity { layer_id: String, opacity: f64 },
+    SetLayerFillOpacity { layer_id: String, fill_opacity: Option<f64> },
+    SetLayerBlendMode { layer_id: String, blend_mode: crate::BlendMode },
+    ReorderLayer { layer_id: String, artboard_id: String, target_index: usize },
     RenameLayer { layer_id: String, name: String },
     SetLayerPsdMetadata { layer_id: String, metadata: Option<PsdLayerMetadata> },
     SetLayerPsdUserMask { layer_id: String, mask: Option<crate::PsdMaskMetadata> },
@@ -186,10 +190,39 @@ impl EditorSessionV3 {
                     .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
                 layer.visible = visible;
             }
+            EditCommandV3::SetLayerLocked { layer_id, locked } => {
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                layer.locked = locked;
+            }
             EditCommandV3::SetLayerOpacity { layer_id, opacity } => {
                 let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
                     .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
                 layer.opacity = opacity;
+            }
+            EditCommandV3::SetLayerFillOpacity { layer_id, fill_opacity } => {
+                if fill_opacity.is_some_and(|value| !value.is_finite() || !(0.0..=1.0).contains(&value)) {
+                    return Err(EditErrorV3("图层填充不透明度必须在 0 到 1 之间".into()));
+                }
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                layer.fill_opacity = fill_opacity;
+            }
+            EditCommandV3::SetLayerBlendMode { layer_id, blend_mode } => {
+                let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                layer.blend_mode = blend_mode;
+            }
+            EditCommandV3::ReorderLayer { layer_id, artboard_id, target_index } => {
+                let artboard = next.artboards.iter_mut().find(|item| item.id == artboard_id)
+                    .ok_or_else(|| EditErrorV3(format!("画板不存在：{artboard_id}")))?;
+                let from_index = artboard.layer_ids.iter().position(|id| id == &layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不属于指定画板：{layer_id}")))?;
+                if target_index >= artboard.layer_ids.len() {
+                    return Err(EditErrorV3("图层目标位置越界".into()));
+                }
+                let moved = artboard.layer_ids.remove(from_index);
+                artboard.layer_ids.insert(target_index, moved);
             }
             EditCommandV3::RenameLayer { layer_id, name } => {
                 if name.trim().is_empty() { return Err(EditErrorV3("图层名称不能为空".into())); }
