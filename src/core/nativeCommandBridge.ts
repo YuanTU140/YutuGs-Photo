@@ -38,6 +38,15 @@ export function toNativeEditCommandsV3(
           transform: { matrix: matrixTuple(item.matrix), opacity: object.transform.opacity },
         };
       });
+    case 'object.projective.batch':
+      return command.transforms.map(item => {
+        if (!document.objects.some(object => object.id === item.id)) throw new Error(`YGS3 对象不存在：${item.id}`);
+        return {
+          command: 'set_object_projective_transform' as const,
+          object_id: item.id,
+          transform: [...item.matrix] as [number, number, number, number, number, number, number, number, number],
+        };
+      });
     case 'object.delete':
       return command.ids.map(object_id => ({ command: 'delete_object', object_id }));
     case 'object.reorder': {
