@@ -2,6 +2,8 @@ import type { EditorCommand } from './commands';
 import type { NativeDocumentV3Json } from './nativeDocumentV3';
 import type { NativeEditCommandV3 } from './nativeEditorV3';
 
+const matrixTuple = (matrix: readonly number[]): [number, number, number, number, number, number] => [matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]];
+
 const blendModes = new Set([
   'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten',
   'difference', 'erase', 'pass_through',
@@ -23,7 +25,7 @@ export function toNativeEditCommandsV3(
       return [{
         command: 'set_object_transform',
         object_id: command.id,
-        transform: { matrix: [...command.matrix], opacity: object.transform.opacity },
+        transform: { matrix: matrixTuple(command.matrix), opacity: object.transform.opacity },
       }];
     }
     case 'object.transform.batch':
@@ -33,7 +35,7 @@ export function toNativeEditCommandsV3(
         return {
           command: 'set_object_transform' as const,
           object_id: item.id,
-          transform: { matrix: [...item.matrix], opacity: object.transform.opacity },
+          transform: { matrix: matrixTuple(item.matrix), opacity: object.transform.opacity },
         };
       });
     case 'object.delete':
@@ -67,7 +69,7 @@ export function toNativeEditCommandsV3(
       if (command.patch.opacity !== undefined) result.push({
         command: 'set_object_transform',
         object_id: command.id,
-        transform: { matrix: [...object.transform.matrix], opacity: command.patch.opacity },
+        transform: { matrix: matrixTuple(object.transform.matrix), opacity: command.patch.opacity },
       });
       return result;
     }
@@ -83,7 +85,7 @@ export function toNativeEditCommandsV3(
           command: 'set_object_transform',
           object_id: item.id,
           transform: {
-            matrix: [...(item.patch.transform ?? object.transform.matrix)],
+            matrix: matrixTuple(item.patch.transform ?? object.transform.matrix),
             opacity: item.patch.opacity ?? object.transform.opacity,
           },
         });
