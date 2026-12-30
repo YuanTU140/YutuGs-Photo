@@ -88,21 +88,30 @@ export function alignedTransform(object:EditorObject, target:Bounds, axis:AlignA
   return [object.transform[0],object.transform[1],object.transform[2],object.transform[3],object.transform[4]+dx,object.transform[5]+dy];
 }
 function distanceToSegment(p:Point,a:Point,b:Point):number { const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy; const t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0; return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy)); }
+function primitivePathForHit(kind:'rect'|'ellipse',g:{x:number;y:number;width:number;height:number}):Extract<VectorObject['geometry'],{nodes:unknown[]}> {
+  if(kind==='rect'){
+    const nodes=[{anchor:{x:g.x,y:g.y},inHandle:null,outHandle:null,kind:'corner' as const},{anchor:{x:g.x+g.width,y:g.y},inHandle:null,outHandle:null,kind:'corner' as const},{anchor:{x:g.x+g.width,y:g.y+g.height},inHandle:null,outHandle:null,kind:'corner' as const},{anchor:{x:g.x,y:g.y+g.height},inHandle:null,outHandle:null,kind:'corner' as const}];
+    return {nodes,segments:[{type:'move',to:0},{type:'line',to:1},{type:'line',to:2},{type:'line',to:3},{type:'line',to:0}],closed:true,fillRule:'nonzero'};
+  }
+  const k=0.5522847498307936,rx=g.width/2,ry=g.height/2,cx=g.x+rx,cy=g.y+ry;
+  const nodes=[{anchor:{x:cx+rx,y:cy},inHandle:{x:cx+rx,y:cy-k*ry},outHandle:{x:cx+rx,y:cy+k*ry},kind:'smooth' as const},{anchor:{x:cx,y:cy+ry},inHandle:{x:cx+k*rx,y:cy+ry},outHandle:{x:cx-k*rx,y:cy+ry},kind:'smooth' as const},{anchor:{x:cx-rx,y:cy},inHandle:{x:cx-rx,y:cy+k*ry},outHandle:{x:cx-rx,y:cy-k*ry},kind:'smooth' as const},{anchor:{x:cx,y:cy-ry},inHandle:{x:cx-k*rx,y:cy-ry},outHandle:{x:cx+k*rx,y:cy-ry},kind:'smooth' as const}];
+  return {nodes,segments:[{type:'move',to:0},{type:'cubic',from:0,to:1},{type:'cubic',from:1,to:2},{type:'cubic',from:2,to:3},{type:'cubic',from:3,to:0}],closed:true,fillRule:'nonzero'};
+}
 export function hitTestObject(object:EditorObject, point:Point, tolerance=5):boolean {
   if(!object.visible||object.locked)return false;
   let local:Point; try{const unprojected=object.projectiveTransform?applyProjective(point,invertProjective(object.projectiveTransform)):point;local=applyMatrix(unprojected,invertMatrix(object.transform));}catch{return false;}
   const b=getLocalBounds(object); if(!b||local.x<b.minX-tolerance||local.x>b.maxX+tolerance||local.y<b.minY-tolerance||local.y>b.maxY+tolerance)return false;
   if(object.kind==='image')return true;
   const v=object as VectorObject;
-  if(v.kind==='rect'||v.kind==='text')return true;
-  if(v.kind==='ellipse') {
-    const g=v.geometry as {x:number;y:number;width:number;height:number};
-    const rx=g.width/2, ry=g.height/2;
+  if(v.kind==='text')return true;
+  if((v.kind==='rect'||v.kind==='ellipse')&&!v.warpMesh&&!v.puppetPins?.length){
+    if(v.kind==='rect')return true;
+    const g=v.geometry as {x:number;y:number;width:number;height:number},rx=g.width/2,ry=g.height/2;
     if(rx<=0||ry<=0)return false;
-    const nx=(local.x-(g.x+rx))/rx, ny=(local.y-(g.y+ry))/ry;
+    const nx=(local.x-(g.x+rx))/rx,ny=(local.y-(g.y+ry))/ry;
     return nx*nx+ny*ny<=1+(tolerance/Math.max(1,Math.min(rx,ry)));
   }
-  let g=v.geometry as Extract<VectorObject['geometry'],{nodes:unknown[]}>;
+  let g=v.kind==='path'?v.geometry as Extract<VectorObject['geometry'],{nodes:unknown[]}>:primitivePathForHit(v.kind,v.geometry as {x:number;y:number;width:number;height:number});
   if(v.warpMesh)g=warpVectorPath(g,v.warpMesh) as typeof g;
   if(v.puppetPins?.length)g=puppetWarpVectorPath(g,v.puppetPins) as typeof g;
   const pts=pathPoints(g,24); for(let i=1;i<pts.length;i++)if(distanceToSegment(local,pts[i-1],pts[i])<=tolerance)return true;
