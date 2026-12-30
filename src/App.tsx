@@ -309,7 +309,7 @@ export default function App() {
         if(existing)await existing.replace(nativeDocument);
         else await nativeSessionManagerRef.current.openTab(tab.nativeSessionId,nativeDocument);
         setNativeSessionStates(current=>({...current,[tab.id]:'ready'}));
-      }).catch(error=>setNativeSessionStates(current=>({...current,[tab.id]:'error'})));
+      }).catch(()=>setNativeSessionStates(current=>({...current,[tab.id]:'error'})));
       nativeSessionInitializationPromisesRef.current.set(tab.id,task);
     }
   },[documentTabs]);
