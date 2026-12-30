@@ -18,6 +18,7 @@ describe('YGS3 native document schema compatibility', () => {
       kind: 'rect',
       geometry: { x: 10, y: 20, width: 300, height: 180 },
       transform: [1, 0.25, -0.5, 1, 40, 60],
+      projectiveTransform: [1, 0, 0, 0, 1, 0, 0.001, 0.002, 1],
       opacity: 0.8,
       visible: true,
       locked: false,
@@ -38,6 +39,7 @@ describe('YGS3 native document schema compatibility', () => {
     const native = ygs2ToNativeDocumentV3(document);
     expect(native.objects[0].name).toBe('Brand panel');
     expect(native.objects[0].transform.matrix).toEqual([1, 0.25, -0.5, 1, 40, 60]);
+    expect(native.objects[0].projective_transform).toEqual([1, 0, 0, 0, 1, 0, 0.001, 0.002, 1]);
     expect(native.objects[0].fill?.type).toBe('gradient');
     expect(native.objects[0].stroke.line_cap).toBe('round');
     expect(native.objects[0].stroke.line_join).toBe('bevel');
@@ -49,6 +51,7 @@ describe('YGS3 native document schema compatibility', () => {
     const restoredObject = restored.objects[object.id] as VectorObject;
     expect(restoredObject.name).toBe('Brand panel');
     expect(restoredObject.transform).toEqual([1, 0.25, -0.5, 1, 40, 60]);
+    expect(restoredObject.projectiveTransform).toEqual([1, 0, 0, 0, 1, 0, 0.001, 0.002, 1]);
     expect(restoredObject.gradient?.startColor).toBe('#ff0000');
     expect(restoredObject.gradient?.endColor).toBe('#0000ff');
     expect(restoredObject.stroke).toBe('#00ff00');
@@ -189,6 +192,7 @@ describe('YGS3 native document schema compatibility', () => {
       strokeWidth: 2,
       strokeLinecap: 'round',
       gradient: { startColor: '#ff0000', endColor: '#0000ff', angle: 45 },
+      filter: { kind: 'brightness', amount: 1.2 },
     };
     document.objects[object.id] = object;
     layer.objectIds.push(object.id);
@@ -198,8 +202,9 @@ describe('YGS3 native document schema compatibility', () => {
     const audit = auditYgs2DocumentForV3Migration(document);
     expect(audit.canBecomeCanonical).toBe(false);
     expect(audit.blockers).toEqual(expect.arrayContaining([
-      expect.stringContaining('透视变换'),
+      expect.stringContaining('滤镜属性'),
     ]));
+    expect(audit.blockers.some(item => item.includes('透视变换'))).toBe(false);
     // Spot inks and color-management settings now have native YGS3 fields;
     // they must no longer be reported as data-loss blockers.
     expect(audit.blockers.some(item => item.includes('专色表'))).toBe(false);
