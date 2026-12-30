@@ -40,6 +40,7 @@ export type NativeSessionSnapshotV3 = {
   canRedo: boolean;
   revision: number;
   isDirty: boolean;
+  selection: string[];
 };
 
 const cloneDocument = (document: NativeDocumentV3Json): NativeDocumentV3Json =>
@@ -103,6 +104,18 @@ export class NativeDocumentV3Controller {
         sessionId: this.sessionId,
       });
       this.accept(snapshot);
+    });
+  }
+
+  /** Let Rust validate and own the selected object IDs for this document tab. */
+  selectObjects(objectIds: string[]): Promise<NativeSessionSnapshotV3> {
+    return this.enqueue(async () => {
+      const snapshot = await invoke<NativeSessionSnapshotV3>('select_native_document_v3_session_objects', {
+        sessionId: this.sessionId,
+        objectIds,
+      });
+      this.accept(snapshot);
+      return this.snapshot;
     });
   }
 
