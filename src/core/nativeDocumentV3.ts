@@ -550,6 +550,8 @@ export function nativeDocumentV3ToCanvasProjection(native: NativeDocumentV3Json)
       } else if (item.geometry.kind === 'path' || item.geometry.kind === 'rectangle' || item.geometry.kind === 'ellipse' || item.geometry.kind === 'text') {
         const fill = v3FillToLegacy(item.fill);
         const stroke = v3FillToLegacy(item.stroke.paint);
+        if (item.fill && item.fill.type !== 'none' && !fill.color && !fill.gradient) throw new Error('原生填充颜色无法安全投影');
+        if (item.stroke.paint.type !== 'none' && !stroke.color && !stroke.gradient) throw new Error('原生描边颜色无法安全投影');
         const paint = {
           fill: fill.color, gradient: fill.gradient, stroke: stroke.color, strokeGradient: stroke.gradient,
           strokeWidth: item.stroke.width, strokeLinecap: item.stroke.line_cap as VectorObject['strokeLinecap'],
