@@ -120,13 +120,13 @@ export default function App() {
     }
     const nativeDocument=ygs2ToNativeDocumentV3(document);
     const selectedIds=selectionRef.current.objectIds.filter(id=>nativeDocument.objects.some(object=>object.id===id));
-    if(existing){
-      await existing.replace(nativeDocument);
-      if(selectedIds.length)await existing.selectObjects(selectedIds);
-    }else{
-      const opened=await nativeSessionManagerRef.current.openTab(sessionId,nativeDocument);
-      if(selectedIds.length)await opened.selectObjects(selectedIds);
-    }
+    const controller=existing
+      ?(await existing.replace(nativeDocument),existing)
+      :await nativeSessionManagerRef.current.openTab(sessionId,nativeDocument);
+    if(selectedIds.length)await controller.selectObjects(selectedIds);
+    const snapshot=controller.snapshot;
+    const projected=nativeDocumentV3ToYgs2(snapshot.document);
+    commitHistoryState({...historyRef.current,document:projected});
     setLocalSelectionRef.current(current=>({
       ...current,objectIds:selectedIds,
       activeObjectId:current.activeObjectId&&selectedIds.includes(current.activeObjectId)?current.activeObjectId:selectedIds.at(-1)??null,
@@ -410,8 +410,13 @@ export default function App() {
         }
         const nativeDocument=ygs2ToNativeDocumentV3(tab.history.document);
         setNativeSessionStates(current=>({...current,[tab.id]:'initializing'}));
-        if(existing)await existing.replace(nativeDocument);
-        else await nativeSessionManagerRef.current.openTab(tab.nativeSessionId,nativeDocument);
+        const controller=existing
+          ?(await existing.replace(nativeDocument),existing)
+          :await nativeSessionManagerRef.current.openTab(tab.nativeSessionId,nativeDocument);
+        if(activeDocumentTabIdRef.current===tab.id){
+          const projected=nativeDocumentV3ToYgs2(controller.snapshot.document);
+          commitHistoryState({...historyRef.current,document:projected});
+        }
         setNativeSessionStates(current=>({...current,[tab.id]:'ready'}));
       }).catch(()=>setNativeSessionStates(current=>({...current,[tab.id]:'error'})));
       nativeSessionInitializationPromisesRef.current.set(tab.id,task);
