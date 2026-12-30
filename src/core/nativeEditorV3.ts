@@ -14,7 +14,11 @@ export type NativeEditCommandV3 =
   | { command: 'delete_object'; object_id: string }
   | { command: 'set_path_node'; object_id: string; node_index: number; node: V3PathNode }
   | { command: 'set_layer_visibility'; layer_id: string; visible: boolean }
+  | { command: 'set_layer_locked'; layer_id: string; locked: boolean }
   | { command: 'set_layer_opacity'; layer_id: string; opacity: number }
+  | { command: 'set_layer_fill_opacity'; layer_id: string; fill_opacity: number | null }
+  | { command: 'set_layer_blend_mode'; layer_id: string; blend_mode: string }
+  | { command: 'reorder_layer'; layer_id: string; artboard_id: string; target_index: number }
   | { command: 'rename_layer'; layer_id: string; name: string }
   | { command: 'set_layer_psd_metadata'; layer_id: string; metadata: V3PsdLayerMetadata | null }
   | { command: 'set_layer_psd_user_mask'; layer_id: string; mask: NonNullable<V3PsdLayerMetadata['user_mask']> | null }
