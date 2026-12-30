@@ -13,6 +13,7 @@ pub struct NativeSessionSnapshotV3 {
     pub can_redo: bool,
     pub revision: u64,
     pub is_dirty: bool,
+    pub selection: Vec<String>,
 }
 
 /// Process-wide registry. Each document tab receives a unique session ID;
@@ -43,6 +44,7 @@ impl NativeSessionRegistryV3 {
             can_redo: session.can_redo(),
             revision: session.revision(),
             is_dirty: session.is_dirty(),
+            selection: session.selection().to_vec(),
         }
     }
 
@@ -71,6 +73,14 @@ impl NativeSessionRegistryV3 {
         let session = sessions.get_mut(session_id)
             .ok_or_else(|| EditErrorV3(format!("YGS3 会话不存在：{session_id}")))?;
         session.apply_batch(commands)?;
+        Ok(Self::snapshot_of(session_id, session))
+    }
+
+    pub fn select_objects(&self, session_id: &str, object_ids: Vec<String>) -> Result<NativeSessionSnapshotV3, EditErrorV3> {
+        let mut sessions = self.lock()?;
+        let session = sessions.get_mut(session_id)
+            .ok_or_else(|| EditErrorV3(format!("YGS3 会话不存在：{session_id}")))?;
+        session.select_objects(object_ids)?;
         Ok(Self::snapshot_of(session_id, session))
     }
 
