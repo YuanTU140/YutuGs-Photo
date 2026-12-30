@@ -68,11 +68,11 @@ export function removeWarpMeshSplit(mesh: WarpMesh, axis: WarpAxis, index: numbe
   const points:Point[]=[];
   if(axis==='horizontal'){
     for(let row=0;row<mesh.rows;row++)if(row!==index)for(let col=0;col<mesh.columns;col++)points.push({...mesh.points[row*mesh.columns+col]});
-    const rowPositions=mesh.rowPositions??Array.from({length:mesh.rows},(_,i)=>i/(mesh.rows-1));rowPositions.splice(index,1);
+    const rowPositions=[...(mesh.rowPositions??Array.from({length:mesh.rows},(_,i)=>i/(mesh.rows-1)))];rowPositions.splice(index,1);
     return {...mesh,rows:mesh.rows-1,rowPositions,points};
   }
   for(let row=0;row<mesh.rows;row++)for(let col=0;col<mesh.columns;col++)if(col!==index)points.push({...mesh.points[row*mesh.columns+col]});
-  const columnPositions=mesh.columnPositions??Array.from({length:mesh.columns},(_,i)=>i/(mesh.columns-1));columnPositions.splice(index,1);
+  const columnPositions=[...(mesh.columnPositions??Array.from({length:mesh.columns},(_,i)=>i/(mesh.columns-1)))];columnPositions.splice(index,1);
   return {...mesh,columns:mesh.columns-1,columnPositions,points};
 }
 export function moveWarpMeshPoint(mesh: WarpMesh, row: number, column: number, target: Point): WarpMesh {
