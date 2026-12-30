@@ -17,6 +17,8 @@ pub enum EditCommandV3 {
     InsertObject { object: NativeObject, layer_index: usize },
     DeleteObject { object_id: String },
     SetPathNode { object_id: String, node_index: usize, node: PathNode },
+    InsertLayer { layer: crate::NativeLayer, artboard_id: String, layer_index: usize },
+    DeleteLayer { layer_id: String },
     SetLayerVisibility { layer_id: String, visible: bool },
     SetLayerLocked { layer_id: String, locked: bool },
     SetLayerOpacity { layer_id: String, opacity: f64 },
@@ -207,6 +209,42 @@ impl EditorSessionV3 {
                 let target = path.nodes.get_mut(node_index)
                     .ok_or_else(|| EditErrorV3(format!("路径节点索引越界：{node_index}")))?;
                 *target = node;
+            }
+            EditCommandV3::InsertLayer { layer, artboard_id, layer_index } => {
+                if next.layers.iter().any(|item| item.id == layer.id)
+                    || next.objects.iter().any(|item| item.id == layer.id)
+                    || next.artboards.iter().any(|item| item.id == layer.id)
+                    || next.assets.iter().any(|item| item.id == layer.id)
+                    || next.id == layer.id {
+                    return Err(EditErrorV3(format!("图层 ID 已存在：{}", layer.id)));
+                }
+                if !layer.object_ids.is_empty() {
+                    return Err(EditErrorV3("新建图层必须先为空；对象应通过独立对象命令插入".into()));
+                }
+                if layer.parent_id.as_ref().is_some_and(|parent| !next.layers.iter().any(|item| item.id == *parent)) {
+                    return Err(EditErrorV3("父图层不存在".into()));
+                }
+                let artboard = next.artboards.iter_mut().find(|item| item.id == artboard_id)
+                    .ok_or_else(|| EditErrorV3(format!("画板不存在：{artboard_id}")))?;
+                if layer_index > artboard.layer_ids.len() {
+                    return Err(EditErrorV3("图层插入位置越界".into()));
+                }
+                artboard.layer_ids.insert(layer_index, layer.id.clone());
+                next.layers.push(layer);
+            }
+            EditCommandV3::DeleteLayer { layer_id } => {
+                let layer = next.layers.iter().find(|item| item.id == layer_id)
+                    .ok_or_else(|| EditErrorV3(format!("图层不存在：{layer_id}")))?;
+                if !layer.object_ids.is_empty() {
+                    return Err(EditErrorV3("请先移动或删除图层中的对象".into()));
+                }
+                if next.layers.iter().any(|item| item.parent_id.as_deref() == Some(layer_id.as_str())) {
+                    return Err(EditErrorV3("请先移动或删除该图层的子图层".into()));
+                }
+                next.layers.retain(|item| item.id != layer_id);
+                for artboard in &mut next.artboards {
+                    artboard.layer_ids.retain(|id| id != &layer_id);
+                }
             }
             EditCommandV3::SetLayerVisibility { layer_id, visible } => {
                 let layer = next.layers.iter_mut().find(|item| item.id == layer_id)
