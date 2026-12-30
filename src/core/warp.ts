@@ -1,7 +1,7 @@
 import type { Point, VectorPath } from './model';
 
 export type WarpBounds = { x: number; y: number; width: number; height: number };
-export type WarpMesh = { columns: number; rows: number; bounds: WarpBounds; points: Point[] };
+export type WarpMesh = { columns: number; rows: number; bounds: WarpBounds; points: Point[]; columnPositions?: number[]; rowPositions?: number[] };
 export type WarpAxis = 'horizontal' | 'vertical';
 export type PuppetPin = { id: string; source: Point; target: Point; radius: number };
 
@@ -17,6 +17,10 @@ export function validateWarpMesh(mesh: WarpMesh): void {
       mesh.points.length !== mesh.columns * mesh.rows || mesh.points.some(p => !finitePoint(p))) {
     throw new Error('Warp mesh dimensions or control points are invalid');
   }
+  const columns=mesh.columnPositions??Array.from({length:mesh.columns},(_,i)=>i/(mesh.columns-1));
+  const rows=mesh.rowPositions??Array.from({length:mesh.rows},(_,i)=>i/(mesh.rows-1));
+  const validAxis=(values:number[],length:number)=>values.length===length&&values.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=1&&(i===0?v===0:v>values[i-1]))&&values.at(-1)===1;
+  if(!validAxis(columns,mesh.columns)||!validAxis(rows,mesh.rows))throw new Error('Warp mesh source coordinates are invalid');
 }
 export function createWarpMesh(bounds: WarpBounds, columns = 2, rows = 2): WarpMesh {
   assertBounds(bounds);
@@ -27,7 +31,7 @@ export function createWarpMesh(bounds: WarpBounds, columns = 2, rows = 2): WarpM
   for (let row=0; row<rows; row++) for (let column=0; column<columns; column++) {
     points.push({x:bounds.x+bounds.width*column/(columns-1),y:bounds.y+bounds.height*row/(rows-1)});
   }
-  return {columns,rows,bounds:{...bounds},points};
+  return {columns,rows,bounds:{...bounds},points,columnPositions:Array.from({length:columns},(_,i)=>i/(columns-1)),rowPositions:Array.from({length:rows},(_,i)=>i/(rows-1))};
 }
 export function splitWarpMesh(mesh: WarpMesh, axis: WarpAxis, index?: number): WarpMesh {
   validateWarpMesh(mesh);
@@ -35,6 +39,8 @@ export function splitWarpMesh(mesh: WarpMesh, axis: WarpAxis, index?: number): W
   const insertAt=index??Math.floor(count/2);
   if (!Number.isInteger(insertAt)||insertAt<1||insertAt>=count) throw new Error('Split position must be between existing mesh rows or columns');
   const result: Point[]=[];
+  const columnPositions=mesh.columnPositions??Array.from({length:mesh.columns},(_,i)=>i/(mesh.columns-1));
+  const rowPositions=mesh.rowPositions??Array.from({length:mesh.rows},(_,i)=>i/(mesh.rows-1));
   if(axis==='horizontal'){
     for(let row=0;row<mesh.rows;row++){
       for(let col=0;col<mesh.columns;col++) result.push({...mesh.points[row*mesh.columns+col]});
@@ -43,7 +49,8 @@ export function splitWarpMesh(mesh: WarpMesh, axis: WarpAxis, index?: number): W
         result.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
       }
     }
-    return {...mesh,rows:mesh.rows+1,points:result};
+    const nextRows=[...rowPositions];nextRows.splice(insertAt,0,(rowPositions[insertAt-1]+rowPositions[insertAt])/2);
+    return {...mesh,rows:mesh.rows+1,rowPositions:nextRows,points:result};
   }
   for(let row=0;row<mesh.rows;row++){
     for(let col=0;col<mesh.columns;col++){
@@ -51,7 +58,8 @@ export function splitWarpMesh(mesh: WarpMesh, axis: WarpAxis, index?: number): W
       if(col===insertAt-1){const a=mesh.points[row*mesh.columns+col],b=mesh.points[row*mesh.columns+col+1];result.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2});}
     }
   }
-  return {...mesh,columns:mesh.columns+1,points:result};
+  const nextColumns=[...columnPositions];nextColumns.splice(insertAt,0,(columnPositions[insertAt-1]+columnPositions[insertAt])/2);
+  return {...mesh,columns:mesh.columns+1,columnPositions:nextColumns,points:result};
 }
 export function removeWarpMeshSplit(mesh: WarpMesh, axis: WarpAxis, index: number): WarpMesh {
   validateWarpMesh(mesh);
@@ -60,10 +68,12 @@ export function removeWarpMeshSplit(mesh: WarpMesh, axis: WarpAxis, index: numbe
   const points:Point[]=[];
   if(axis==='horizontal'){
     for(let row=0;row<mesh.rows;row++)if(row!==index)for(let col=0;col<mesh.columns;col++)points.push({...mesh.points[row*mesh.columns+col]});
-    return {...mesh,rows:mesh.rows-1,points};
+    const rowPositions=mesh.rowPositions??Array.from({length:mesh.rows},(_,i)=>i/(mesh.rows-1));rowPositions.splice(index,1);
+    return {...mesh,rows:mesh.rows-1,rowPositions,points};
   }
   for(let row=0;row<mesh.rows;row++)for(let col=0;col<mesh.columns;col++)if(col!==index)points.push({...mesh.points[row*mesh.columns+col]});
-  return {...mesh,columns:mesh.columns-1,points};
+  const columnPositions=mesh.columnPositions??Array.from({length:mesh.columns},(_,i)=>i/(mesh.columns-1));columnPositions.splice(index,1);
+  return {...mesh,columns:mesh.columns-1,columnPositions,points};
 }
 export function moveWarpMeshPoint(mesh: WarpMesh, row: number, column: number, target: Point): WarpMesh {
   validateWarpMesh(mesh);
@@ -76,9 +86,13 @@ export function mapPointThroughWarpMesh(point: Point, mesh: WarpMesh): Point {
   const {x,y,width,height}=mesh.bounds;
   const u=(point.x-x)/width,v=(point.y-y)/height;
   if(u<0||u>1||v<0||v>1)return {...point};
-  const gx=u*(mesh.columns-1),gy=v*(mesh.rows-1);
-  const col=Math.min(mesh.columns-2,Math.floor(gx)),row=Math.min(mesh.rows-2,Math.floor(gy));
-  const tx=gx-col,ty=gy-row;
+  const columnPositions=mesh.columnPositions??Array.from({length:mesh.columns},(_,i)=>i/(mesh.columns-1));
+  const rowPositions=mesh.rowPositions??Array.from({length:mesh.rows},(_,i)=>i/(mesh.rows-1));
+  let col=0,row=0;
+  while(col<mesh.columns-2&&u>columnPositions[col+1])col++;
+  while(row<mesh.rows-2&&v>rowPositions[row+1])row++;
+  const tx=(u-columnPositions[col])/(columnPositions[col+1]-columnPositions[col]);
+  const ty=(v-rowPositions[row])/(rowPositions[row+1]-rowPositions[row]);
   const p00=mesh.points[row*mesh.columns+col],p10=mesh.points[row*mesh.columns+col+1];
   const p01=mesh.points[(row+1)*mesh.columns+col],p11=mesh.points[(row+1)*mesh.columns+col+1];
   const blend=(a:number,b:number,c:number,d:number)=>a*(1-tx)*(1-ty)+b*tx*(1-ty)+c*(1-tx)*ty+d*tx*ty;
