@@ -479,6 +479,7 @@ export function nativeDocumentV3ToYgs2(native: NativeDocumentV3Json): YgsDocumen
     } : null;
     original.kind = layer.kind === 'raster' ? 'pixel' : layer.kind === 'text' ? 'vector' : layer.kind;
   }
+  restored.adjustments = structuredClone(native.adjustments ?? {});
   const nativeLayerIds = new Set(native.layers.map(item => item.id));
   restored.layers = restored.layers.filter(layer => nativeLayerIds.has(layer.id));
 
