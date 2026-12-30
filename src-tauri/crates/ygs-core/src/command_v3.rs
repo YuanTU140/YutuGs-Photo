@@ -532,6 +532,31 @@ mod tests {
     }
 
     #[test]
+    fn projective_transforms_are_native_undoable_and_redoable() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let matrix = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.001, 0.002, 1.0];
+        session.apply(EditCommandV3::SetObjectProjectiveTransform {
+            object_id: "shape".into(), transform: Some(matrix),
+        }).unwrap();
+        assert_eq!(session.document().objects[0].projective_transform, Some(matrix));
+        session.undo().unwrap();
+        assert_eq!(session.document().objects[0].projective_transform, None);
+        session.redo().unwrap();
+        assert_eq!(session.document().objects[0].projective_transform, Some(matrix));
+    }
+
+    #[test]
+    fn non_finite_projective_transforms_are_rejected_without_mutation() {
+        let mut session = EditorSessionV3::new(sample()).unwrap();
+        let before = session.document().clone();
+        assert!(session.apply(EditCommandV3::SetObjectProjectiveTransform {
+            object_id: "shape".into(), transform: Some([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, f64::NAN, 0.0, 1.0]),
+        }).is_err());
+        assert_eq!(session.document(), &before);
+        assert!(!session.can_undo());
+    }
+
+    #[test]
     fn object_selection_is_validated_and_removed_objects_are_pruned() {
         let mut session = EditorSessionV3::new(sample()).unwrap();
         session.select_objects(vec!["shape".into()]).unwrap();
