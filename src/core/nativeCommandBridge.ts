@@ -89,7 +89,7 @@ export function toNativeEditCommandsV3(
         const object = document.objects.find(candidate => candidate.id === item.id);
         if (!object) throw new Error(`YGS3 对象不存在：${item.id}`);
         const keys = Object.keys(item.patch);
-        if (keys.some(key => key !== 'name' && key !== 'opacity' && key !== 'transform' && key !== 'visible' && key !== 'locked')) return null;
+        if (keys.some(key => key !== 'name' && key !== 'opacity' && key !== 'transform' && key !== 'visible' && key !== 'locked' && key !== 'layerId')) return null;
         if (item.patch.name !== undefined) result.push({ command: 'rename_object', object_id: item.id, name: item.patch.name });
         if (item.patch.opacity !== undefined || item.patch.transform !== undefined) result.push({
           command: 'set_object_transform',
@@ -101,6 +101,11 @@ export function toNativeEditCommandsV3(
         });
         if (item.patch.visible !== undefined) result.push({ command: 'set_object_visibility', object_id: item.id, visible: item.patch.visible });
         if (item.patch.locked !== undefined) result.push({ command: 'set_object_locked', object_id: item.id, locked: item.patch.locked });
+        if (item.patch.layerId !== undefined && item.patch.layerId !== object.layer_id) {
+          const targetLayer = document.layers.find(layer => layer.id === item.patch.layerId);
+          if (!targetLayer) throw new Error(`YGS3 目标图层不存在：${item.patch.layerId}`);
+          result.push({ command: 'move_object_to_layer', object_id: item.id, target_layer_id: targetLayer.id, target_index: targetLayer.object_ids.length });
+        }
       }
       return result;
     }
