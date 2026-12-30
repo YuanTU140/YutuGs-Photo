@@ -22,7 +22,13 @@ export type VectorPath = {
   fillRule: 'nonzero' | 'evenodd';
 };
 export type BaseObject = { id: Id; name: string; transform: Matrix; projectiveTransform?: ProjectiveMatrix; opacity: number; visible: boolean; locked: boolean; layerId: Id };
+export type VectorWarpMesh = { columns: number; rows: number; bounds: { x:number; y:number; width:number; height:number }; points: Point[] };
+export type PuppetWarpPin = { id: Id; source: Point; target: Point; radius: number };
 export type VectorObject = BaseObject & {
+  /** Editable non-destructive mesh warp, stored in object-local coordinates. */
+  warpMesh?: VectorWarpMesh | null;
+  /** Editable local puppet pins for vector deformation. */
+  puppetPins?: PuppetWarpPin[];
   kind: 'path' | 'rect' | 'ellipse' | 'text';
   geometry: VectorPath | { x: number; y: number; width: number; height: number } | { x: number; y: number; text: string; fontSize: number; fontFamily: string; fontWeight?: string; fontStyle?: string; letterSpacing?: number };
   fill: Color | null; stroke: Color | null; strokeWidth: number;
