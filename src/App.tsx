@@ -50,7 +50,7 @@ import { formatDocumentValue, toDocumentPixels } from './core/units';
 import { DEFAULT_SHORTCUTS, eventToShortcut, findShortcutConflicts, type ShortcutBinding } from './core/shortcuts';
 import { canvasBlob, compositeCanvas, encodeRasterEps, encodeRasterPdf, renderSvgCanvas } from './io/portableFormats';
 import { getNativeEngineInfo } from './nativeBridge';
-import { auditYgs2DocumentForV3Migration, nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3 } from './core/nativeDocumentV3';
+import { auditYgs2DocumentForV3Migration, nativeDocumentV3ToCanvasProjection, ygs2ToNativeDocumentV3 } from './core/nativeDocumentV3';
 import { nativeSessionIdForTab } from './core/nativeSessionBinding';
 import { NativeDocumentV3SessionManager } from './core/nativeEditorV3';
 import type { NativeSessionSnapshotV3 } from './core/nativeEditorV3';
@@ -101,7 +101,7 @@ export default function App() {
   const commitHistoryState=(next:HistoryState)=>{historyRef.current=next;dispatchHistory({type:'restore',state:next});};
   const syncHistoryFromNativeSnapshot=(snapshot:NativeSessionSnapshotV3,operation:'command'|'undo'|'redo')=>{
     const current=historyRef.current;
-    const document=nativeDocumentV3ToYgs2(snapshot.document);
+    const document=nativeDocumentV3ToCanvasProjection(snapshot.document);
     const next:HistoryState=operation==='command'
       ?{...current,document,past:[...current.past,current.document].slice(-current.limit),future:[]}
       :operation==='undo'
@@ -125,7 +125,7 @@ export default function App() {
       :await nativeSessionManagerRef.current.openTab(sessionId,nativeDocument);
     if(selectedIds.length)await controller.selectObjects(selectedIds);
     const snapshot=controller.snapshot;
-    const projected=nativeDocumentV3ToYgs2(snapshot.document);
+    const projected=nativeDocumentV3ToCanvasProjection(snapshot.document);
     commitHistoryState({...historyRef.current,document:projected});
     setLocalSelectionRef.current(current=>({
       ...current,objectIds:selectedIds,
@@ -414,7 +414,7 @@ export default function App() {
           ?(await existing.replace(nativeDocument),existing)
           :await nativeSessionManagerRef.current.openTab(tab.nativeSessionId,nativeDocument);
         if(activeDocumentTabIdRef.current===tab.id){
-          const projected=nativeDocumentV3ToYgs2(controller.snapshot.document);
+          const projected=nativeDocumentV3ToCanvasProjection(controller.snapshot.document);
           commitHistoryState({...historyRef.current,document:projected});
         }
         setNativeSessionStates(current=>({...current,[tab.id]:'ready'}));
