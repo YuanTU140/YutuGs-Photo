@@ -130,6 +130,7 @@ export function reduceDocument(doc: YgsDocument, command: EditorCommand): YgsDoc
       const first = measured[0].bounds!;
       const last = measured[measured.length - 1].bounds!;
       const totalSize = measured.reduce((sum, item) => sum + (horizontal ? item.bounds!.width : item.bounds!.height), 0);
+      if (command.gap !== undefined && (!Number.isFinite(command.gap) || command.gap < 0)) throw new Error('Distribution spacing must be a finite non-negative value');
       const gap = command.gap ?? ((horizontal ? last.maxX - first.minX : last.maxY - first.minY) - totalSize) / (measured.length - 1);
       if (!Number.isFinite(gap)) throw new Error('Unable to calculate distribution spacing');
       let cursor = horizontal ? first.minX : first.minY;
