@@ -806,3 +806,11 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .context-transform-editor input{width:100%;box-sizing:border-box;padding:6px 7px;border:1px solid #586477;border-radius:4px;background:#111722;color:#f1f5f9;font-size:12px}
 .context-transform-editor>div{display:flex;gap:5px}
 .context-transform-editor>div button{flex:1;text-align:center!important;background:#394457!important}
+
+.content-aware-dialog{width:min(420px,calc(100vw - 32px));display:grid;gap:12px;padding:22px;background:#202631;color:#f1f5f9;border:1px solid #475569;border-radius:10px;box-shadow:0 18px 60px #0008}
+.content-aware-dialog h3{margin:0;font-size:17px}
+.content-aware-dialog p,.content-aware-dialog small{margin:0;color:#aeb9c9;font-size:12px;line-height:1.5}
+.content-aware-dialog label{display:grid;gap:5px;font-size:12px;color:#d7deea}
+.content-aware-dialog input{width:100%;box-sizing:border-box;background:#111827;border:1px solid #536174;border-radius:5px;padding:8px;color:#fff}
+.content-aware-dialog .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.content-aware-dialog .dialog-actions button{padding:8px 12px;border-radius:5px}
