@@ -119,15 +119,30 @@ fn cdr27_writer_output_can_be_reopened_and_converted_to_editable_ygs3() {
     let rect = imported.document.objects.iter()
         .find(|object| matches!(object.geometry, NativeObjectKind::Rectangle { .. }))
         .expect("rectangle must remain an editable rectangle");
-    match rect.geometry {
-        NativeObjectKind::Rectangle { x, y, width, height, .. } => {
-            assert!((x - 10.0).abs() < 0.05, "rectangle x mismatch after CDR round-trip: actual={x}, expected=10.0");
-            assert!((y - 20.0).abs() < 0.05, "rectangle y mismatch after CDR round-trip: actual={y}, expected=20.0");
-            assert!((width - 40.0).abs() < 0.05, "rectangle width mismatch after CDR round-trip: actual={width}, expected=40.0");
-            assert!((height - 30.0).abs() < 0.05, "rectangle height mismatch after CDR round-trip: actual={height}, expected=30.0");
-        }
+    // CDR stores rectangle geometry in object-local coordinates and its
+    // placement in the transform. Compare the transformed page-space bounds,
+    // not the local rectangle origin, which is allowed to change on round-trip.
+    let (x, y, width, height) = match &rect.geometry {
+        NativeObjectKind::Rectangle { x, y, width, height, .. } => (*x, *y, *width, *height),
         _ => unreachable!(),
-    }
+    };
+    let [a, b, c, d, e, f] = rect.transform.matrix.0;
+    let corners = [
+        (x, y),
+        (x + width, y),
+        (x, y + height),
+        (x + width, y + height),
+    ];
+    let page_x = corners.map(|(px, py)| a * px + c * py + e);
+    let page_y = corners.map(|(px, py)| b * px + d * py + f);
+    let min_x = page_x.into_iter().fold(f64::INFINITY, f64::min);
+    let max_x = page_x.into_iter().fold(f64::NEG_INFINITY, f64::max);
+    let min_y = page_y.into_iter().fold(f64::INFINITY, f64::min);
+    let max_y = page_y.into_iter().fold(f64::NEG_INFINITY, f64::max);
+    assert!((min_x - 10.0).abs() < 0.05, "rectangle page-space left mismatch: actual={min_x}");
+    assert!((min_y - 20.0).abs() < 0.05, "rectangle page-space top/bottom bound mismatch: actual={min_y}");
+    assert!((max_x - 50.0).abs() < 0.05, "rectangle page-space right mismatch: actual={max_x}");
+    assert!((max_y - 50.0).abs() < 0.05, "rectangle page-space bottom mismatch: actual={max_y}");
 
     let text = imported.document.objects.iter()
         .find_map(|object| match &object.geometry {
