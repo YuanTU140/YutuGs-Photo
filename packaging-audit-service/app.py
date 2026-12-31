@@ -178,6 +178,7 @@ async def test_ai_model(model_id:str):
 def delete_ai_model(model_id:str):
  c=db();cur=c.execute("DELETE FROM ai_model_configs WHERE id=?",(model_id,));c.commit();c.close()
  if not cur.rowcount:raise HTTPException(404,"未找到可删除的数据库模型配置（环境变量模型不能从此删除）")
+ RUNTIME_API_KEYS.pop(model_id,None)
  return {"deleted":True}
 @app.get("/v1/translation/history")
 def translation_history(limit:int=50):
