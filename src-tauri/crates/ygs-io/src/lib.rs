@@ -7,7 +7,7 @@ mod cdr_v3;
 pub use svg::{import_svg, ImportOptions, ImportReport, IoError, SVG_MAX_BYTES};
 pub use psd::{inspect_psd_bytes, inspect_psd_file, PsdInspectionReport, MAX_PSD_FILE_BYTES};
 pub use cdr::{parse_cdr_bytes, write_cdr_bytes, cdr_writer_versions, CdrDocument, CdrImportReport, MAX_CDR_FILE_BYTES};
-pub use cdr_v3::{convert_trace_document_to_ygs3, CdrYgs3Import, CdrYgs3ImportReport};
+pub use cdr_v3::{convert_trace_document_to_ygs3, convert_ygs3_to_trace_document, export_ygs3_to_cdr_bytes, CdrYgs3Import, CdrYgs3ImportReport};
 
 /// Parse and convert CDR bytes into a validated YGS3 document in one operation.
 pub fn import_cdr_to_ygs3(bytes: &[u8], file_name: &str) -> Result<CdrYgs3Import, String> {
