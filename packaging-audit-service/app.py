@@ -161,6 +161,11 @@ def save_ai_model(x:dict):
  if key:RUNTIME_API_KEYS[mid]=key
  return {"id":mid,"saved":True,"secret_storage":"API Key is kept in service memory only; only its environment-variable name is stored in SQLite."}
 
+@app.delete("/v1/ai-models/runtime-keys")
+def clear_runtime_model_keys():
+ RUNTIME_API_KEYS.clear()
+ return {"cleared":True}
+
 @app.post("/v1/ai-models/{model_id}/test")
 async def test_ai_model(model_id:str):
  p=next((item for item in model_profiles() if item["id"]==model_id),None)
