@@ -189,6 +189,7 @@ fn save_cloud_ai_api_key(app: AppHandle, provider: String, api_key: String) -> R
         let target = dir.join(format!("cloud-ai-{provider}.dpapi"));
         let temporary = dir.join(format!("cloud-ai-{provider}.tmp"));
         std::fs::write(&temporary, encrypted).map_err(|e| format!("保存加密 API Key 失败：{e}"))?;
+        if target.exists() { std::fs::remove_file(&target).map_err(|e| format!("替换旧的加密 API Key 失败：{e}"))?; }
         std::fs::rename(&temporary, &target).map_err(|e| format!("更新加密 API Key 文件失败：{e}"))?;
         Ok(())
     }
