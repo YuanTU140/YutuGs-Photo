@@ -92,6 +92,7 @@ export default function App() {
   const [history,dispatchHistory]=useReducer(historyReducer,documentTabs[0].history);
   const nativeSessionManagerRef=useRef(new NativeDocumentV3SessionManager());
   const nativeSessionDocumentIdsRef=useRef(new Map<string,string>());
+  const nativeSessionNoLossTabsRef=useRef(new Set<string>());
   const nativeSessionInitializationPromisesRef=useRef(new Map<string,Promise<void>>());
   const [nativeSessionStates,setNativeSessionStates]=useState<Record<string,'initializing'|'ready'|'blocked'|'error'>>({});
   const historyRef=useRef(history);
@@ -167,6 +168,16 @@ export default function App() {
       if(action.type==='redo'&&controller&&controller.canRedo){
         try{await controller.redo();syncHistoryFromNativeSnapshot(controller.snapshot,'redo');return;}
         catch(error){setNativeSessionStates(current=>({...current,[tab.id]:'error'}));window.alert(`YGS3 重做失败：${error instanceof Error?error.message:String(error)}`);return;}
+      }
+      if(controller&&nativeSessionNoLossTabsRef.current.has(tab.id)){
+        if(action.type==='undo'||action.type==='redo'){
+          window.alert('该 CDR 文档包含必须保留的 YGS3 原生数据；当前没有可执行的 Rust 原生历史记录，已阻止兼容历史覆盖原始对象。');
+          return;
+        }
+        if(action.type==='command'){
+          window.alert('该操作尚未接入 Rust YGS3 原生命令。为防止 CDR 中的未知对象或高级属性丢失，本次操作已安全阻止。');
+          return;
+        }
       }
       const next=historyReducer(historyRef.current,action);
       commitHistoryState(next);
@@ -468,6 +479,7 @@ export default function App() {
       const nextHistory=createHistory(projected);
       nativeSessionManagerRef.current.adoptTab(sessionId,imported.session);
       nativeSessionDocumentIdsRef.current.set(id,imported.session.document.id);
+      nativeSessionNoLossTabsRef.current.add(id);
       const nextTab={id,nativeSessionId:sessionId,history:nextHistory,viewport:defaultViewport(),activeArtboardId:projected.artboards[0]?.id??null,selection:emptySelection()};
       setDocumentTabs(current=>[...current.map(tab=>tab.id===previousId?{...tab,history:historyRef.current,viewport,activeArtboardId,selection}:tab),nextTab]);
       activeDocumentTabIdRef.current=id;
