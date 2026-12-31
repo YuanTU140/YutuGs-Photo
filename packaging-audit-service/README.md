@@ -26,7 +26,7 @@ Seed data is source metadata and preliminary keyword rules, NOT the complete cur
 在包装审核中心的“模型与词库设置”中选择“Agnes AI”，默认配置为：
 
 - API 基础地址：`https://apihub.agnes-ai.com/v1`
-- 文本模型：`agnes-2.5-flash`
+- 文本模型：`agnes-3.0-flash`
 - API Key 环境变量名：`AGNES_API_KEY`
 - 认证：`Authorization: Bearer <API_KEY>`
 - Chat 接口：`POST /chat/completions`
