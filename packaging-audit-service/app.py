@@ -9,11 +9,19 @@ ROOT=Path(__file__).resolve().parent;DB=Path(os.getenv("YUTUGS_AUDIT_DB",str(ROO
 app=FastAPI(title="YutuGs Packaging Audit API",version="0.2.0")
 app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:1420","http://tauri.localhost","https://tauri.localhost"],allow_methods=["GET","POST","DELETE"],allow_headers=["*"])
 def db():
- c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;c.executescript("""CREATE TABLE IF NOT EXISTS audit_reports(id TEXT PRIMARY KEY,created_at TEXT,category TEXT,filename TEXT,ocr_text TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS legal_sources(id TEXT PRIMARY KEY,title TEXT,issuer TEXT,document_no TEXT,category_json TEXT,url TEXT,effective_from TEXT,status TEXT,notes TEXT,verified_at TEXT);CREATE TABLE IF NOT EXISTS audit_rules(id TEXT PRIMARY KEY,category TEXT,title TEXT,pattern TEXT,detail TEXT,basis TEXT,suggestion TEXT,level TEXT,active INTEGER DEFAULT 1);CREATE TABLE IF NOT EXISTS external_checks(id TEXT PRIMARY KEY,created_at TEXT,kind TEXT,query TEXT,status TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS translation_glossary(id TEXT PRIMARY KEY,source_text TEXT,target_text TEXT,source_lang TEXT,target_lang TEXT,category TEXT,updated_at TEXT);CREATE TABLE IF NOT EXISTS translation_history(id TEXT PRIMARY KEY,created_at TEXT,source_text TEXT,translated_text TEXT,source_lang TEXT,target_lang TEXT,model_id TEXT);CREATE TABLE IF NOT EXISTS ai_model_configs(id TEXT PRIMARY KEY,name TEXT,provider TEXT,endpoint TEXT,model TEXT,api_key_env TEXT,enabled INTEGER DEFAULT 1,created_at TEXT);""");c.commit();return c
+ c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;c.executescript("""CREATE TABLE IF NOT EXISTS audit_reports(id TEXT PRIMARY KEY,created_at TEXT,category TEXT,filename TEXT,ocr_text TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS legal_sources(id TEXT PRIMARY KEY,title TEXT,issuer TEXT,document_no TEXT,category_json TEXT,url TEXT,effective_from TEXT,status TEXT,notes TEXT,verified_at TEXT,source_type TEXT DEFAULT 'law_or_standard',standard_type TEXT DEFAULT 'unknown',effective_to TEXT,verification_level TEXT DEFAULT 'metadata_only',clauses_json TEXT DEFAULT '[]',supersedes TEXT,market TEXT DEFAULT '中国大陆');CREATE TABLE IF NOT EXISTS audit_rules(id TEXT PRIMARY KEY,category TEXT,title TEXT,pattern TEXT,detail TEXT,basis TEXT,suggestion TEXT,level TEXT,active INTEGER DEFAULT 1,decision_type TEXT DEFAULT 'risk_trigger',source_ids_json TEXT DEFAULT '[]',evidence_required TEXT DEFAULT '',check_method TEXT DEFAULT 'ocr_keyword_review');CREATE TABLE IF NOT EXISTS external_checks(id TEXT PRIMARY KEY,created_at TEXT,kind TEXT,query TEXT,status TEXT,result_json TEXT);CREATE TABLE IF NOT EXISTS translation_glossary(id TEXT PRIMARY KEY,source_text TEXT,target_text TEXT,source_lang TEXT,target_lang TEXT,category TEXT,updated_at TEXT);CREATE TABLE IF NOT EXISTS translation_history(id TEXT PRIMARY KEY,created_at TEXT,source_text TEXT,translated_text TEXT,source_lang TEXT,target_lang TEXT,model_id TEXT);CREATE TABLE IF NOT EXISTS ai_model_configs(id TEXT PRIMARY KEY,name TEXT,provider TEXT,endpoint TEXT,model TEXT,api_key_env TEXT,enabled INTEGER DEFAULT 1,created_at TEXT);""")
+ migrations={"legal_sources":{"source_type":"TEXT DEFAULT 'law_or_standard'","standard_type":"TEXT DEFAULT 'unknown'","effective_to":"TEXT","verification_level":"TEXT DEFAULT 'metadata_only'","clauses_json":"TEXT DEFAULT '[]'","supersedes":"TEXT","market":"TEXT DEFAULT '中国大陆'"},"audit_rules":{"decision_type":"TEXT DEFAULT 'risk_trigger'","source_ids_json":"TEXT DEFAULT '[]'","evidence_required":"TEXT DEFAULT ''","check_method":"TEXT DEFAULT 'ocr_keyword_review'"}}
+ for table,columns in migrations.items():
+  existing={row["name"] for row in c.execute("PRAGMA table_info("+table+")")}
+  for name,definition in columns.items():
+   if name not in existing:c.execute("ALTER TABLE "+table+" ADD COLUMN "+name+" "+definition)
+ c.commit();return c
 def seed():
  c=db()
- for s in json.loads((ROOT/"data/legal_sources.json").read_text("utf-8")):c.execute("INSERT OR IGNORE INTO legal_sources VALUES(?,?,?,?,?,?,?,?,?,?)",(s["id"],s["title"],s["issuer"],s["document_no"],json.dumps(s["category"],ensure_ascii=False),s["url"],s.get("effective_from"),s["status"],s["notes"],None))
- for r in json.loads((ROOT/"data/audit_rules.json").read_text("utf-8")):c.execute("INSERT OR IGNORE INTO audit_rules(id,category,title,pattern,detail,basis,suggestion,level) VALUES(?,?,?,?,?,?,?,?)",(r["id"],r["category"],r["title"],r["pattern"],r["detail"],r["basis"],r["suggestion"],r["level"]))
+ for s in json.loads((ROOT/"data/legal_sources.json").read_text("utf-8")):
+  c.execute("INSERT OR IGNORE INTO legal_sources(id,title,issuer,document_no,category_json,url,effective_from,status,notes,verified_at,source_type,standard_type,effective_to,verification_level,clauses_json,supersedes,market) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(s["id"],s["title"],s["issuer"],s["document_no"],json.dumps(s["category"],ensure_ascii=False),s["url"],s.get("effective_from"),s["status"],s["notes"],None,s.get("source_type","law_or_standard"),s.get("standard_type","unknown"),s.get("effective_to"),s.get("verification_level","metadata_only"),json.dumps(s.get("clauses",[]),ensure_ascii=False),s.get("supersedes"),s.get("market","中国大陆")))
+ for r in json.loads((ROOT/"data/audit_rules.json").read_text("utf-8")):
+  c.execute("INSERT OR IGNORE INTO audit_rules(id,category,title,pattern,detail,basis,suggestion,level,decision_type,source_ids_json,evidence_required,check_method) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(r["id"],r["category"],r["title"],r["pattern"],r["detail"],r["basis"],r["suggestion"],r["level"],r.get("decision_type","risk_trigger"),json.dumps(r.get("source_ids",[]),ensure_ascii=False),r.get("evidence_required",""),r.get("check_method","ocr_keyword_review")))
  c.commit();c.close()
 @app.on_event("startup")
 def startup():seed()
@@ -27,7 +35,7 @@ def rules(text,cat):
  out=[]
  for r in getall("SELECT * FROM audit_rules WHERE active=1 AND category IN (?, '通用')",(cat,)):
   terms=[x for x in r["pattern"].split("|") if x and x.lower() in text.lower()]
-  if terms:out.append({"rule_id":r["id"],"level":r["level"],"title":r["title"],"detail":r["detail"]+" 命中："+", ".join(terms),"basis":r["basis"],"suggestion":r["suggestion"],"status":"待核验","evidence":{"matched_terms":terms}})
+  if terms:out.append({"rule_id":r["id"],"level":r["level"],"title":r["title"],"detail":r["detail"]+" OCR命中词："+", ".join(terms),"basis":r["basis"],"suggestion":r["suggestion"],"status":"待核验","decision_type":r["decision_type"],"source_ids":json.loads(r["source_ids_json"] or "[]"),"evidence_required":r["evidence_required"],"check_method":r["check_method"],"evidence":{"type":"ocr_keyword_match","matched_terms":terms,"conclusion_limit":"关键词命中仅触发人工/规则核验，不单独构成违法结论。"}})
  return out
 # Runtime-only secrets: desktop API keys are never written to SQLite or files.
 RUNTIME_API_KEYS={}
@@ -75,14 +83,26 @@ async def llm(t,cat,findings,selected_models=None):
   except Exception as ex: outputs.append({"model_id":p["id"],"model_name":p["name"],"error":str(ex),"findings":[]})
  return {"model_reviews":outputs,"consensus_note":"各模型意见独立；冲突、失败和法律适用性须人工复核。"}
 @app.get("/health")
-def health():return {"ok":True,"version":"0.2.0","legal_sources":len(getall("SELECT id FROM legal_sources")),"active_rules":len(getall("SELECT id FROM audit_rules WHERE active=1")),"ocr":"PaddleOCR optional","llm_configured":bool(model_profiles()),"ai_models":len(model_profiles())}
+def health():return {"ok":True,"version":"0.3.0","legal_sources":len(getall("SELECT id FROM legal_sources")),"active_rules":len(getall("SELECT id FROM audit_rules WHERE active=1")),"ocr":"PaddleOCR optional","llm_configured":bool(model_profiles()),"ai_models":len(model_profiles())}
 @app.get("/v1/legal-sources")
-def legal_sources(category:Optional[str]=None):
- x=getall("SELECT * FROM legal_sources ORDER BY effective_from DESC")
+def legal_sources(category:Optional[str]=None,status:Optional[str]=None,verification_level:Optional[str]=None):
+ x=getall("SELECT * FROM legal_sources ORDER BY CASE WHEN effective_from IS NULL THEN 1 ELSE 0 END,effective_from DESC")
  if category:x=[s for s in x if category in json.loads(s["category_json"]) or "通用" in json.loads(s["category_json"])]
- return {"count":len(x),"items":x}
+ if status:x=[s for s in x if s["status"]==status]
+ if verification_level:x=[s for s in x if s["verification_level"]==verification_level]
+ for s in x:
+  s["categories"]=json.loads(s.pop("category_json") or "[]");s["clauses"]=json.loads(s.pop("clauses_json") or "[]")
+ return {"count":len(x),"items":x,"notice":"元数据记录不等于已核验完整法规全文；verification_level标明核验深度。"}
 @app.get("/v1/rules")
-def rule_list(category:Optional[str]=None):return {"items":getall("SELECT * FROM audit_rules WHERE active=1"+(" AND category IN (?, '通用')" if category else ""),((category,) if category else ()))}
+def rule_list(category:Optional[str]=None):
+ rows=getall("SELECT * FROM audit_rules WHERE active=1"+(" AND category IN (?, '通用')" if category else ""),((category,) if category else ()))
+ for r in rows:r["source_ids"]=json.loads(r.pop("source_ids_json") or "[]")
+ return {"items":rows,"notice":"规则命中仅为预审触发器；不得单独据此认定违法或决定处罚。"}
+@app.get("/v1/fertilizer/catalog")
+def fertilizer_catalog():
+ p=ROOT/"data/fertilizer_product_catalog.json"
+ items=json.loads(p.read_text("utf-8")) if p.exists() else []
+ return {"count":len(items),"items":items,"notice":"产品标准编号为待官方全文复核的建库条目；未核验前不用于自动判定合格或不合格。"}
 @app.get("/v1/integrations")
 def integrations():return {"agri_check":{"url":"https://cha.191.cn/home/search/","mode":"official_web_handoff","api_configured":False,"note":"未发现可核实公开API；不绕过登录/验证码。"},"company_credit":{"mode":"authorized_provider_api","configured":bool(os.getenv("YUTUGS_COMPANY_API_URL") and os.getenv("YUTUGS_COMPANY_API_KEY")),"provider":os.getenv("YUTUGS_COMPANY_PROVIDER","未配置")},"trademark":{"url":"https://sbj.cnipa.gov.cn/sbj/sbcx/","mode":"official_manual_handoff"}}
 @app.post("/v1/external-check")
