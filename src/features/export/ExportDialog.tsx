@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import './export-dialog.css';
 
-type ExportFormat = 'psd'|'pdf'|'eps'|'jpg'|'png'|'svg';
-type Props = { svg: string; fileName: string; onClose: () => void; onRgbExport: (format: ExportFormat) => Promise<void>|void };
+type ExportFormat = 'psd'|'pdf'|'eps'|'jpg'|'png'|'svg'|'cdr';
+type Props = { svg: string; fileName: string; onClose: () => void; onRgbExport: (format: Exclude<ExportFormat,'cdr'>) => Promise<void>|void; onCdrExport: (version:number) => Promise<string|null> };
 type ServiceState = 'idle'|'starting'|'online'|'error';
 type BuiltinProfile = { id: string; description: string; color_space: string; sha256: string; bytes: number };
 const SERVICE = 'http://127.0.0.1:8767';
@@ -49,9 +49,10 @@ async function rasterizeSvgForPrint(svg:string,dpi:number):Promise<{blob:Blob;ef
 }
 
 
-export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
+export default function ExportDialog({svg,fileName,onClose,onRgbExport,onCdrExport}:Props) {
   const [format,setFormat] = useState<ExportFormat>('pdf');
   const [mode,setMode] = useState<'RGB'|'CMYK'>('RGB');
+  const [cdrVersion,setCdrVersion] = useState(27);
   const [engineState,setEngineState] = useState<ServiceState>('idle');
   const [profile,setProfile] = useState<BuiltinProfile|null>(null);
   const [dpi,setDpi] = useState(300);
@@ -126,6 +127,13 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
   },[mode,engineRetry]);
 
   const runExport = async () => {
+    if (format === 'cdr') {
+      setBusy(true); setMessage('正在将当前 YGS3 文档转换为 CorelDRAW ' + cdrVersion + ' 原生 CDR…');
+      try { const savedPath=await onCdrExport(cdrVersion); if(savedPath){setMessage('CDR ' + cdrVersion + ' 已保存：' + savedPath);onClose();}else setMessage('已取消保存，未生成 CDR 文件。'); }
+      catch(error) { setMessage(error instanceof Error?error.message:String(error)); }
+      finally { setBusy(false); }
+      return;
+    }
     if (mode === 'RGB') { await onRgbExport(format); onClose(); return; }
     if (format === 'png' || format === 'svg') { setMessage(`${format.toUpperCase()} 标准格式不支持原生 CMYK，请切换 RGB 导出。`); return; }
     if (engineState !== 'online' || !profile) { setMessage('内置 CMYK 色彩引擎尚未准备完成，请稍候。'); return; }
@@ -153,10 +161,10 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
   return <div className="export-dialog-backdrop"><section className="export-dialog" role="dialog" aria-modal="true" aria-label="导出文件设置">
     <header><div><b>导出文件</b><small>原生工程始终保存为 YGS；这里仅生成交付文件</small></div><button onClick={onClose}>关闭</button></header>
     <div className="export-dialog-grid">
-      <label>导出格式<select value={format} onChange={e=>setFormat(e.target.value as ExportFormat)}><option value="psd">PSD · Photoshop</option><option value="pdf">PDF · 文档/印刷</option><option value="eps">EPS · PostScript</option><option value="jpg">JPG · JPEG 图像</option><option value="png">PNG · 透明图像</option><option value="svg">SVG · 矢量图形</option></select></label>
-      <label>色彩模式<select value={mode} onChange={e=>setMode(e.target.value as 'RGB'|'CMYK')}><option value="RGB">RGB · 屏幕/网页</option><option value="CMYK">CMYK · 印刷</option></select></label>
+      <label>导出格式<select value={format} onChange={e=>setFormat(e.target.value as ExportFormat)}><option value="psd">PSD · Photoshop</option><option value="pdf">PDF · 文档/印刷</option><option value="eps">EPS · PostScript</option><option value="jpg">JPG · JPEG 图像</option><option value="png">PNG · 透明图像</option><option value="svg">SVG · 矢量图形</option><option value="cdr">CDR · CorelDRAW 原生文件</option></select></label>
+      <label>色彩模式<select value={mode} disabled={format==='cdr'} onChange={e=>setMode(e.target.value as 'RGB'|'CMYK')}><option value="RGB">RGB · 屏幕/网页</option><option value="CMYK">CMYK · 印刷</option></select></label>
     </div>
-    {mode==='CMYK' ? <>
+    {format==='cdr' ? <><label>CDR 文件版本<select value={cdrVersion} onChange={e=>setCdrVersion(Number(e.target.value))}>{Array.from({length:21},(_,i)=>i+7).map(version=><option key={version} value={version}>CorelDRAW {version}（CDR {version}）</option>)}</select></label><div className="export-note">CDR 将使用 Rust YGS3 原生文档快照和 TraceDraw CDR Writer 输出。遇到尚未支持的渐变、蒙版、复杂组合等属性时会明确报错，不会静默转换成图片或丢弃对象。色彩模式沿用文档中对象的原始颜色定义。</div></> : mode==='CMYK' ? <>
       <div className="export-note">CMYK 导出使用软件内置 ICC 配置文件和 LittleCMS 色彩转换。无需上传 ICC/ICM 文件，也无需手动启动本地服务。当前 CMYK PSD/PDF/EPS/JPG 为画板栅格化合成输出，不保留原生矢量对象或多图层。</div>
       <section className="export-builtin-profile" aria-live="polite">
         <b>内置输出 ICC 配置文件</b>
@@ -170,6 +178,6 @@ export default function ExportDialog({svg,fileName,onClose,onRgbExport}:Props) {
       <div className="export-warning">内置配置为通用兼容 CMYK，不等同于 Japan Color、FOGRA 或印厂专用 ICC。正式印刷请按印厂要求确认输出条件并打样；不要仅凭屏幕预览判断最终颜色。</div>
     </> : <div className="export-note">RGB 导出使用 sRGB/浏览器标准 RGB 管线。PNG 保留透明背景；JPG、PDF、EPS 使用白色背景。当前 PSD/PDF/EPS 导出为单层或合成图像。</div>}
     <div className="export-message" role="status">{message}</div>
-    <footer><button onClick={onClose} disabled={busy}>取消</button><button className="export-primary" onClick={()=>void runExport()} disabled={busy||(mode==='CMYK'&&(format==='png'||format==='svg'||engineState!=='online'||!profile))}>{busy?'正在导出…':'导出文件'}</button></footer>
+    <footer><button onClick={onClose} disabled={busy}>取消</button><button className="export-primary" onClick={()=>void runExport()} disabled={busy||(format!=='cdr'&&mode==='CMYK'&&(format==='png'||format==='svg'||engineState!=='online'||!profile))}>{busy?'正在导出…':'导出文件'}</button></footer>
   </section></div>;
 }
