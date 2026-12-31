@@ -79,4 +79,38 @@ describe('YGS3 native command bridge', () => {
   });
 
 
+  it('routes object creation and paint edits through lossless native commands', () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('Object bridge'));
+    const layer = document.layers[0];
+    const object = {
+      id: 'rect-new', name: 'New rectangle', kind: 'rect' as const, layerId: layer.id,
+      transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
+      opacity: 1, visible: true, locked: false,
+      geometry: { x: 10, y: 20, width: 80, height: 40 },
+      fill: '#ff0000', stroke: '#000000', strokeWidth: 2,
+    };
+    const added = toNativeEditCommandsV3({ type: 'object.add', object }, document);
+    expect(added).toHaveLength(1);
+    expect(added?.[0]).toMatchObject({
+      command: 'insert_object', layer_index: 0,
+      object: { id: 'rect-new', layer_id: layer.id, geometry: { kind: 'rectangle', x: 10, y: 20, width: 80, height: 40 } },
+    });
+
+    const withObject = { ...document, objects: [...document.objects, (added?.[0] as any).object], layers: [{ ...layer, object_ids: ['rect-new'] }] };
+    const fill = toNativeEditCommandsV3({ type: 'object.update', id: 'rect-new', patch: { fill: '#00ff00' } }, withObject);
+    expect(fill).toHaveLength(1);
+    expect(fill?.[0]).toMatchObject({ command: 'set_object_fill', object_id: 'rect-new', fill: { type: 'solid' } });
+
+    const stroke = toNativeEditCommandsV3({ type: 'object.update', id: 'rect-new', patch: { stroke: '#0000ff', strokeWidth: 5 } }, withObject);
+    expect(stroke).toHaveLength(1);
+    expect(stroke?.[0]).toMatchObject({ command: 'set_object_stroke', object_id: 'rect-new', stroke: { width: 5, paint: { type: 'solid' } } });
+  });
+
+  it('blocks geometry edits that cannot be represented without losing native data', () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('Geometry guard'));
+    expect(toNativeEditCommandsV3({
+      type: 'object.update', id: 'missing', patch: { geometry: { x: 1, y: 2, width: 3, height: 4 } } as never,
+    }, document)).toThrow();
+  });
+
 });
