@@ -55,7 +55,7 @@ export default function AiWorkspace({ onBack, onApply, onModeChange }: { onBack:
   const maskRef = useRef<HTMLInputElement>(null);
   const activeTask = tasks.find((item) => item.id === task)!;
   const needsImage = task !== "generate";
-  const needsMask = (task === "repair" || task === "remove") && !(deployment === "cloud" && (cloudProtocol === "qwen" || cloudProvider === "openrouter"));
+  const needsMask = (task === "repair" || task === "remove") && !(deployment === "cloud" && (cloudProtocol === "qwen" || cloudProtocol === "agnes" || cloudProvider === "openrouter"));
 
   async function refreshHealth() {
     if (deployment !== "local") { setHealth(null); return; }
