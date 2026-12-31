@@ -827,3 +827,13 @@ html[data-yutugs-theme="white"] .app-shell{background:#fff;color:#20242b}html[da
 .content-aware-dialog input{width:100%;box-sizing:border-box;background:#111827;border:1px solid #536174;border-radius:5px;padding:8px;color:#fff}
 .content-aware-dialog .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 .content-aware-dialog .dialog-actions button{padding:8px 12px;border-radius:5px}
+
+/* Illustrator-like overlapping fill/stroke pair in the horizontal control bar. */
+.controlbar-color-pair{position:relative;display:inline-block;flex:0 0 58px;width:58px;height:38px;vertical-align:middle;margin:0 5px}
+.controlbar-color-target{position:absolute;width:36px;height:34px;display:grid;place-items:center;overflow:visible}
+.controlbar-color-target:first-child{left:0;top:0;z-index:1}
+.controlbar-color-target:nth-child(2){right:0;bottom:0;z-index:2}
+.controlbar-color-target.active{outline:2px solid #e34b55;outline-offset:1px}
+.controlbar-color-target .color-picker-control{width:36px;height:34px;display:grid;place-items:center}
+.controlbar-color-target .color-picker-trigger{width:32px;height:32px;padding:0!important;border:2px solid #f5f5f5!important;border-radius:0!important;background:#17191e!important;box-shadow:0 0 0 1px #17191e,2px 2px 0 #17191e;overflow:visible}
+.controlbar-color-target .color-picker-trigger i{position:absolute;inset:3px;width:auto;height:auto;border:1px solid #333;border-radius:0}
