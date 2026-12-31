@@ -151,7 +151,8 @@ async fn request_cloud_ai_image(base_url: String, api_key: String, model: String
     use reqwest::multipart::{Form, Part};
     let base = base_url.trim().trim_end_matches('/');
     let root = if base.ends_with("/v1") { base.to_string() } else { format!("{base}/v1") };
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(360)).build()
+        .map_err(|error| format!("创建网络 AI 客户端失败：{error}"))?;
     let response = if provider == "agnes" {
         if !mask_bytes.is_empty() {
             return Err("Agnes AI 当前图像接口支持参考图编辑，但本接入版本不支持蒙版；请移除蒙版后重试。".into());
