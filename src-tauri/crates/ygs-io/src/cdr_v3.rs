@@ -546,3 +546,7 @@ pub fn export_ygs3_to_cdr_bytes(source: &NativeDocumentV3, version: u16) -> Resu
     if bytes.is_empty() { return Err("CDR 写入器返回了空文件。".into()); }
     Ok(bytes)
 }
+
+#[cfg(test)]
+#[path = "cdr_v3_tests.rs"]
+mod tests;
