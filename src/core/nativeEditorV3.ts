@@ -63,6 +63,12 @@ export class NativeDocumentV3Controller {
     this.current = { ...snapshot, document: cloneDocument(snapshot.document) };
   }
 
+  /** Attach to a Rust session created by an import command, without creating a duplicate session. */
+  static fromSnapshot(snapshot: NativeSessionSnapshotV3): NativeDocumentV3Controller {
+    if (!snapshot.sessionId?.trim()) throw new Error('YGS3 snapshot session ID cannot be empty');
+    return new NativeDocumentV3Controller(snapshot);
+  }
+
   static async open(sessionId: string, document: NativeDocumentV3Json): Promise<NativeDocumentV3Controller> {
     if (!sessionId.trim()) throw new Error('YGS3 session ID cannot be empty');
     const snapshot = await invoke<NativeSessionSnapshotV3>('create_native_document_v3_session', {
@@ -202,6 +208,15 @@ export class NativeDocumentV3SessionManager {
   async openTab(tabId: string, document: NativeDocumentV3Json): Promise<NativeDocumentV3Controller> {
     if (this.sessions.has(tabId)) throw new Error(`YGS3 tab session already exists: ${tabId}`);
     const controller = await NativeDocumentV3Controller.open(tabId, document);
+    this.sessions.set(tabId, controller);
+    return controller;
+  }
+
+  /** Adopt a session already created by a native import command. */
+  adoptTab(tabId: string, snapshot: NativeSessionSnapshotV3): NativeDocumentV3Controller {
+    if (this.sessions.has(tabId)) throw new Error(`YGS3 tab session already exists: ${tabId}`);
+    if (snapshot.sessionId !== tabId) throw new Error('Imported YGS3 session ID does not match its document tab');
+    const controller = NativeDocumentV3Controller.fromSnapshot(snapshot);
     this.sessions.set(tabId, controller);
     return controller;
   }
