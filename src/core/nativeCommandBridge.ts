@@ -3,7 +3,7 @@ import { reduceDocument } from './commands';
 import { createDocument } from './model';
 import { ygs2ToNativeDocumentV3, paintToV3, type NativeDocumentV3Json } from './nativeDocumentV3';
 import type { NativeEditCommandV3 } from './nativeEditorV3';
-import type { V3PathNode } from './nativeDocumentV3';
+import type { V3Path, V3PathNode } from './nativeDocumentV3';
 
 const matrixTuple = (matrix: readonly number[]): [number, number, number, number, number, number] => [matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]];
 
