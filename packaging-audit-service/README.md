@@ -19,3 +19,16 @@ Seed data is source metadata and preliminary keyword rules, NOT the complete cur
 ```
 
 新增接口：`GET /v1/ai-models`、`POST /v1/translate`、`GET/POST /v1/translation/glossary`。SQLite保存专业词库和翻译历史。审核接口可通过 `selected_models` 选择多个模型并返回独立意见。翻译多模型结果按配置顺序返回，首个成功译文作为主译文，不表示模型达成共识。所有AI译文和审核意见均须人工复核。
+
+
+### Agnes AI 接入
+
+在包装审核中心的“模型与词库设置”中选择“Agnes AI”，默认配置为：
+
+- API 基础地址：`https://apihub.agnes-ai.com/v1`
+- 文本模型：`agnes-2.5-flash`
+- API Key 环境变量名：`AGNES_API_KEY`
+- 认证：`Authorization: Bearer <API_KEY>`
+- Chat 接口：`POST /chat/completions`
+
+可在界面直接输入 API Key 并测试连接；直接输入的密钥只保存在本机审核服务进程内存，关闭包装审核中心时清除，不写入 SQLite、配置文件或仓库。也可只设置系统环境变量 `AGNES_API_KEY`，界面不必保存密钥。模型配置只保存服务商、API 基础地址、模型 ID 和环境变量名称。
