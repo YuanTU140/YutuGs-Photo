@@ -173,13 +173,14 @@ async fn request_cloud_ai_image(base_url: String, api_key: String, model: String
         let ratio = if aspect >= 1.6 { "16:9" } else if aspect >= 1.2 { "4:3" } else if aspect <= 0.625 { "9:16" } else if aspect <= 0.85 { "3:4" } else { "1:1" };
         let longest = width.max(height);
         let size = if longest <= 1024 { "1K" } else if longest <= 2048 { "2K" } else if longest <= 3072 { "3K" } else { "4K" };
-        let mut body = serde_json::json!({"model":model,"prompt":final_prompt,"size":size,"n":1,"ratio":ratio,"response_format":"b64_json"});
+        let mut extra_body = serde_json::json!({"ratio":ratio,"response_format":"b64_json"});
         if !image_bytes.is_empty() {
             use base64::Engine;
             let mime = if image_name.to_ascii_lowercase().ends_with(".png") { "image/png" } else if image_name.to_ascii_lowercase().ends_with(".webp") { "image/webp" } else { "image/jpeg" };
             let encoded = base64::engine::general_purpose::STANDARD.encode(&image_bytes);
-            body["image"] = serde_json::json!([format!("data:{mime};base64,{encoded}")]);
+            extra_body["image"] = serde_json::json!([format!("data:{mime};base64,{encoded}")]);
         }
+        let body = serde_json::json!({"model":model,"prompt":final_prompt,"size":size,"n":1,"extra_body":extra_body});
         client.post(format!("{root}/images/generations")).bearer_auth(&api_key).json(&body).send().await
     } else if provider == "qwen" {
         if !mask_bytes.is_empty() {
