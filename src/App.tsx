@@ -454,6 +454,41 @@ export default function App() {
       setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);
     });
   };
+  const openImportedCdrAsNativeTab=async(file:File,bytes:number[])=>{
+    await enqueueNativeCommandTask(async()=>{
+      const previousId=activeDocumentTabIdRef.current;
+      const id=createId('tab');
+      const sessionId=nativeSessionIdForTab(id);
+      const imported=await invoke<{session:NativeSessionSnapshotV3;report:{pages:number;layers:number;editableObjects:number;preservedUnknownObjects:number;warnings:string[]}}>(
+        'import_cdr_to_native_document_v3_session',
+        {sessionId,bytes,fileName:file.name},
+      );
+      if(imported.session.sessionId!==sessionId)throw new Error('CDR 导入返回的 YGS3 会话 ID 与当前文档标签不一致');
+      const projected=nativeDocumentV3ToCanvasProjection(imported.session.document);
+      const nextHistory=createHistory(projected);
+      nativeSessionManagerRef.current.adoptTab(sessionId,imported.session);
+      nativeSessionDocumentIdsRef.current.set(id,imported.session.document.id);
+      const nextTab={id,nativeSessionId:sessionId,history:nextHistory,viewport:defaultViewport(),activeArtboardId:projected.artboards[0]?.id??null,selection:emptySelection()};
+      setDocumentTabs(current=>[...current.map(tab=>tab.id===previousId?{...tab,history:historyRef.current,viewport,activeArtboardId,selection}:tab),nextTab]);
+      activeDocumentTabIdRef.current=id;
+      setActiveDocumentTabId(id);
+      commitHistoryState(nextHistory);
+      setViewport(nextTab.viewport);
+      setActiveArtboardId(nextTab.activeArtboardId);
+      setLocalSelection(emptySelection());
+      setNativeSessionStates(current=>({...current,[id]:'ready'}));
+      setPenPoints([]);setPenNodes([]);setTextEditor(null);setDrag(null);setPixelSelection(null);setPixelSelectionFeatherRadius(0);
+      const report=imported.report;
+      const details=[
+        `页面：${report.pages}；图层：${report.layers}`,
+        `可编辑对象：${report.editableObjects}；保留的暂不支持对象：${report.preservedUnknownObjects}`,
+        ...report.warnings,
+      ];
+      if(report.warnings.length||report.preservedUnknownObjects>0){
+        window.alert(`CDR 已导入 YGS3 文档并载入画布：${file.name}\\n\\n${details.join('\\n')}\\n\\n暂不支持直接显示的对象仍保存在 Rust YGS3 原生文档中，不会因画布兼容投影而被删除。`);
+      }
+    });
+  };
   const closeDocumentTab=(id:string)=>{
     const target=documentTabs.find(tab=>tab.id===id);
     if(!target)return;
@@ -1146,7 +1181,7 @@ ${error instanceof Error ? error.message : String(error)}`);
       if (decodedPsd) releasePsdBitmaps(decodedPsd);
     }
   };
-  const importAnyFile=async(file:File)=>{const ext=file.name.split('.').pop()?.toLowerCase();try{if(ext==='ygs'){await openDocument(file);return;}if(ext==='svg'||file.type==='image/svg+xml'){await importSvgFile(file);return;}if(ext==='psd'){await importPsdFile(file);return;}if(ext==='pdf'){await importPdfFile(file);return;}if(ext==='cdr'){const bytes=Array.from(new Uint8Array(await file.arrayBuffer()));const report=await invoke<{formatVersion:string|null;pages:number;layers:number;shapes:number;skippedObjects:number;bitmapEffectsOmitted:boolean;warnings:string[]}>('inspect_cdr_bytes',{bytes,fileName:file.name});const details=[`解析器版本：${report.formatVersion??'未识别'}`,`页面：${report.pages}；图层：${report.layers}；对象：${report.shapes}`,`跳过对象：${report.skippedObjects}`,...(report.bitmapEffectsOmitted?['部分位图效果无法保留']:[]),...report.warnings];window.alert(`CDR 二进制结构解析完成：${file.name}\n\n${details.join('\n')}\n\n当前阶段完成原生解析与结构审计；YGS3 可编辑对象转换将在下一阶段接入，因此本次尚未把对象放入画布。`);return;}if(['ai','eps'].includes(ext||'')){const source=await file.text();if(source.includes('<svg')||source.includes('<svg:svg')){const result=importSvgText(source,file.name);setHistory({type:'replace',document:result.document});setActiveArtboardId(null);setSelection(emptySelection());if(result.warnings.length)window.alert(`已按 SVG 兼容内容导入：
+  const importAnyFile=async(file:File)=>{const ext=file.name.split('.').pop()?.toLowerCase();try{if(ext==='ygs'){await openDocument(file);return;}if(ext==='svg'||file.type==='image/svg+xml'){await importSvgFile(file);return;}if(ext==='psd'){await importPsdFile(file);return;}if(ext==='pdf'){await importPdfFile(file);return;}if(ext==='cdr'){const bytes=Array.from(new Uint8Array(await file.arrayBuffer()));await openImportedCdrAsNativeTab(file,bytes);return;}if(['ai','eps'].includes(ext||'')){const source=await file.text();if(source.includes('<svg')||source.includes('<svg:svg')){const result=importSvgText(source,file.name);setHistory({type:'replace',document:result.document});setActiveArtboardId(null);setSelection(emptySelection());if(result.warnings.length)window.alert(`已按 SVG 兼容内容导入：
 ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-')){await importPdfFile(file);return;}throw new Error(`${ext?.toUpperCase()} 文件不包含可识别的 SVG 兼容内容${ext==='ai'?' 或 PDF 兼容数据':''}。普通 EPS/非 PDF 兼容 AI 需要专用转换器；请先在原软件导出 SVG、PDF 或 PNG。`);}if(['png','jpg','jpeg','webp','gif','bmp'].includes(ext||'')||file.type.startsWith('image/')){await addRasterBlob(file,file.name);return;}throw new Error(`暂不支持直接导入 .${ext||'未知'} 文件`);}catch(error){window.alert(`文件导入失败：${error instanceof Error?error.message:String(error)}`);}};
 
   const addTextObject=()=>{const text=window.prompt('输入文字内容','新建文字');if(!text)return;const layer=getTargetLayer();if(!layer)return;const object:EditorObject={id:createId('object'),name:text.slice(0,24),kind:'text',geometry:{x:80,y:120,text,fontSize,fontFamily,fontWeight,fontStyle},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:null,strokeWidth:1};setHistory({type:'command',command:{type:'object.add',object}});};
