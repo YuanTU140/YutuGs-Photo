@@ -53,6 +53,7 @@ import { getNativeEngineInfo } from './nativeBridge';
 import { auditYgs2DocumentForV3Migration, nativeDocumentV3ToCanvasProjection, ygs2ToNativeDocumentV3 } from './core/nativeDocumentV3';
 import { nativeSessionIdForTab } from './core/nativeSessionBinding';
 import { NativeDocumentV3SessionManager } from './core/nativeEditorV3';
+import { decodeNativeYgs3, encodeNativeYgs3 } from './persistence/ygs3';
 import type { NativeSessionSnapshotV3 } from './core/nativeEditorV3';
 import { toNativeEditCommandsV3 } from './core/nativeCommandBridge';
 import { convertPathAnchor as convertWarpPathAnchor, createWarpMesh, splitWarpMesh, removeWarpMeshSplit, addPuppetPin, moveWarpMeshPoint, resizeContentAwareRgba } from './core/warp';
@@ -515,6 +516,7 @@ export default function App() {
       if(pendingInitialization)await pendingInitialization.catch(()=>undefined);
       await nativeSessionManagerRef.current.closeTab(target.nativeSessionId).catch(()=>false);
       nativeSessionDocumentIdsRef.current.delete(id);
+      nativeSessionNoLossTabsRef.current.delete(id);
       nativeSessionInitializationPromisesRef.current.delete(id);
       setNativeSessionStates(current=>{const next={...current};delete next[id];return next;});
       const remaining=latestTabs.filter(tab=>tab.id!==id);
@@ -651,28 +653,67 @@ export default function App() {
   };
   const selectedRotation=selectedObjects.length===1?(()=>{const object=selectedObjects[0],combined=multiplyProjective(object.projectiveTransform??identityProjective(),affineToProjective(object.transform));return Math.atan2(combined[3],combined[0])*180/Math.PI;})():0;
   const zoomLabel = useMemo(() => `${Math.round(viewport.zoom * 100)}%`, [viewport.zoom]);
-  const saveDocument = async () => {
-    const blob = await encodeYgs(doc); const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
-    anchor.href = url; anchor.download = `${doc.name || '未命名设计'}.ygs`; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const getActiveNativeController = async () => {
+    const tab = documentTabs.find(item => item.id === activeDocumentTabIdRef.current);
+    if (!tab) return undefined;
+    const initialization = nativeSessionInitializationPromisesRef.current.get(tab.id);
+    if (initialization) await initialization;
+    return nativeSessionManagerRef.current.get(tab.nativeSessionId);
   };
-  const saveDocumentAs = async () => { const suggested = `${doc.name || '未命名设计'}.ygs`; const name = window.prompt('另存为 YGS 文档（文件名）', suggested); if (!name?.trim()) return; const blob = await encodeYgs({...doc,name:name.trim().replace(/\.ygs$/i,'')}); const url=URL.createObjectURL(blob); const anchor=document.createElement('a'); anchor.href=url; anchor.download=/\.ygs$/i.test(name.trim())?name.trim():`${name.trim()}.ygs`; anchor.click(); window.setTimeout(()=>URL.revokeObjectURL(url),1000); };
+  const downloadBlob = (blob: Blob, fileName: string) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const saveDocument = async () => {
+    const controller = await getActiveNativeController();
+    if (controller) {
+      const snapshot = await controller.refresh();
+      downloadBlob(await encodeNativeYgs3(snapshot.document), `${snapshot.document.name || '未命名设计'}.ygs3`);
+      return;
+    }
+    const tab = documentTabs.find(item => item.id === activeDocumentTabIdRef.current);
+    if (tab && nativeSessionNoLossTabsRef.current.has(tab.id)) throw new Error('当前 YGS3 文档会话不可用，已阻止降级保存。');
+    downloadBlob(await encodeYgs(doc), `${doc.name || '未命名设计'}.ygs`);
+  };
+  const saveDocumentAs = async () => {
+    const controller = await getActiveNativeController();
+    const extension = controller ? 'ygs3' : 'ygs';
+    const suggested = `${doc.name || '未命名设计'}.${extension}`;
+    const name = window.prompt(controller ? '另存为 YGS3 原生文档（文件名）' : '另存为 YGS 文档（文件名）', suggested);
+    if (!name?.trim()) return;
+    const cleanName = name.trim().replace(/\\.(?:ygs3|ygs)$/i, '');
+    const blob = controller
+      ? await encodeNativeYgs3((await controller.refresh()).document)
+      : await encodeYgs({ ...doc, name: cleanName });
+    downloadBlob(blob, `${cleanName}.${extension}`);
+  };
   const saveDocumentToSelectedPath = async (): Promise<'saved' | 'cancelled' | 'failed'> => {
     try {
-      const blob = await encodeYgs(doc);
+      const tab = documentTabs.find(item => item.id === activeDocumentTabIdRef.current);
+      const controller = await getActiveNativeController();
+      if (!controller && tab && nativeSessionNoLossTabsRef.current.has(tab.id)) {
+        throw new Error('当前 YGS3 文档会话不可用，已阻止使用旧版投影保存。');
+      }
+      const blob = controller
+        ? await encodeNativeYgs3((await controller.refresh()).document)
+        : await encodeYgs(doc);
       const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
-      const savedPath = await invoke<string | null>('save_document_file', {
-        fileName: `${doc.name || '未命名设计'}.ygs`,
-        bytes,
-      });
-      // A null path means the user cancelled Save As; caller will exit without saving.
+      const fileName = controller
+        ? `${controller.snapshot.document.name || '未命名设计'}.ygs3`
+        : `${doc.name || '未命名设计'}.ygs`;
+      const savedPath = await invoke<string | null>('save_document_file', { fileName, bytes });
       if (savedPath) {
+        if (controller) await controller.markSaved();
         savedDocumentRef.current = doc;
         return 'saved';
       }
       return 'cancelled';
     } catch (error) {
-      window.alert(`保存文件失败，应用未退出。请检查保存位置和磁盘空间后重试。
-${error instanceof Error ? error.message : String(error)}`);
+      window.alert(`保存文件失败，应用未退出。请检查保存位置和磁盘空间后重试。\n${error instanceof Error ? error.message : String(error)}`);
       return 'failed';
     }
   };
@@ -683,7 +724,12 @@ ${error instanceof Error ? error.message : String(error)}`);
     try {
       // A fresh blank document has no history and closes immediately. Only a
       // document that has actually been edited requires a successful Save As.
-      const hasUnsavedChanges = history.past.length > 0 && history.document !== savedDocumentRef.current;
+      await nativeCommandQueueRef.current;
+      const nativeController = await getActiveNativeController();
+      const nativeSnapshot = nativeController ? await nativeController.refresh() : null;
+      const hasUnsavedChanges = nativeSnapshot
+        ? nativeSnapshot.isDirty
+        : history.past.length > 0 && history.document !== savedDocumentRef.current;
       if (hasUnsavedChanges) {
         const saveResult = await saveDocumentToSelectedPath();
         if (saveResult === 'failed') {
@@ -729,6 +775,38 @@ ${error instanceof Error ? error.message : String(error)}`);
     for (const file of Array.from(files)) await importAnyFile(file);
   };
   const openDocument = async (file: File) => { try { setHistory({type:'replace',document:await decodeYgs(file)}); setSelection(emptySelection());setPenPoints([]);setPenNodes([]); } catch(error) { window.alert(`无法打开 YGS 文件：${error instanceof Error?error.message:String(error)}`); } };
+  const openNativeYgs3Document = async (file: File) => {
+    await enqueueNativeCommandTask(async () => {
+      const document = await decodeNativeYgs3(file);
+      const previousId = activeDocumentTabIdRef.current;
+      const id = createId('tab');
+      const sessionId = nativeSessionIdForTab(id);
+      let controller: Awaited<ReturnType<NativeDocumentV3SessionManager['openTab']>> | undefined;
+      try {
+        controller = await nativeSessionManagerRef.current.openTab(sessionId, document);
+        const snapshot = await controller.refresh();
+        const projected = nativeDocumentV3ToCanvasProjection(snapshot.document);
+        const nextHistory = createHistory(projected);
+        nativeSessionDocumentIdsRef.current.set(id, snapshot.document.id);
+        nativeSessionNoLossTabsRef.current.add(id);
+        const nextTab = { id, nativeSessionId: sessionId, history: nextHistory, viewport: defaultViewport(), activeArtboardId: projected.artboards[0]?.id ?? null, selection: emptySelection() };
+        setDocumentTabs(current => [...current.map(tab => tab.id === previousId ? { ...tab, history: historyRef.current, viewport, activeArtboardId, selection } : tab), nextTab]);
+        activeDocumentTabIdRef.current = id;
+        setActiveDocumentTabId(id);
+        commitHistoryState(nextHistory);
+        setViewport(nextTab.viewport);
+        setActiveArtboardId(nextTab.activeArtboardId);
+        setLocalSelection(emptySelection());
+        setNativeSessionStates(current => ({ ...current, [id]: 'ready' }));
+        setPenPoints([]); setPenNodes([]); setTextEditor(null); setDrag(null); setPixelSelection(null); setPixelSelectionFeatherRadius(0);
+      } catch (error) {
+        if (controller) await nativeSessionManagerRef.current.closeTab(sessionId).catch(() => false);
+        nativeSessionDocumentIdsRef.current.delete(id);
+        nativeSessionNoLossTabsRef.current.delete(id);
+        throw error;
+      }
+    });
+  };
   const addArtboard = () => {
     const layerId = createId('layer'), artboardId = createId('artboard');
     const newArtboard = { id: artboardId, name: `画板 ${doc.artboards.length + 1}`, x: artboard.x + artboard.width + 80, y: artboard.y, width: artboard.width, height: artboard.height, background: '#ffffff' as const, layerIds: [layerId] };
@@ -1193,7 +1271,7 @@ ${error instanceof Error ? error.message : String(error)}`);
       if (decodedPsd) releasePsdBitmaps(decodedPsd);
     }
   };
-  const importAnyFile=async(file:File)=>{const ext=file.name.split('.').pop()?.toLowerCase();try{if(ext==='ygs'){await openDocument(file);return;}if(ext==='svg'||file.type==='image/svg+xml'){await importSvgFile(file);return;}if(ext==='psd'){await importPsdFile(file);return;}if(ext==='pdf'){await importPdfFile(file);return;}if(ext==='cdr'){const bytes=Array.from(new Uint8Array(await file.arrayBuffer()));await openImportedCdrAsNativeTab(file,bytes);return;}if(['ai','eps'].includes(ext||'')){const source=await file.text();if(source.includes('<svg')||source.includes('<svg:svg')){const result=importSvgText(source,file.name);setHistory({type:'replace',document:result.document});setActiveArtboardId(null);setSelection(emptySelection());if(result.warnings.length)window.alert(`已按 SVG 兼容内容导入：
+  const importAnyFile=async(file:File)=>{const ext=file.name.split('.').pop()?.toLowerCase();try{if(ext==='ygs3'){await openNativeYgs3Document(file);return;}if(ext==='ygs'){await openDocument(file);return;}if(ext==='svg'||file.type==='image/svg+xml'){await importSvgFile(file);return;}if(ext==='psd'){await importPsdFile(file);return;}if(ext==='pdf'){await importPdfFile(file);return;}if(ext==='cdr'){const bytes=Array.from(new Uint8Array(await file.arrayBuffer()));await openImportedCdrAsNativeTab(file,bytes);return;}if(['ai','eps'].includes(ext||'')){const source=await file.text();if(source.includes('<svg')||source.includes('<svg:svg')){const result=importSvgText(source,file.name);setHistory({type:'replace',document:result.document});setActiveArtboardId(null);setSelection(emptySelection());if(result.warnings.length)window.alert(`已按 SVG 兼容内容导入：
 ${result.warnings.join('\n')}`);return;}if(ext==='ai'&&source.startsWith('%PDF-')){await importPdfFile(file);return;}throw new Error(`${ext?.toUpperCase()} 文件不包含可识别的 SVG 兼容内容${ext==='ai'?' 或 PDF 兼容数据':''}。普通 EPS/非 PDF 兼容 AI 需要专用转换器；请先在原软件导出 SVG、PDF 或 PNG。`);}if(['png','jpg','jpeg','webp','gif','bmp'].includes(ext||'')||file.type.startsWith('image/')){await addRasterBlob(file,file.name);return;}throw new Error(`暂不支持直接导入 .${ext||'未知'} 文件`);}catch(error){window.alert(`文件导入失败：${error instanceof Error?error.message:String(error)}`);}};
 
   const addTextObject=()=>{const text=window.prompt('输入文字内容','新建文字');if(!text)return;const layer=getTargetLayer();if(!layer)return;const object:EditorObject={id:createId('object'),name:text.slice(0,24),kind:'text',geometry:{x:80,y:120,text,fontSize,fontFamily,fontWeight,fontStyle},transform:identityMatrix(),opacity:1,visible:true,locked:false,layerId:layer.id,fill:activeColor,stroke:null,strokeWidth:1};setHistory({type:'command',command:{type:'object.add',object}});};
