@@ -163,6 +163,17 @@ export class NativeDocumentV3Controller {
     });
   }
 
+  /** Mark the current Rust revision as saved only after the file has been written successfully. */
+  markSaved(): Promise<NativeSessionSnapshotV3> {
+    return this.enqueue(async () => {
+      const snapshot = await invoke<NativeSessionSnapshotV3>('mark_native_document_v3_session_saved', {
+        sessionId: this.sessionId,
+      });
+      this.accept(snapshot);
+      return this.snapshot;
+    });
+  }
+
   /** Replace after opening a saved file; Rust validates it and clears stale history. */
   replace(document: NativeDocumentV3Json): Promise<NativeDocumentV3Json> {
     return this.enqueue(async () => {
