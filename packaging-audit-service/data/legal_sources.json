@@ -9,8 +9,11 @@
     ],
     "url": "https://fgs.moa.gov.cn/flfg/202201/t20220127_6387831.htm",
     "effective_from": "2022-01-07",
-    "status": "official_text_verified",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-002",
@@ -22,8 +25,11 @@
     ],
     "url": "https://www.moa.gov.cn/nybgb/2020/202011/202101/P020210107342703211365.pdf",
     "effective_from": "2020-09-30",
-    "status": "official_text_verified",
-    "notes": "文号为农办农〔2020〕15号，依据国务院国发〔2020〕13号要求落实。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "文号为农办农〔2020〕15号，依据国务院国发〔2020〕13号要求落实。",
+    "verification_level": "metadata_only",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-003",
@@ -36,8 +42,11 @@
     ],
     "url": "https://zzys.moa.gov.cn/gsgg/202507/t20250731_6476187.htm",
     "effective_from": "2026-01-01",
-    "status": "official_text_verified",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-004",
@@ -50,8 +59,11 @@
     ],
     "url": "https://zzys.moa.gov.cn/zcjd/202511/t20251104_6478675.htm",
     "effective_from": "2025-11-04",
-    "status": "official_interpretation",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-005",
@@ -64,8 +76,11 @@
     ],
     "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2025/art_4edcff1e8d894890a012aac1e974c1ff.html",
     "effective_from": "2027-03-16",
-    "status": "official_text_verified",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-006",
@@ -78,8 +93,11 @@
     ],
     "url": "https://www.dhms.gov.cn/jdj/Attach/2506/074V6Z9BN825063011415135B3A489.pdf",
     "effective_from": "2027-03-16",
-    "status": "official_standard_metadata_verified_fulltext_review_required",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "standard",
+    "standard_type": "national_standard"
   },
   {
     "id": "SRC-007",
@@ -92,8 +110,11 @@
     ],
     "url": "https://www.samr.gov.cn/",
     "effective_from": "2027-03-16",
-    "status": "official_portal_reference_needs_fulltext",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "standard",
+    "standard_type": "national_standard"
   },
   {
     "id": "SRC-008",
@@ -106,8 +127,11 @@
     ],
     "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/spscs/art/2026/art_9a2980ad60f7459aab4d6f5b9902767b.html",
     "effective_from": "2026-08-28",
-    "status": "official_interpretation",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-009",
@@ -120,8 +144,11 @@
     ],
     "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/spscs/art/2025/art_09a4ad0a94ba437f92a3013bda1552d1.html",
     "effective_from": "2025-09-08",
-    "status": "official_text_verified",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-010",
@@ -134,8 +161,11 @@
     ],
     "url": "https://fgs.moa.gov.cn/flfg/202508/t20250801_6476248.htm",
     "effective_from": "2026-01-01",
-    "status": "official_text_verified",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。"
+    "status": "metadata_recorded_fulltext_review_required",
+    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
+    "verification_level": "metadata_only",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-011",
@@ -150,7 +180,9 @@
     "url": "https://cha.191.cn/home/search/",
     "effective_from": null,
     "status": "third_party_manual_or_authorized_access",
-    "notes": "网页支持证号/备案号查询，当前只提供官方页面跳转，不声称有API。"
+    "notes": "网页支持证号/备案号查询，当前只提供官方页面跳转，不声称有API。",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   },
   {
     "id": "SRC-012",
@@ -164,6 +196,8 @@
     "url": "https://sbj.cnipa.gov.cn/sbj/sbcx/",
     "effective_from": null,
     "status": "official_manual_verification",
-    "notes": "需核验权利人、类别、状态、指定商品服务及近似商标。"
+    "notes": "需核验权利人、类别、状态、指定商品服务及近似商标。",
+    "source_type": "law_or_official_notice",
+    "standard_type": "not_applicable"
   }
 ]
