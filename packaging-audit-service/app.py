@@ -83,7 +83,7 @@ async def llm(t,cat,findings,selected_models=None):
   except Exception as ex: outputs.append({"model_id":p["id"],"model_name":p["name"],"error":str(ex),"findings":[]})
  return {"model_reviews":outputs,"consensus_note":"各模型意见独立；冲突、失败和法律适用性须人工复核。"}
 @app.get("/health")
-def health():return {"ok":True,"version":"0.3.0","legal_sources":len(getall("SELECT id FROM legal_sources")),"active_rules":len(getall("SELECT id FROM audit_rules WHERE active=1")),"ocr":"PaddleOCR optional","llm_configured":bool(model_profiles()),"ai_models":len(model_profiles())}
+def health():return {"ok":True,"version":"0.4.0","legal_sources":len(getall("SELECT id FROM legal_sources")),"active_rules":len(getall("SELECT id FROM audit_rules WHERE active=1")),"ocr":"PaddleOCR optional","llm_configured":bool(model_profiles()),"ai_models":len(model_profiles())}
 @app.get("/v1/legal-sources")
 def legal_sources(category:Optional[str]=None,status:Optional[str]=None,verification_level:Optional[str]=None):
  x=getall("SELECT * FROM legal_sources ORDER BY CASE WHEN effective_from IS NULL THEN 1 ELSE 0 END,effective_from DESC")
@@ -103,6 +103,18 @@ def fertilizer_catalog():
  p=ROOT/"data/fertilizer_product_catalog.json"
  items=json.loads(p.read_text("utf-8")) if p.exists() else []
  return {"count":len(items),"items":items,"notice":"产品标准编号为待官方全文复核的建库条目；未核验前不用于自动判定合格或不合格。"}
+@app.get("/v1/audit/standards")
+def audit_standards(category:Optional[str]=None):
+ sources=getall("SELECT id,title,issuer,document_no,category_json,url,effective_from,status,source_type,standard_type,effective_to,verification_level,notes FROM legal_sources ORDER BY effective_from DESC")
+ if category:
+  sources=[x for x in sources if category in json.loads(x["category_json"] or "[]") or "通用" in json.loads(x["category_json"] or "[]")]
+ for x in sources:x["categories"]=json.loads(x.pop("category_json") or "[]")
+ ruleset=getall("SELECT id,category,title,basis,level,decision_type,source_ids_json,evidence_required,check_method FROM audit_rules WHERE active=1"+(" AND category IN (?, '通用')" if category else ""),((category,) if category else ()))
+ for x in ruleset:x["source_ids"]=json.loads(x.pop("source_ids_json") or "[]")
+ catalog=[]
+ cp=ROOT/"data/fertilizer_product_catalog.json"
+ if cp.exists():catalog=json.loads(cp.read_text("utf-8"))
+ return {"category":category or "全部","sources":sources,"rules":ruleset,"fertilizer_products":catalog,"workflow":[{"id":"identify","name":"品类与市场识别"},{"id":"extract","name":"包装信息提取"},{"id":"identity","name":"产品身份与资质核验"},{"id":"review","name":"法规逐项审查"},{"id":"visual","name":"图文与版面审查"},{"id":"risk","name":"风险与法律依据判定"},{"id":"report","name":"审核报告"}],"notice":"法规目录仅提供已录入元数据；只有verification_level标记为全文核验的来源才可支撑条款级结论。OCR关键词命中是核验线索，不是违法认定。"}
 @app.get("/v1/integrations")
 def integrations():return {"agri_check":{"url":"https://cha.191.cn/home/search/","mode":"official_web_handoff","api_configured":False,"note":"未发现可核实公开API；不绕过登录/验证码。"},"company_credit":{"mode":"authorized_provider_api","configured":bool(os.getenv("YUTUGS_COMPANY_API_URL") and os.getenv("YUTUGS_COMPANY_API_KEY")),"provider":os.getenv("YUTUGS_COMPANY_PROVIDER","未配置")},"trademark":{"url":"https://sbj.cnipa.gov.cn/sbj/sbcx/","mode":"official_manual_handoff"}}
 @app.post("/v1/external-check")
@@ -131,7 +143,10 @@ async def audit(image:UploadFile=File(...),category:str=Form("自动识别"),mar
  t=await ocr(data);cat=classify(t) if category=="自动识别" else category;f=await llm(t,cat,rules(t,cat),[v for v in selected_models.split(",") if v.strip()]); model_reviews=f.get("model_reviews",[]) if isinstance(f,dict) else []; f=[{"level":"info","title":m.get("model_name","AI模型")+"审核意见","detail":m.get("error") or json.dumps(m.get("findings",[]),ensure_ascii=False),"basis":"AI辅助意见，非法律结论","suggestion":"结合原文、法规和其他模型意见人工复核。"} for m in model_reviews] if model_reviews else f
  if market!="中国大陆":f.append({"level":"info","title":"目的市场规则待加载","detail":market+"的法规库尚未配置。","basis":"目的市场现行法律法规","suggestion":"加载官方法规并由当地合规人员复核。","status":"待核验"})
  limitations=["规则集是初步规则，不是完整法规/标准全文；尚未逐条收录所有强制条款、地方规则、例外及处罚条款。","农查查目前仅网页跳转，未配置授权API；企业查询需合法授权供应商；商标查询需CNIPA人工核验。","OCR不能证明真实成分、检测质量、登记资质、授权或二维码后台数据。","未命中规则不代表合规；处罚须依据现行法律和执法机关认定。"]
- payload={"category":cat,"market":market,"ocr_text":t,"findings":f,"model_reviews":model_reviews,"status":"发现待核验事项" if f else "未发现规则命中（不代表合规）","limitations":limitations}
+ source_rows=getall("SELECT id,title,document_no,url,status,verification_level,notes FROM legal_sources")
+ applicable_sources=[x for x in source_rows if cat in [v for v in next((z["category"] for z in json.loads((ROOT/"data/legal_sources.json").read_text("utf-8")) if z["id"]==x["id"]),[])] or "通用" in next((z["category"] for z in json.loads((ROOT/"data/legal_sources.json").read_text("utf-8")) if z["id"]==x["id"]),[])]
+ workflow=[{"id":"identify","name":"品类与市场识别","status":"completed","evidence":{"category":cat,"market":market}},{"id":"extract","name":"包装信息提取","status":"completed" if t.strip() else "blocked","evidence":{"ocr_characters":len(t)}},{"id":"identity","name":"产品身份与资质核验","status":"manual_required","evidence":{"note":"证号、备案、企业资质需外部官方/授权查询，当前不自动伪造核验结果。"}},{"id":"review","name":"法规逐项审查","status":"triggered" if f else "no_rule_hit","evidence":{"triggered_rules":len(f),"source_metadata_count":len(applicable_sources)}},{"id":"visual","name":"图文与版面审查","status":"manual_required","evidence":{"note":"当前OCR文本不能替代字号、色彩、图案、版面和二维码视觉检测。"}},{"id":"risk","name":"风险与法律依据判定","status":"pending_human_review","evidence":{"note":"关键词命中和AI意见不单独构成违法认定或处罚决定。"}},{"id":"report","name":"审核报告","status":"ready"}]
+payload={"category":cat,"market":market,"ocr_text":t,"findings":f,"model_reviews":model_reviews,"applicable_sources":applicable_sources,"workflow":workflow,"status":"发现待核验事项" if f else "未发现规则命中（不代表合规）","limitations":limitations}
  c=db();c.execute("INSERT INTO audit_reports VALUES(?,?,?,?,?,?)",(str(uuid.uuid4()),datetime.now(timezone.utc).isoformat(),cat,image.filename or "",t,json.dumps(payload,ensure_ascii=False)));c.commit();c.close();return payload
 
 @app.get("/v1/ai-models")
