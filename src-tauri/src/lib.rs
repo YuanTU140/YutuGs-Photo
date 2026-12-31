@@ -152,7 +152,37 @@ async fn request_cloud_ai_image(base_url: String, api_key: String, model: String
     let base = base_url.trim().trim_end_matches('/');
     let root = if base.ends_with("/v1") { base.to_string() } else { format!("{base}/v1") };
     let client = reqwest::Client::new();
-    let response = if provider == "qwen" {
+    let response = if provider == "agnes" {
+        if !mask_bytes.is_empty() {
+            return Err("Agnes AI 当前图像接口支持参考图编辑，但本接入版本不支持蒙版；请移除蒙版后重试。".into());
+        }
+        if task != "generate" && image_bytes.is_empty() {
+            return Err("Agnes AI 图生图任务需要先选择参考图像。".into());
+        }
+        let task_prompt = if prompt.trim().is_empty() {
+            match task.as_str() {
+                "repair" => "Restore the image while preserving its original composition and details.",
+                "remove" => "Remove the unwanted object and naturally reconstruct the background.",
+                "expand" => "Extend the image naturally beyond its current borders.",
+                "upscale" => "Enhance image clarity and fine details while preserving its appearance.",
+                _ => "Generate a high quality image.",
+            }.to_string()
+        } else { prompt.clone() };
+        let final_prompt = if negative_prompt.trim().is_empty() { task_prompt } else { format!("{task_prompt} Avoid: {negative_prompt}") };
+        let aspect = width as f64 / height.max(1) as f64;
+        let ratio = if aspect >= 1.6 { "16:9" } else if aspect >= 1.2 { "4:3" } else if aspect <= 0.625 { "9:16" } else if aspect <= 0.85 { "3:4" } else { "1:1" };
+        let longest = width.max(height);
+        let size = if longest <= 1024 { "1K" } else if longest <= 2048 { "2K" } else if longest <= 3072 { "3K" } else { "4K" };
+        let mut extra = serde_json::json!({"ratio":ratio,"response_format":"b64_json"});
+        if !image_bytes.is_empty() {
+            use base64::Engine;
+            let mime = if image_name.to_ascii_lowercase().ends_with(".png") { "image/png" } else if image_name.to_ascii_lowercase().ends_with(".webp") { "image/webp" } else { "image/jpeg" };
+            let encoded = base64::engine::general_purpose::STANDARD.encode(&image_bytes);
+            extra["image"] = serde_json::json!([format!("data:{mime};base64,{encoded}")]);
+        }
+        let body = serde_json::json!({"model":model,"prompt":final_prompt,"size":size,"n":1,"extra_body":extra});
+        client.post(format!("{root}/images/generations")).bearer_auth(&api_key).json(&body).send().await
+    } else if provider == "qwen" {
         if !mask_bytes.is_empty() {
             return Err("通义万相 OpenAI 兼容图像接口当前不支持蒙版；请移除蒙版后使用图生图，或切换支持蒙版的服务商。".into());
         }
