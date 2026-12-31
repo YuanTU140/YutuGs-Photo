@@ -215,7 +215,7 @@ fn load_cloud_ai_api_key(app: AppHandle, provider: String) -> Result<Option<Stri
     { let _ = (app, provider); Ok(None) }
 }
 
-/// Test a user-supplied OpenAI-compatible API endpoint without persisting its key.
+/// Test a user-supplied OpenAI-compatible API endpoint; the key is provided only for this request.
 #[tauri::command]
 async fn test_cloud_ai_connection(base_url: String, api_key: String) -> Result<String, String> {
     let root = base_url.trim().trim_end_matches('/');
@@ -235,7 +235,7 @@ async fn test_cloud_ai_connection(base_url: String, api_key: String) -> Result<S
     Ok("API 连接正常（模型列表接口可访问）".into())
 }
 
-/// Send image requests through native HTTP to avoid browser CORS restrictions. API keys are not persisted.
+/// Send image requests through native HTTP to avoid browser CORS restrictions. Keys are stored separately using Windows DPAPI.
 #[tauri::command]
 async fn request_cloud_ai_image(base_url: String, api_key: String, model: String, provider: String, task: String, prompt: String, negative_prompt: String, width: u32, height: u32, scale: u32, image_bytes: Vec<u8>, image_name: String, mask_bytes: Vec<u8>, mask_name: String) -> Result<Vec<u8>, String> {
     use reqwest::multipart::{Form, Part};
