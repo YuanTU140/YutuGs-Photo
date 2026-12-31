@@ -147,11 +147,15 @@ async def audit(image:UploadFile=File(...),category:str=Form("自动识别"),mar
    finding=dict(finding);finding["level"]=finding.get("level") if finding.get("level") in ("high","medium","info") else "info";finding["basis"]="AI辅助意见，需核对原始法规及证据："+str(finding.get("basis","未提供"));finding["status"]="AI建议·待人工核验";finding["model_name"]=m.get("model_name");f.append(finding)
  if market!="中国大陆":f.append({"level":"info","title":"目的市场规则待加载","detail":market+"的法规库尚未配置。","basis":"目的市场现行法律法规","suggestion":"加载官方法规并由当地合规人员复核。","status":"待核验"})
  limitations=["规则集是初步规则，不是完整法规/标准全文；尚未逐条收录所有强制条款、地方规则、例外及处罚条款。","农查查目前仅网页跳转，未配置授权API；企业查询需合法授权供应商；商标查询需CNIPA人工核验。","OCR不能证明真实成分、检测质量、登记资质、授权或二维码后台数据。","未命中规则不代表合规；处罚须依据现行法律和执法机关认定。"]
- source_rows=getall("SELECT id,title,document_no,url,status,verification_level,notes FROM legal_sources")
- applicable_sources=[x for x in source_rows if cat in [v for v in next((z["category"] for z in json.loads((ROOT/"data/legal_sources.json").read_text("utf-8")) if z["id"]==x["id"]),[])] or "通用" in next((z["category"] for z in json.loads((ROOT/"data/legal_sources.json").read_text("utf-8")) if z["id"]==x["id"]),[])]
+ source_rows=getall("SELECT id,title,document_no,url,status,verification_level,notes,category_json FROM legal_sources")
+ applicable_sources=[]
+ for source in source_rows:
+  categories=json.loads(source.pop("category_json") or "[]")
+  if cat in categories or "通用" in categories:
+   applicable_sources.append(source)
  workflow=[{"id":"identify","name":"品类与市场识别","status":"completed","evidence":{"category":cat,"market":market}},{"id":"extract","name":"包装信息提取","status":"completed" if t.strip() else "blocked","evidence":{"ocr_characters":len(t)}},{"id":"identity","name":"产品身份与资质核验","status":"manual_required","evidence":{"note":"证号、备案、企业资质需外部官方/授权查询，当前不自动伪造核验结果。"}},{"id":"review","name":"法规逐项审查","status":"triggered" if f else "no_rule_hit","evidence":{"triggered_rules":len(f),"source_metadata_count":len(applicable_sources)}},{"id":"visual","name":"图文与版面审查","status":"manual_required","evidence":{"note":"当前OCR文本不能替代字号、色彩、图案、版面和二维码视觉检测。"}},{"id":"risk","name":"风险与法律依据判定","status":"pending_human_review","evidence":{"note":"关键词命中和AI意见不单独构成违法认定或处罚决定。"}},{"id":"report","name":"审核报告","status":"ready"}]
 payload={"category":cat,"market":market,"ocr_text":t,"findings":f,"model_reviews":model_reviews,"applicable_sources":applicable_sources,"workflow":workflow,"status":"发现待核验事项" if f else "未发现规则命中（不代表合规）","limitations":limitations}
- c=db();c.execute("INSERT INTO audit_reports VALUES(?,?,?,?,?,?)",(str(uuid.uuid4()),datetime.now(timezone.utc).isoformat(),cat,image.filename or "",t,json.dumps(payload,ensure_ascii=False)));c.commit();c.close();return payload
+c=db();c.execute("INSERT INTO audit_reports VALUES(?,?,?,?,?,?)",(str(uuid.uuid4()),datetime.now(timezone.utc).isoformat(),cat,image.filename or "",t,json.dumps(payload,ensure_ascii=False)));c.commit();c.close();return payload
 
 @app.get("/v1/ai-models")
 def ai_models():
