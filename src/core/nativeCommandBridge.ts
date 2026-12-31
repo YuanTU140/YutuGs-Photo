@@ -39,7 +39,7 @@ function translateObjectUpdate(
   const legacy = nativeDocumentV3ToYgs2(document);
   const legacyObject = legacy.objects[id];
   if (!legacyObject || legacyObject.kind === 'image') return Object.keys(patch).every(key => key === 'name' || key === 'opacity' || key === 'transform') ? result : null;
-  const nextLegacy = reduceDocument(legacy, { type: 'object.update', id, patch: patch as Parameters<typeof reduceDocument>[1] extends never ? never : any });
+  const nextLegacy = reduceDocument(legacy, { type: 'object.update', id, patch: patch as never });
   const projected = ygs2ToNativeDocumentV3(nextLegacy);
   const next = projected.objects.find(item => item.id === id);
   if (!next) throw new Error(`YGS3 更新后的对象丢失：${id}`);
@@ -149,9 +149,26 @@ export function toNativeEditCommandsV3(
     case 'object.update.batch': {
       const result: NativeEditCommandV3[] = [];
       for (const item of command.patches) {
-        const translated = translateObjectUpdate(item.id, item.patch as Record<string, unknown>, document);
+        const patch = item.patch as Record<string, unknown>;
+        const allowedBatchOnly = new Set(['visible', 'locked', 'layerId']);
+        if (Object.keys(patch).some(key => !allowedBatchOnly.has(key)
+          && !['name', 'opacity', 'transform', 'geometry', 'fill', 'stroke', 'strokeWidth'].includes(key))) return null;
+        const translated = translateObjectUpdate(item.id,
+          Object.fromEntries(Object.entries(patch).filter(([key]) => !allowedBatchOnly.has(key))),
+          document);
         if (translated === null) return null;
         result.push(...translated);
+        if (patch.visible !== undefined) result.push({ command: 'set_object_visibility', object_id: item.id, visible: patch.visible as boolean });
+        if (patch.locked !== undefined) result.push({ command: 'set_object_locked', object_id: item.id, locked: patch.locked as boolean });
+        if (patch.layerId !== undefined) {
+          const object = document.objects.find(candidate => candidate.id === item.id);
+          const targetLayer = document.layers.find(layer => layer.id === patch.layerId);
+          if (!object || !targetLayer) throw new Error(`YGS3 对象或目标图层不存在：${item.id}`);
+          if (patch.layerId !== object.layer_id) result.push({
+            command: 'move_object_to_layer', object_id: item.id,
+            target_layer_id: targetLayer.id, target_index: targetLayer.object_ids.length,
+          });
+        }
       }
       return result;
     }
