@@ -11,7 +11,6 @@ const blendModes = new Set([
   'difference', 'erase', 'pass_through',
 ]);
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Map only edits represented exactly by the YGS3 schema; never approximate a paint or geometry. */
 function translateObjectUpdate(
