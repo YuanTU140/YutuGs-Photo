@@ -465,15 +465,31 @@ describe('YGS3 native path edit command translation', () => {
     expect(commands?.map(command => command.command)).toEqual(['set_path_node', 'set_path_node']);
   });
 
-  it('refuses path topology changes that the native protocol cannot represent yet', () => {
+  it('translates path topology changes to a validated Rust path-geometry command', () => {
     const { document, path } = fixture();
     const native = ygs2ToNativeDocumentV3(document);
     const geometry = structuredClone(path.geometry) as import('../src/core/model').VectorPath;
-    geometry.segments.push({ type: 'line', to: 0 });
+    geometry.nodes.splice(1, 0, {
+      anchor: { x: 45, y: 35 }, inHandle: null, outHandle: null, kind: 'corner',
+    });
+    geometry.segments = [
+      { type: 'move', to: 0 },
+      { type: 'line', to: 1 },
+      { type: 'cubic', from: 1, to: 2 },
+    ];
 
     expect(toNativeEditCommandsV3({
       type: 'object.update', id: path.id, patch: { geometry },
-    }, native)).toBeNull();
+    }, native)).toEqual([{
+      command: 'set_path_geometry',
+      object_id: path.id,
+      path: {
+        nodes: geometry.nodes,
+        segments: geometry.segments,
+        closed: false,
+        fill_rule: 'nonzero',
+      },
+    }]);
   });
 
   it('refuses non-finite path coordinates rather than mutating native state', () => {
