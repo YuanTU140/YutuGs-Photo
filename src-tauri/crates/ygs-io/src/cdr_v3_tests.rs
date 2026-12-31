@@ -121,10 +121,10 @@ fn cdr27_writer_output_can_be_reopened_and_converted_to_editable_ygs3() {
         .expect("rectangle must remain an editable rectangle");
     match rect.geometry {
         NativeObjectKind::Rectangle { x, y, width, height, .. } => {
-            assert!((x - 10.0).abs() < 0.05);
-            assert!((y - 20.0).abs() < 0.05);
-            assert!((width - 40.0).abs() < 0.05);
-            assert!((height - 30.0).abs() < 0.05);
+            assert!((x - 10.0).abs() < 0.05, "rectangle x mismatch after CDR round-trip: actual={x}, expected=10.0");
+            assert!((y - 20.0).abs() < 0.05, "rectangle y mismatch after CDR round-trip: actual={y}, expected=20.0");
+            assert!((width - 40.0).abs() < 0.05, "rectangle width mismatch after CDR round-trip: actual={width}, expected=40.0");
+            assert!((height - 30.0).abs() < 0.05, "rectangle height mismatch after CDR round-trip: actual={height}, expected=30.0");
         }
         _ => unreachable!(),
     }
