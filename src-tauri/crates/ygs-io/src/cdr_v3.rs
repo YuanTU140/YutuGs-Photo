@@ -358,10 +358,11 @@ pub fn convert_ygs3_to_trace_document(source: &NativeDocumentV3) -> Result<Trace
         other => return Err(format!("CDR 导出不支持文档单位：{other}")),
     };
     if source.artboards.is_empty() { return Err("CDR 导出要求至少有一个画板。".into()); }
+    if !source.guides.is_empty() || source.color_management.is_some() || !source.spot_inks.is_empty() { return Err("当前文档含参考线、色彩管理配置或专色定义；这些文档级属性尚未完成 CDR 无损映射，已停止导出。".into()); }
     if source.objects.iter().any(|o| o.projective_transform.is_some() || o.clip_path.is_some() || o.mask.is_some()) {
         return Err("当前文档含透视变换、裁剪路径或蒙版；该类对象尚未建立无损 CDR 映射，已停止导出以避免内容丢失。".into());
     }
-    if source.layers.iter().any(|l| l.opacity != 1.0 || l.blend_mode != BlendMode::Normal || l.parent_id.is_some()) {
+    if source.layers.iter().any(|l| l.opacity != 1.0 || l.blend_mode != BlendMode::Normal || l.parent_id.is_some() || !matches!(l.kind, NativeLayerKind::Vector | NativeLayerKind::Text)) {
         return Err("当前文档含图层透明度、混合模式或嵌套图层；这些属性尚未建立无损 CDR 映射，已停止导出。".into());
     }
     let mut document = TraceDocument::new(
@@ -408,10 +409,10 @@ pub fn convert_ygs3_to_trace_document(source: &NativeDocumentV3) -> Result<Trace
 
 fn ygs3_color_to_trace(color: &ColorValue) -> Result<TraceColor, String> {
     Ok(match color {
-        ColorValue::Rgb { r, g, b, .. } => TraceColor::Rgb { r: *r as f32 / 255.0, g: *g as f32 / 255.0, b: *b as f32 / 255.0 },
-        ColorValue::Cmyk { c, m, y, k, .. } => TraceColor::Cmyk { c: *c as f32, m: *m as f32, y: *y as f32, k: *k as f32 },
-        ColorValue::Gray { value, .. } => TraceColor::Gray { v: *value as f32 },
-        ColorValue::Spot { alternate, .. } => return ygs3_color_to_trace(alternate),
+        ColorValue::Rgb { r, g, b, a } => { if (*a - 1.0).abs() > 1e-9 { return Err("含透明度的 RGB 颜色暂不能无损转换为 CDR。".into()); } TraceColor::Rgb { r: *r as f32 / 255.0, g: *g as f32 / 255.0, b: *b as f32 / 255.0 } },
+        ColorValue::Cmyk { c, m, y, k, a } => { if (*a - 1.0).abs() > 1e-9 { return Err("含透明度的 CMYK 颜色暂不能无损转换为 CDR。".into()); } TraceColor::Cmyk { c: *c as f32, m: *m as f32, y: *y as f32, k: *k as f32 } },
+        ColorValue::Gray { value, a } => { if (*a - 1.0).abs() > 1e-9 { return Err("含透明度的灰度颜色暂不能无损转换为 CDR。".into()); } TraceColor::Gray { v: *value as f32 } },
+        ColorValue::Spot { .. } => return Err("专色定义尚未与 CDR 墨色表建立无损映射。".into()),
         ColorValue::Icc { .. } => return Err("ICC 专色/设备色尚不能无损转换为 CDR 原生颜色。".into()),
     })
 }
@@ -498,9 +499,14 @@ fn ygs3_object_to_trace_shape(
             let asset = assets.iter().find(|a| &a.id == asset_id)
                 .ok_or_else(|| format!("图片对象“{}”缺少资源数据：{asset_id}", object.name))?;
             if asset.mime_type != "image/png" { return Err(format!("图片对象“{}”不是 PNG 资源，暂不能无损导出。", object.name)); }
+            let png = asset.data.as_slice();
+            if png.len() < 24 || png[..8] != [137, 80, 78, 71, 13, 10, 26, 10] { return Err(format!("图片对象“{}”的 PNG 数据无效。", object.name)); }
+            let width_px = u32::from_be_bytes(png[16..20].try_into().map_err(|_| "PNG 宽度字段无效")?);
+            let height_px = u32::from_be_bytes(png[20..24].try_into().map_err(|_| "PNG 高度字段无效")?);
+            if width_px == 0 || height_px == 0 || u64::from(width_px) * u64::from(height_px) > 500_000_000 { return Err("PNG 图片尺寸无效或超过 CDR 导出安全限制。".into()); }
             ShapeKind::Bitmap {
                 rect: TraceRect::new(x * scale, y * scale, (x+width)*scale, (y+height)*scale),
-                width_px: 0, height_px: 0, png: Arc::new(asset.data.as_ref().clone()), fx: None,
+                width_px, height_px, png: asset.data.as_slice().into(), fx: None,
             }
         }
         NativeObjectKind::Group { .. } => return Err(format!("组合对象“{}”的嵌套结构映射尚未完成，已停止导出以避免丢失子对象。", object.name)),
