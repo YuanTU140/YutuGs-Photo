@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, identityMatrix, type VectorObject } from '../src/core/model';
 import { auditYgs2DocumentForV3Migration, nativeDocumentV3ToCanvasProjection, nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3 } from '../src/core/nativeDocumentV3';
+import { toNativeEditCommandsV3 } from '../src/core/nativeCommandBridge';
 
 describe('YGS3 native document schema compatibility', () => {
   it('round-trips names, transforms, gradient paints, stroke attributes and layer state', () => {
@@ -409,4 +410,80 @@ describe('YGS3 native document schema compatibility', () => {
     expect(nativeDocumentV3ToCanvasProjection(native).name).toBe('No legacy snapshot');
   });
 
+});
+
+
+describe('YGS3 native path edit command translation', () => {
+  function fixture() {
+    const document = createDocument('Native path command fixture');
+    const layer = document.layers[0];
+    const path: VectorObject = {
+      id: 'native-editable-path',
+      name: 'Editable path',
+      kind: 'path',
+      geometry: {
+        nodes: [
+          { anchor: { x: 10, y: 20 }, inHandle: null, outHandle: { x: 14, y: 20 }, kind: 'smooth' },
+          { anchor: { x: 80, y: 20 }, inHandle: { x: 76, y: 20 }, outHandle: null, kind: 'corner' },
+        ],
+        segments: [{ type: 'move', to: 0 }, { type: 'cubic', from: 0, to: 1 }],
+        closed: false,
+        fillRule: 'nonzero',
+      },
+      transform: identityMatrix(), opacity: 1, visible: true, locked: false,
+      layerId: layer.id, fill: '#000000', stroke: '#000000', strokeWidth: 1,
+    };
+    document.objects[path.id] = path;
+    layer.objectIds.push(path.id);
+    return { document, path };
+  }
+
+  it('translates anchor and Bézier handle changes to Rust set_path_node commands', () => {
+    const { document, path } = fixture();
+    const native = ygs2ToNativeDocumentV3(document);
+    const geometry = structuredClone(path.geometry) as import('../src/core/model').VectorPath;
+    geometry.nodes[0] = { ...geometry.nodes[0], anchor: { x: 12, y: 24 }, outHandle: { x: 18, y: 25 } };
+
+    expect(toNativeEditCommandsV3({
+      type: 'object.update', id: path.id, patch: { geometry },
+    }, native)).toEqual([{
+      command: 'set_path_node', object_id: path.id, node_index: 0, node: geometry.nodes[0],
+    }]);
+  });
+
+  it('translates multi-anchor edits as one atomic native command batch', () => {
+    const { document, path } = fixture();
+    const native = ygs2ToNativeDocumentV3(document);
+    const geometry = structuredClone(path.geometry) as import('../src/core/model').VectorPath;
+    geometry.nodes[0].anchor = { x: 11, y: 21 };
+    geometry.nodes[1].anchor = { x: 82, y: 22 };
+
+    const commands = toNativeEditCommandsV3({
+      type: 'object.update.batch', patches: [{ id: path.id, patch: { geometry } }],
+    }, native);
+    expect(commands).toHaveLength(2);
+    expect(commands?.map(command => command.command)).toEqual(['set_path_node', 'set_path_node']);
+  });
+
+  it('refuses path topology changes that the native protocol cannot represent yet', () => {
+    const { document, path } = fixture();
+    const native = ygs2ToNativeDocumentV3(document);
+    const geometry = structuredClone(path.geometry) as import('../src/core/model').VectorPath;
+    geometry.segments.push({ type: 'line', to: 0 });
+
+    expect(toNativeEditCommandsV3({
+      type: 'object.update', id: path.id, patch: { geometry },
+    }, native)).toBeNull();
+  });
+
+  it('refuses non-finite path coordinates rather than mutating native state', () => {
+    const { document, path } = fixture();
+    const native = ygs2ToNativeDocumentV3(document);
+    const geometry = structuredClone(path.geometry) as import('../src/core/model').VectorPath;
+    geometry.nodes[0].anchor.x = Number.NaN;
+
+    expect(toNativeEditCommandsV3({
+      type: 'object.update', id: path.id, patch: { geometry },
+    }, native)).toBeNull();
+  });
 });
