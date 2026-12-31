@@ -136,7 +136,7 @@ impl NativeSessionRegistryV3 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{BlendMode, NativeArtboard, NativeLayer, NativeLayerKind};
+    use crate::{BlendMode, FillRule, NativeArtboard, NativeLayer, NativeLayerKind, NativeObject, NativeObjectKind, NativePath, NodeKind, PathNode, PathSegment, Point, Transform};
     use std::collections::HashMap;
 
     fn document(id: &str, name: &str) -> NativeDocumentV3 {
@@ -227,5 +227,81 @@ mod tests {
         assert!(registry.create("tab-a".into(), document("doc-b", "Document B")).is_err());
         assert!(registry.snapshot("missing").is_err());
         assert!(registry.create("  ".into(), document("doc-c", "Document C")).is_err());
+    }
+
+    #[test]
+    fn path_geometry_topology_edits_are_native_atomic_and_undoable() {
+        let registry = NativeSessionRegistryV3::default();
+        let mut doc = document("path-doc", "Path document");
+        doc.layers[0].object_ids.push("path-1".into());
+        doc.objects.push(NativeObject {
+            id: "path-1".into(),
+            name: "Path".into(),
+            layer_id: "path-doc-layer".into(),
+            transform: Transform::default(),
+            projective_transform: None,
+            geometry: NativeObjectKind::Path {
+                path: NativePath {
+                    nodes: vec![PathNode {
+                        anchor: Point { x: 0.0, y: 0.0 },
+                        in_handle: None,
+                        out_handle: None,
+                        kind: NodeKind::Corner,
+                    }],
+                    segments: vec![PathSegment::Move { to: 0 }],
+                    closed: false,
+                    fill_rule: FillRule::Nonzero,
+                },
+            },
+            fill: None,
+            stroke: Default::default(),
+            clip_path: None,
+            mask: None,
+            blend_mode: BlendMode::Normal,
+            visible: true,
+            locked: false,
+        });
+        registry.create("path-tab".into(), doc).unwrap();
+
+        let updated_path = NativePath {
+            nodes: vec![
+                PathNode {
+                    anchor: Point { x: 0.0, y: 0.0 },
+                    in_handle: None,
+                    out_handle: None,
+                    kind: NodeKind::Corner,
+                },
+                PathNode {
+                    anchor: Point { x: 20.0, y: 10.0 },
+                    in_handle: None,
+                    out_handle: None,
+                    kind: NodeKind::Corner,
+                },
+            ],
+            segments: vec![PathSegment::Move { to: 0 }, PathSegment::Line { to: 1 }],
+            closed: false,
+            fill_rule: FillRule::Nonzero,
+        };
+        let changed = registry.apply("path-tab", EditCommandV3::SetPathGeometry {
+            object_id: "path-1".into(),
+            path: updated_path,
+        }).unwrap();
+        assert!(changed.is_dirty);
+        let NativeObjectKind::Path { path } = &changed.document.objects[0].geometry else {
+            panic!("expected native path geometry");
+        };
+        assert_eq!(path.nodes.len(), 2);
+
+        let undone = registry.undo("path-tab").unwrap();
+        let NativeObjectKind::Path { path } = &undone.document.objects[0].geometry else {
+            panic!("expected native path geometry after undo");
+        };
+        assert_eq!(path.nodes.len(), 1);
+
+        let redone = registry.redo("path-tab").unwrap();
+        let NativeObjectKind::Path { path } = &redone.document.objects[0].geometry else {
+            panic!("expected native path geometry after redo");
+        };
+        assert_eq!(path.nodes.len(), 2);
     }
 }
