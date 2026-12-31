@@ -78,16 +78,33 @@ function translateObjectUpdate(
       };
       const currentPath = current.geometry.path;
       if (!Array.isArray(candidate.nodes) || !Array.isArray(candidate.segments)
-        || candidate.nodes.length !== currentPath.nodes.length
+        || typeof candidate.closed !== 'boolean'
+        || !['nonzero', 'evenodd'].includes(String(candidate.fillRule))) return null;
+      const nextNodes = candidate.nodes as V3PathNode[];
+      for (const node of nextNodes) {
+        if (!node || !node.anchor || !['corner', 'smooth', 'symmetric'].includes(node.kind)
+          || !Number.isFinite(node.anchor.x) || !Number.isFinite(node.anchor.y)
+          || (node.inHandle !== null && (!node.inHandle || !Number.isFinite(node.inHandle.x) || !Number.isFinite(node.inHandle.y)))
+          || (node.outHandle !== null && (!node.outHandle || !Number.isFinite(node.outHandle.x) || !Number.isFinite(node.outHandle.y)))) return null;
+      }
+      const topologyChanged = nextNodes.length !== currentPath.nodes.length
         || JSON.stringify(candidate.segments) !== JSON.stringify(currentPath.segments)
         || candidate.closed !== currentPath.closed
-        || candidate.fillRule !== currentPath.fill_rule) {
-        // Topology changes need dedicated insert/remove/rebuild commands. Do not
-        // approximate them or replace the complete native object through YGS2.
-        return null;
-      }
-      const nextNodes = candidate.nodes as V3PathNode[];
-      for (let nodeIndex = 0; nodeIndex < nextNodes.length; nodeIndex += 1) {
+        || candidate.fillRule !== currentPath.fill_rule;
+      if (topologyChanged) {
+        // Replace only the path geometry inside the Rust session. Rust validates
+        // segment indices and the complete document before committing the edit.
+        result.push({
+          command: 'set_path_geometry',
+          object_id: id,
+          path: {
+            nodes: nextNodes,
+            segments: candidate.segments as V3Path['segments'],
+            closed: candidate.closed,
+            fill_rule: candidate.fillRule as V3Path['fill_rule'],
+          },
+        });
+      } else for (let nodeIndex = 0; nodeIndex < nextNodes.length; nodeIndex += 1) {
         const node = nextNodes[nodeIndex];
         if (!node || !node.anchor || !['corner', 'smooth', 'symmetric'].includes(node.kind)
           || !Number.isFinite(node.anchor.x) || !Number.isFinite(node.anchor.y)
