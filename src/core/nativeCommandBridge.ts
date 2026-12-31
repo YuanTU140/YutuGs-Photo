@@ -3,6 +3,7 @@ import { reduceDocument } from './commands';
 import { createDocument } from './model';
 import { ygs2ToNativeDocumentV3, paintToV3, type NativeDocumentV3Json } from './nativeDocumentV3';
 import type { NativeEditCommandV3 } from './nativeEditorV3';
+import type { V3PathNode } from './nativeDocumentV3';
 
 const matrixTuple = (matrix: readonly number[]): [number, number, number, number, number, number] => [matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]];
 
@@ -68,8 +69,38 @@ function translateObjectUpdate(
     if (current.geometry.kind === 'text' && patch.geometry && typeof patch.geometry === 'object'
       && 'text' in patch.geometry && typeof (patch.geometry as {text?:unknown}).text === 'string') {
       result.push({ command: 'set_text_content', object_id: id, text: (patch.geometry as {text:string}).text });
+    } else if (current.geometry.kind === 'path' && patch.geometry && typeof patch.geometry === 'object') {
+      const candidate = patch.geometry as {
+        nodes?: unknown;
+        segments?: unknown;
+        closed?: unknown;
+        fillRule?: unknown;
+      };
+      const currentPath = current.geometry.path;
+      if (!Array.isArray(candidate.nodes) || !Array.isArray(candidate.segments)
+        || candidate.nodes.length !== currentPath.nodes.length
+        || JSON.stringify(candidate.segments) !== JSON.stringify(currentPath.segments)
+        || candidate.closed !== currentPath.closed
+        || candidate.fillRule !== currentPath.fill_rule) {
+        // Topology changes need dedicated insert/remove/rebuild commands. Do not
+        // approximate them or replace the complete native object through YGS2.
+        return null;
+      }
+      const nextNodes = candidate.nodes as V3PathNode[];
+      for (let nodeIndex = 0; nodeIndex < nextNodes.length; nodeIndex += 1) {
+        const node = nextNodes[nodeIndex];
+        if (!node || !node.anchor || !['corner', 'smooth', 'symmetric'].includes(node.kind)
+          || !Number.isFinite(node.anchor.x) || !Number.isFinite(node.anchor.y)
+          || (node.inHandle !== null && (!node.inHandle || !Number.isFinite(node.inHandle.x) || !Number.isFinite(node.inHandle.y)))
+          || (node.outHandle !== null && (!node.outHandle || !Number.isFinite(node.outHandle.x) || !Number.isFinite(node.outHandle.y)))) {
+          return null;
+        }
+        if (JSON.stringify(node) !== JSON.stringify(currentPath.nodes[nodeIndex])) {
+          result.push({ command: 'set_path_node', object_id: id, node_index: nodeIndex, node });
+        }
+      }
     } else {
-      // Rectangle/ellipse resizing and whole-path replacement require dedicated
+      // Rectangle/ellipse resizing and path topology changes require dedicated
       // native commands; refusing is safer than projecting the whole document.
       return null;
     }
