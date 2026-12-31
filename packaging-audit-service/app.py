@@ -134,13 +134,17 @@ async def external_check(kind:str=Form(...),query:str=Form(...)):
 def add_source(x:dict):
  for k in ("title","issuer","document_no","url","status","notes"):
   if not x.get(k):raise HTTPException(400,"缺少字段："+k)
- sid="SRC-"+uuid.uuid4().hex;c=db();c.execute("INSERT INTO legal_sources VALUES(?,?,?,?,?,?,?,?,?,?)",(sid,x["title"],x["issuer"],x["document_no"],json.dumps(x.get("category",["通用"]),ensure_ascii=False),x["url"],x.get("effective_from"),x["status"],x["notes"],datetime.now(timezone.utc).isoformat()));c.commit();c.close();return {"id":sid,"saved":True}
+ sid="SRC-"+uuid.uuid4().hex;c=db();c.execute("INSERT INTO legal_sources(id,title,issuer,document_no,category_json,url,effective_from,status,notes,verified_at,source_type,standard_type,effective_to,verification_level,clauses_json,supersedes,market) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(sid,x["title"],x["issuer"],x["document_no"],json.dumps(x.get("category",["通用"]),ensure_ascii=False),x["url"],x.get("effective_from"),x["status"],x["notes"],datetime.now(timezone.utc).isoformat(),x.get("source_type","law_or_standard"),x.get("standard_type","unknown"),x.get("effective_to"),x.get("verification_level","metadata_only"),json.dumps(x.get("clauses",[]),ensure_ascii=False),x.get("supersedes"),x.get("market","中国大陆")));c.commit();c.close();return {"id":sid,"saved":True}
 @app.post("/v1/audit")
 async def audit(image:UploadFile=File(...),category:str=Form("自动识别"),market:str=Form("中国大陆"),selected_models:str=Form("")):
  data=await image.read()
  if len(data)>LIMIT:raise HTTPException(413,"图片超出大小限制")
  if not(image.content_type or "").startswith("image/"):raise HTTPException(400,"仅支持图片")
- t=await ocr(data);cat=classify(t) if category=="自动识别" else category;f=await llm(t,cat,rules(t,cat),[v for v in selected_models.split(",") if v.strip()]); model_reviews=f.get("model_reviews",[]) if isinstance(f,dict) else []; f=[{"level":"info","title":m.get("model_name","AI模型")+"审核意见","detail":m.get("error") or json.dumps(m.get("findings",[]),ensure_ascii=False),"basis":"AI辅助意见，非法律结论","suggestion":"结合原文、法规和其他模型意见人工复核。"} for m in model_reviews] if model_reviews else f
+ t=await ocr(data);cat=classify(t) if category=="自动识别" else category;rule_findings=rules(t,cat);ai_result=await llm(t,cat,rule_findings,[v for v in selected_models.split(",") if v.strip()]);model_reviews=ai_result.get("model_reviews",[]) if isinstance(ai_result,dict) else [];f=list(rule_findings);
+ for m in model_reviews:
+  if m.get("error"):f.append({"level":"info","title":m.get("model_name","AI模型")+"审核失败","detail":m["error"],"basis":"AI服务状态信息","suggestion":"检查模型连接；不影响规则引擎的独立结果。","status":"待处理"})
+  for finding in m.get("findings",[]):
+   finding=dict(finding);finding["level"]=finding.get("level") if finding.get("level") in ("high","medium","info") else "info";finding["basis"]="AI辅助意见，需核对原始法规及证据："+str(finding.get("basis","未提供"));finding["status"]="AI建议·待人工核验";finding["model_name"]=m.get("model_name");f.append(finding)
  if market!="中国大陆":f.append({"level":"info","title":"目的市场规则待加载","detail":market+"的法规库尚未配置。","basis":"目的市场现行法律法规","suggestion":"加载官方法规并由当地合规人员复核。","status":"待核验"})
  limitations=["规则集是初步规则，不是完整法规/标准全文；尚未逐条收录所有强制条款、地方规则、例外及处罚条款。","农查查目前仅网页跳转，未配置授权API；企业查询需合法授权供应商；商标查询需CNIPA人工核验。","OCR不能证明真实成分、检测质量、登记资质、授权或二维码后台数据。","未命中规则不代表合规；处罚须依据现行法律和执法机关认定。"]
  source_rows=getall("SELECT id,title,document_no,url,status,verification_level,notes FROM legal_sources")
