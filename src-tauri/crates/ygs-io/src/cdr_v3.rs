@@ -369,41 +369,40 @@ pub fn convert_ygs3_to_trace_document(source: &NativeDocumentV3) -> Result<Trace
         TraceSize::new(source.artboards[0].width * unit_scale, source.artboards[0].height * unit_scale),
     );
     document.pages.clear();
-    let mut next_page = 1u64;
-    let mut next_layer = 1u64;
-    let mut next_shape = 1u64;
+    let mut next_id = 1u64;
     for artboard in &source.artboards {
         let mut page_layers = Vec::new();
         for layer_id in &artboard.layer_ids {
             let layer = source.layers.iter().find(|l| &l.id == layer_id)
                 .ok_or_else(|| format!("画板“{}”引用了不存在的图层：{layer_id}", artboard.name))?;
-            let mut trace_layer = TraceLayer::new(tracedraw_core::LayerId(next_layer), layer.name.clone());
-            next_layer += 1;
+            let mut trace_layer = TraceLayer::new(tracedraw_core::LayerId(next_id), layer.name.clone());
+            next_id += 1;
             trace_layer.visible = layer.visible;
             trace_layer.locked = layer.locked;
             for object_id in &layer.object_ids {
                 let object = source.objects.iter().find(|o| &o.id == object_id)
                     .ok_or_else(|| format!("图层“{}”引用了不存在的对象：{object_id}", layer.name))?;
-                let shape = ygs3_object_to_trace_shape(object, &source.assets, unit_scale, next_shape)?;
-                next_shape += 1;
+                let shape = ygs3_object_to_trace_shape(object, &source.assets, unit_scale, next_id)?;
+                next_id += 1;
                 trace_layer.shapes.push(shape);
             }
             page_layers.push(trace_layer);
         }
         if page_layers.is_empty() {
-            page_layers.push(TraceLayer::new(tracedraw_core::LayerId(next_layer), "图层 1"));
-            next_layer += 1;
+            page_layers.push(TraceLayer::new(tracedraw_core::LayerId(next_id), "图层 1"));
+            next_id += 1;
         }
         document.pages.push(TracePage {
-            id: tracedraw_core::PageId(next_page),
+            id: tracedraw_core::PageId(next_id),
             name: artboard.name.clone(),
             size: TraceSize::new(artboard.width * unit_scale, artboard.height * unit_scale),
             layers: page_layers,
             guides: Vec::new(),
             background: None,
         });
-        next_page += 1;
+        next_id += 1;
     }
+    document.ids_mut().reserve(next_id);
     Ok(document)
 }
 
