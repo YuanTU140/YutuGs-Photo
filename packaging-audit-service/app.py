@@ -177,7 +177,7 @@ async def test_ai_model(model_id:str):
   async with httpx.AsyncClient(timeout=30) as h:r=await h.get(root+"/models",headers={"Authorization":"Bearer "+key})
  except httpx.HTTPError as e:raise HTTPException(502,"模型服务连接失败："+str(e))
  if not r.is_success:raise HTTPException(r.status_code,"模型服务返回HTTP "+str(r.status_code)+"："+r.text[:400])
- return {"ok":True,"message":"Agnes AI / OpenAI兼容模型接口连接正常","model":p["model"]}
+ return {"ok":True,"message":str(p.get("provider","OpenAI兼容"))+" 模型服务接口连接正常","model":p["model"]}
 
 @app.delete("/v1/ai-models/{model_id}")
 def delete_ai_model(model_id:str):
