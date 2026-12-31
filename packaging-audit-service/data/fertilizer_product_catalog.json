@@ -1,0 +1,301 @@
+[
+  {
+    "product": "大量元素水溶肥料",
+    "standard": "NY/T 1107-2020",
+    "standard_type": "推荐性农业行业标准（编号/现行状态待官方全文核验）",
+    "management_route": "备案路径待按产品定义、生产地和现行备案规定核验",
+    "required_evidence": [
+      "完整标签",
+      "备案凭证或适用管理依据",
+      "产品检验报告",
+      "配方及原料资料"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "中量元素水溶肥料",
+    "standard": "NY 2266-2012",
+    "standard_type": "强制性农业行业标准属性及现行状态待官方核验",
+    "management_route": "备案路径待核验",
+    "required_evidence": [
+      "完整标签",
+      "备案凭证或适用管理依据",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "尿素",
+    "standard": "GB/T 2440-2017",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按免予登记目录及适用产品标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "生产企业资质"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "农业用碳酸氢铵",
+    "standard": "GB/T 3559-2001",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按免予登记目录及适用产品标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "肥料级硫酸铵",
+    "standard": "GB/T 535-2020",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按免予登记目录及适用产品标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "过磷酸钙",
+    "standard": "GB/T 20413-2017",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按免予登记目录及适用产品标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "钙镁磷肥",
+    "standard": "GB/T 20412-2021",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按免予登记目录及适用产品标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "复合肥料",
+    "standard": "GB/T 15063-2020",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按产品分类核验备案要求及适用标准",
+    "required_evidence": [
+      "标签",
+      "备案资料（如适用）",
+      "产品检验报告",
+      "配方"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "掺混肥料（BB肥）",
+    "standard": "GB/T 21633-2020",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按产品分类核验备案要求及适用标准",
+    "required_evidence": [
+      "标签",
+      "备案资料（如适用）",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "有机无机复混肥料",
+    "standard": "GB/T 18877-2020",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按产品定义及现行登记/备案制度核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "原料清单及配比",
+      "生产工艺资料"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "农业用硫酸钾",
+    "standard": "GB/T 20406-2017",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按免予登记目录及适用产品标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "硫酸钾镁肥",
+    "standard": "GB/T 20937-2018",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "核验是否属于取消登记改备案范围及适用标准",
+    "required_evidence": [
+      "标签",
+      "备案资料（如适用）",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "磷酸一铵、磷酸二铵",
+    "standard": "GB/T 10205-2009",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按免予登记目录及适用产品标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "硝酸磷肥、硝酸磷钾肥",
+    "standard": "GB/T 10510-2023",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按免予登记目录及适用产品标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "微量元素水溶肥料",
+    "standard": "NY 1428-2010",
+    "standard_type": "强制性农业行业标准属性及现行状态待官方核验",
+    "management_route": "备案路径待核验",
+    "required_evidence": [
+      "标签",
+      "备案凭证或适用管理依据",
+      "元素形态和含量检测报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "含腐植酸水溶肥料",
+    "standard": "NY/T 1106-2010",
+    "standard_type": "推荐性农业行业标准；现行状态待核验",
+    "management_route": "按产品定义及现行登记/备案制度核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "腐植酸来源及含量资料"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "含氨基酸水溶肥料",
+    "standard": "NY/T 1429-2010",
+    "standard_type": "推荐性农业行业标准；现行状态待核验",
+    "management_route": "按产品定义及现行登记/备案制度核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "氨基酸组成及含量资料"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "有机肥料",
+    "standard": "NY/T 525-2021",
+    "standard_type": "推荐性农业行业标准；现行状态待核验",
+    "management_route": "按现行有机肥产品标准及登记管理规定核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "原料鲜基配比",
+      "发酵腐熟记录",
+      "风险原料安全评价资料"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "生物有机肥",
+    "standard": "NY 884-2012",
+    "standard_type": "强制性农业行业标准属性及现行状态待官方核验",
+    "management_route": "按现行产品定义及登记管理规定核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "菌种鉴定与有效活菌数报告",
+      "生产菌种来源"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "农用微生物菌剂",
+    "standard": "GB 20287-2006",
+    "standard_type": "强制性国家标准属性及现行状态待官方核验",
+    "management_route": "按产品定义及现行登记管理规定核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "菌种鉴定与活菌数报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "复合微生物肥料",
+    "standard": "NY/T 798-2015",
+    "standard_type": "推荐性农业行业标准；现行状态待核验",
+    "management_route": "按现行产品定义及登记管理规定核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "菌种与有效活菌数资料"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "缓释肥料",
+    "standard": "GB/T 23348-2009",
+    "standard_type": "推荐性国家标准；现行状态待核验",
+    "management_route": "按产品定义及适用标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "养分释放率/释放期证明"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "控释肥料",
+    "standard": "HG/T 4215-2011",
+    "standard_type": "推荐性化工行业标准属性及现行状态待核验",
+    "management_route": "按产品定义及适用标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告",
+      "控释性能证明"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "肥料级聚磷酸铵",
+    "standard": "HG/T 5939-2021",
+    "standard_type": "化工行业标准；现行状态待核验",
+    "management_route": "按产品定义及适用标准核验",
+    "required_evidence": [
+      "标签",
+      "产品检验报告"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  },
+  {
+    "product": "黄腐酸钾/腐植酸钾",
+    "standard": "HG/T 5334-2026",
+    "standard_type": "编号、名称、发布日期和实施状态均待官方核验",
+    "management_route": "不得仅凭商品名称推定登记/备案路径",
+    "required_evidence": [
+      "官方标准全文",
+      "标签",
+      "产品检验报告",
+      "原料与成分证明"
+    ],
+    "verification_status": "pending_official_fulltext_review"
+  }
+]
