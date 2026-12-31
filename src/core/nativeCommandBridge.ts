@@ -10,16 +10,94 @@ const blendModes = new Set([
   'difference', 'erase', 'pass_through',
 ]);
 
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Map only edits represented exactly by the YGS3 schema; never approximate a paint or geometry. */
+function translateObjectUpdate(
+  id: string,
+  patch: Record<string, unknown>,
+  document: NativeDocumentV3Json,
+): NativeEditCommandV3[] | null {
+  const current = document.objects.find(item => item.id === id);
+  if (!current) throw new Error(`YGS3 对象不存在：${id}`);
+  const supported = new Set(['name', 'opacity', 'transform', 'geometry', 'fill', 'stroke', 'strokeWidth']);
+  if (Object.keys(patch).some(key => !supported.has(key))) return null;
+
+  const result: NativeEditCommandV3[] = [];
+  if (patch.name !== undefined) {
+    if (typeof patch.name !== 'string' || !patch.name.trim()) return null;
+    result.push({ command: 'rename_object', object_id: id, name: patch.name });
+  }
+  if (patch.opacity !== undefined || patch.transform !== undefined) {
+    const transform = (patch.transform as [number, number, number, number, number, number] | undefined) ?? current.transform.matrix;
+    const opacity = (patch.opacity as number | undefined) ?? current.transform.opacity;
+    result.push({ command: 'set_object_transform', object_id: id, transform: { matrix: matrixTuple(transform), opacity } });
+  }
+
+  // Reuse the canonical YGS2<->YGS3 converter for paint and geometry encoding.
+  // This is a projection of the edit only; it is never committed as a document reset.
+  const legacy = nativeDocumentV3ToYgs2(document);
+  const legacyObject = legacy.objects[id];
+  if (!legacyObject || legacyObject.kind === 'image') return Object.keys(patch).every(key => key === 'name' || key === 'opacity' || key === 'transform') ? result : null;
+  const nextLegacy = reduceDocument(legacy, { type: 'object.update', id, patch: patch as Parameters<typeof reduceDocument>[1] extends never ? never : any });
+  const projected = ygs2ToNativeDocumentV3(nextLegacy);
+  const next = projected.objects.find(item => item.id === id);
+  if (!next) throw new Error(`YGS3 更新后的对象丢失：${id}`);
+
+  if (patch.fill !== undefined && !same(current.fill, next.fill)) {
+    result.push({ command: 'set_object_fill', object_id: id, fill: next.fill });
+  }
+  if ((patch.stroke !== undefined || patch.strokeWidth !== undefined) && !same(current.stroke, next.stroke)) {
+    result.push({ command: 'set_object_stroke', object_id: id, stroke: next.stroke });
+  }
+  if (patch.geometry !== undefined && !same(current.geometry, next.geometry)) {
+    if (current.geometry.kind === 'text' && next.geometry.kind === 'text'
+      && current.geometry.data.font_family === next.geometry.data.font_family
+      && current.geometry.data.font_size === next.geometry.data.font_size
+      && current.geometry.data.x === next.geometry.data.x
+      && current.geometry.data.y === next.geometry.data.y
+      && current.geometry.data.font_weight === next.geometry.data.font_weight
+      && current.geometry.data.font_style === next.geometry.data.font_style
+      && current.geometry.data.letter_spacing === next.geometry.data.letter_spacing
+      && current.geometry.data.line_height === next.geometry.data.line_height
+      && current.geometry.data.text_path_id === next.geometry.data.text_path_id
+      && current.geometry.data.outlined === next.geometry.data.outlined) {
+      result.push({ command: 'set_text_content', object_id: id, text: next.geometry.data.text });
+    } else if (current.geometry.kind === 'path' && next.geometry.kind === 'path'
+      && current.geometry.path.closed === next.geometry.path.closed
+      && current.geometry.path.fill_rule === next.geometry.path.fill_rule
+      && same(current.geometry.path.segments, next.geometry.path.segments)
+      && current.geometry.path.nodes.length === next.geometry.path.nodes.length) {
+      const changed = next.geometry.path.nodes
+        .map((node, index) => ({ node, index }))
+        .filter(item => !same(item.node, current.geometry.kind === 'path' ? current.geometry.path.nodes[item.index] : null));
+      if (changed.length !== 1) return null;
+      result.push({ command: 'set_path_node', object_id: id, node_index: changed[0].index, node: changed[0].node });
+    } else {
+      return null;
+    }
+  }
+  return result;
+}
+
 /**
- * Translate the first YGS3-authoritative editor operations to native Rust
- * commands. Returning null means the legacy operation is not yet represented
- * losslessly by the YGS3 command protocol and must use the explicit bridge path.
+ * Translate editor operations to Rust-native commands. Returning null means
+ * the operation is not represented losslessly by the YGS3 command protocol.
  */
 export function toNativeEditCommandsV3(
   command: EditorCommand,
   document: NativeDocumentV3Json,
 ): NativeEditCommandV3[] | null {
   switch (command.type) {
+    case 'object.add': {
+      const legacy = nativeDocumentV3ToYgs2(document);
+      const nextLegacy = reduceDocument(legacy, command);
+      const projected = ygs2ToNativeDocumentV3(nextLegacy);
+      const object = projected.objects.find(item => item.id === command.object.id);
+      const layer = document.layers.find(item => item.id === command.object.layerId);
+      if (!object || !layer) throw new Error('无法为新增对象生成完整的 YGS3 原生数据');
+      return [{ command: 'insert_object', object, layer_index: layer.object_ids.length }];
+    }
     case 'object.transform': {
       const object = document.objects.find(item => item.id === command.id);
       if (!object) throw new Error(`YGS3 对象不存在：${command.id}`);
@@ -66,46 +144,14 @@ export function toNativeEditCommandsV3(
         target_index: target,
       }];
     }
-    case 'object.update': {
-      const object = document.objects.find(item => item.id === command.id);
-      if (!object) throw new Error(`YGS3 对象不存在：${command.id}`);
-      const keys = Object.keys(command.patch);
-      if (!keys.length) return [];
-      if (keys.some(key => key !== 'name' && key !== 'opacity')) return null;
-      const result: NativeEditCommandV3[] = [];
-      if (command.patch.name !== undefined) result.push({
-        command: 'rename_object', object_id: command.id, name: command.patch.name,
-      });
-      if (command.patch.opacity !== undefined) result.push({
-        command: 'set_object_transform',
-        object_id: command.id,
-        transform: { matrix: matrixTuple(object.transform.matrix), opacity: command.patch.opacity },
-      });
-      return result;
-    }
+    case 'object.update':
+      return translateObjectUpdate(command.id, command.patch as Record<string, unknown>, document);
     case 'object.update.batch': {
       const result: NativeEditCommandV3[] = [];
       for (const item of command.patches) {
-        const object = document.objects.find(candidate => candidate.id === item.id);
-        if (!object) throw new Error(`YGS3 对象不存在：${item.id}`);
-        const keys = Object.keys(item.patch);
-        if (keys.some(key => key !== 'name' && key !== 'opacity' && key !== 'transform' && key !== 'visible' && key !== 'locked' && key !== 'layerId')) return null;
-        if (item.patch.name !== undefined) result.push({ command: 'rename_object', object_id: item.id, name: item.patch.name });
-        if (item.patch.opacity !== undefined || item.patch.transform !== undefined) result.push({
-          command: 'set_object_transform',
-          object_id: item.id,
-          transform: {
-            matrix: matrixTuple(item.patch.transform ?? object.transform.matrix),
-            opacity: item.patch.opacity ?? object.transform.opacity,
-          },
-        });
-        if (item.patch.visible !== undefined) result.push({ command: 'set_object_visibility', object_id: item.id, visible: item.patch.visible });
-        if (item.patch.locked !== undefined) result.push({ command: 'set_object_locked', object_id: item.id, locked: item.patch.locked });
-        if (item.patch.layerId !== undefined && item.patch.layerId !== object.layer_id) {
-          const targetLayer = document.layers.find(layer => layer.id === item.patch.layerId);
-          if (!targetLayer) throw new Error(`YGS3 目标图层不存在：${item.patch.layerId}`);
-          result.push({ command: 'move_object_to_layer', object_id: item.id, target_layer_id: targetLayer.id, target_index: targetLayer.object_ids.length });
-        }
+        const translated = translateObjectUpdate(item.id, item.patch as Record<string, unknown>, document);
+        if (translated === null) return null;
+        result.push(...translated);
       }
       return result;
     }
