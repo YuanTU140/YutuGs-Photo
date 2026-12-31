@@ -1,5 +1,5 @@
 use crate::{
-    NativeDocumentV3, NativeGuide, NativeObject, NativeObjectKind, PathNode, Transform, Fill, Stroke, ColorValue, PsdLayerMetadata,
+    NativeDocumentV3, NativeGuide, NativeObject, NativeObjectKind, NativePath, PathNode, Transform, Fill, Stroke, ColorValue, PsdLayerMetadata,
 };
 use std::fmt;
 
@@ -17,6 +17,7 @@ pub enum EditCommandV3 {
     InsertObject { object: NativeObject, layer_index: usize },
     DeleteObject { object_id: String },
     SetPathNode { object_id: String, node_index: usize, node: PathNode },
+    SetPathGeometry { object_id: String, path: NativePath },
     InsertLayer { layer: crate::NativeLayer, artboard_id: String, layer_index: usize },
     DeleteLayer { layer_id: String },
     SetLayerVisibility { layer_id: String, visible: bool },
@@ -209,6 +210,14 @@ impl EditorSessionV3 {
                 let target = path.nodes.get_mut(node_index)
                     .ok_or_else(|| EditErrorV3(format!("路径节点索引越界：{node_index}")))?;
                 *target = node;
+            }
+            EditCommandV3::SetPathGeometry { object_id, path } => {
+                let object = next.objects.iter_mut().find(|item| item.id == object_id)
+                    .ok_or_else(|| EditErrorV3(format!("对象不存在：{object_id}")))?;
+                let NativeObjectKind::Path { path: current } = &mut object.geometry else {
+                    return Err(EditErrorV3(format!("对象不是可编辑路径：{object_id}")));
+                };
+                *current = path;
             }
             EditCommandV3::InsertLayer { layer, artboard_id, layer_index } => {
                 if next.layers.iter().any(|item| item.id == layer.id)
