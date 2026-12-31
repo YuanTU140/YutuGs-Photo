@@ -113,4 +113,25 @@ describe('YGS3 native command bridge', () => {
     }, document)).toThrow('YGS3 对象不存在：missing');
   });
 
+  it('adds a layer without projecting existing YGS3-only objects through YGS2', () => {
+    const document = ygs2ToNativeDocumentV3(createDocument('YGS3-only layer addition'));
+    const layerId = document.layers[0].id;
+    document.objects.push({
+      id: 'native-only-object', name: 'Native only', layer_id: layerId,
+      transform: { matrix: [1, 0, 0, 1, 0, 0], opacity: 1 },
+      geometry: { kind: 'unknown', format: 'cdr', payload: '{"native":"preserve"}' },
+      fill: null,
+      stroke: { paint: { type: 'none' }, width: 0, line_cap: 'butt', line_join: 'miter', miter_limit: 4, dash_array: [], dash_offset: 0 },
+      clip_path: null, mask: null, blend_mode: 'normal', visible: true, locked: false,
+    });
+    document.layers[0].object_ids.push('native-only-object');
+    const newLayer = { id: 'layer-native-add', name: 'New native layer', parentId: null, objectIds: [], visible: true, locked: false, opacity: 1, blendMode: 'normal', kind: 'vector' as const };
+    expect(toNativeEditCommandsV3({
+      type: 'layer.add', layer: newLayer, artboardId: document.artboards[0].id,
+    }, document)).toEqual([expect.objectContaining({
+      command: 'insert_layer',
+      layer: expect.objectContaining({ id: newLayer.id, name: newLayer.name }),
+    })]);
+  });
+
 });
