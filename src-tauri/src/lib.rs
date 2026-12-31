@@ -540,6 +540,7 @@ fn save_export_file(file_name: String, extension: String, bytes: Vec<u8>) -> Res
         "psd" => ("导出 Photoshop 文件", "Photoshop PSD"),
         "pdf" => ("导出 PDF 文件", "PDF 文档"),
         "eps" => ("导出 EPS 文件", "EPS 文件"),
+        "cdr" => ("导出 CorelDRAW CDR 文件", "CorelDRAW CDR 文件"),
         "tif" | "tiff" => ("导出 TIFF 文件", "TIFF 图像"),
         _ => return Err(format!("不支持的导出扩展名：{extension}")),
     };
@@ -550,6 +551,7 @@ fn save_export_file(file_name: String, extension: String, bytes: Vec<u8>) -> Res
         "psd" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["psd"]).save_file(),
         "pdf" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["pdf"]).save_file(),
         "eps" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["eps"]).save_file(),
+        "cdr" => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["cdr"]).save_file(),
         _ => rfd::FileDialog::new().set_title(title).set_file_name(format!("{file_name}.{extension}")).add_filter(label, &["tif", "tiff"]).save_file(),
     };
     let Some(mut path) = selected_path else { return Ok(None); };
@@ -594,6 +596,12 @@ fn inspect_cdr_bytes(bytes: Vec<u8>, file_name: String) -> Result<serde_json::Va
         "bitmapEffectsOmitted": report.bitmap_effects_omitted,
         "warnings": report.warnings,
     }))
+}
+
+/// Convert the current YGS3 document to CDR bytes using the selected native CDR version.
+#[tauri::command]
+fn export_native_document_v3_to_cdr(document: ygs_core::NativeDocumentV3, version: u16) -> Result<Vec<u8>, String> {
+    ygs_io::export_ygs3_to_cdr_bytes(&document, version)
 }
 
 /// Parse CDR, convert it to validated YGS3, and create the document's long-lived Rust session.
@@ -727,6 +735,7 @@ pub fn run() {
             save_export_file,
             read_dropped_file,
             inspect_cdr_bytes,
+            export_native_document_v3_to_cdr,
             import_cdr_to_native_document_v3_session,
             validate_native_document,
             validate_native_document_v3,
