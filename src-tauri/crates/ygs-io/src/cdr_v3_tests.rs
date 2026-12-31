@@ -1,5 +1,6 @@
 use super::*;
 use serde_json::json;
+use ygs_core::{Gradient, GradientStop};
 
 fn sample_document() -> NativeDocumentV3 {
     serde_json::from_value(json!({
