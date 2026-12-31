@@ -498,15 +498,25 @@ struct DroppedFile {
 /// Returning None means the user cancelled; callers must not close the app.
 #[tauri::command]
 fn save_document_file(file_name: String, bytes: Vec<u8>) -> Result<Option<String>, String> {
+    // Preserve the requested native document format instead of forcing every save to legacy .ygs.
+    let requested_extension = std::path::Path::new(&file_name)
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("ygs")
+        .to_ascii_lowercase();
+    let (filter_name, allowed_extensions, enforced_extension) = if requested_extension == "ygs3" {
+        ("YGS3 原生设计文档", &["ygs3"][..], "ygs3")
+    } else {
+        ("YGS 兼容设计文档", &["ygs"][..], "ygs")
+    };
     let Some(mut path) = rfd::FileDialog::new()
-        .set_title("另存为 YGS 设计文档")
+        .set_title("保存 YutuGs 设计文档")
         .set_file_name(&file_name)
-        .add_filter("YutuGs 设计文档", &["ygs"])
+        .add_filter(filter_name, allowed_extensions)
         .save_file() else { return Ok(None); };
 
-    // Always persist with the native YGS document extension, even if the user edits the filename.
-    if !path.extension().and_then(|value| value.to_str()).is_some_and(|value| value.eq_ignore_ascii_case("ygs")) {
-        path.set_extension("ygs");
+    if !path.extension().and_then(|value| value.to_str()).is_some_and(|value| value.eq_ignore_ascii_case(enforced_extension)) {
+        path.set_extension(enforced_extension);
     }
 
     use std::io::Write;
