@@ -122,7 +122,7 @@ const encodeDataUrlBytes = (mimeType: string, bytes: number[]): string => {
   return `data:${mimeType};base64,${btoa(binary)}`;
 };
 
-const colorToV3 = (value: Color | null): V3Fill => {
+export const colorToV3 = (value: Color | null): V3Fill => {
   if (!value || value === 'none') return { type: 'none' };
   const raw = value.trim();
   const match = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(raw);
@@ -219,7 +219,7 @@ const legacyGradientToV3 = (gradient: NonNullable<VectorObject['gradient']>): V3
   };
 };
 
-const paintToV3 = (color: Color | null, gradient?: VectorObject['gradient']): V3Fill => {
+export const paintToV3 = (color: Color | null, gradient?: VectorObject['gradient']): V3Fill => {
   if (gradient) return { type: 'gradient', gradient: legacyGradientToV3(gradient) };
   return colorToV3(color);
 };
