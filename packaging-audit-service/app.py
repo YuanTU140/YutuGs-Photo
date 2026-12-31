@@ -154,7 +154,7 @@ async def audit(image:UploadFile=File(...),category:str=Form("自动识别"),mar
   if cat in categories or "通用" in categories:
    applicable_sources.append(source)
  workflow=[{"id":"identify","name":"品类与市场识别","status":"completed","evidence":{"category":cat,"market":market}},{"id":"extract","name":"包装信息提取","status":"completed" if t.strip() else "blocked","evidence":{"ocr_characters":len(t)}},{"id":"identity","name":"产品身份与资质核验","status":"manual_required","evidence":{"note":"证号、备案、企业资质需外部官方/授权查询，当前不自动伪造核验结果。"}},{"id":"review","name":"法规逐项审查","status":"triggered" if f else "no_rule_hit","evidence":{"triggered_rules":len(f),"source_metadata_count":len(applicable_sources)}},{"id":"visual","name":"图文与版面审查","status":"manual_required","evidence":{"note":"当前OCR文本不能替代字号、色彩、图案、版面和二维码视觉检测。"}},{"id":"risk","name":"风险与法律依据判定","status":"pending_human_review","evidence":{"note":"关键词命中和AI意见不单独构成违法认定或处罚决定。"}},{"id":"report","name":"审核报告","status":"ready"}]
-payload={"category":cat,"market":market,"ocr_text":t,"findings":f,"model_reviews":model_reviews,"applicable_sources":applicable_sources,"workflow":workflow,"status":"发现待核验事项" if f else "未发现规则命中（不代表合规）","limitations":limitations}
+ payload={"category":cat,"market":market,"ocr_text":t,"findings":f,"model_reviews":model_reviews,"applicable_sources":applicable_sources,"workflow":workflow,"status":"发现待核验事项" if f else "未发现规则命中（不代表合规）","limitations":limitations}
  c=db();c.execute("INSERT INTO audit_reports VALUES(?,?,?,?,?,?)",(str(uuid.uuid4()),datetime.now(timezone.utc).isoformat(),cat,image.filename or "",t,json.dumps(payload,ensure_ascii=False)));c.commit();c.close();return payload
 
 @app.get("/v1/ai-models")
