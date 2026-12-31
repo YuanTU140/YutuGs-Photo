@@ -502,18 +502,23 @@ export default function App() {
       }
     });
   };
-  const closeDocumentTab=(id:string)=>{
+  const closeDocumentTab=async(id:string)=>{
     const target=documentTabs.find(tab=>tab.id===id);
     if(!target)return;
+    await nativeCommandQueueRef.current;
+    const pendingInitialization=nativeSessionInitializationPromisesRef.current.get(id);
+    if(pendingInitialization)await pendingInitialization.catch(()=>undefined);
+    const controller=nativeSessionManagerRef.current.get(target.nativeSessionId);
+    const nativeSnapshot=controller?await controller.refresh():null;
     const isActive=id===activeDocumentTabIdRef.current;
-    const dirty=isActive?historyRef.current.past.length>0:target.history.past.length>0;
+    const dirty=nativeSnapshot
+      ?nativeSnapshot.isDirty
+      :(isActive?historyRef.current.past.length>0:target.history.past.length>0);
     if(dirty&&!window.confirm('该文档可能包含未保存的修改，确定关闭吗？'))return;
     void enqueueNativeCommandTask(async()=>{
       const currentActive=activeDocumentTabIdRef.current;
       const latestTabs=documentTabs.map(tab=>tab.id===currentActive?{...tab,history:historyRef.current,viewport,activeArtboardId,selection}:tab);
       const targetIndex=latestTabs.findIndex(tab=>tab.id===id);
-      const pendingInitialization=nativeSessionInitializationPromisesRef.current.get(id);
-      if(pendingInitialization)await pendingInitialization.catch(()=>undefined);
       await nativeSessionManagerRef.current.closeTab(target.nativeSessionId).catch(()=>false);
       nativeSessionDocumentIdsRef.current.delete(id);
       nativeSessionNoLossTabsRef.current.delete(id);
