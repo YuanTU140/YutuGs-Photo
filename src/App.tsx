@@ -681,11 +681,15 @@ export default function App() {
   };
   const saveDocumentAs = async () => {
     const controller = await getActiveNativeController();
+    const tab = documentTabs.find(item => item.id === activeDocumentTabIdRef.current);
+    if (!controller && tab && nativeSessionNoLossTabsRef.current.has(tab.id)) {
+      throw new Error('当前 YGS3 文档会话不可用，已阻止降级另存为。');
+    }
     const extension = controller ? 'ygs3' : 'ygs';
     const suggested = `${doc.name || '未命名设计'}.${extension}`;
     const name = window.prompt(controller ? '另存为 YGS3 原生文档（文件名）' : '另存为 YGS 文档（文件名）', suggested);
     if (!name?.trim()) return;
-    const cleanName = name.trim().replace(/\\.(?:ygs3|ygs)$/i, '');
+    const cleanName = name.trim().replace(/\.(?:ygs3|ygs)$/i, '');
     const blob = controller
       ? await encodeNativeYgs3((await controller.refresh()).document)
       : await encodeYgs({ ...doc, name: cleanName });
