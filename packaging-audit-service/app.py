@@ -29,6 +29,8 @@ def rules(text,cat):
   terms=[x for x in r["pattern"].split("|") if x and x.lower() in text.lower()]
   if terms:out.append({"rule_id":r["id"],"level":r["level"],"title":r["title"],"detail":r["detail"]+" 命中："+", ".join(terms),"basis":r["basis"],"suggestion":r["suggestion"],"status":"待核验","evidence":{"matched_terms":terms}})
  return out
+# Runtime-only secrets: desktop API keys are never written to SQLite or files.
+RUNTIME_API_KEYS={}
 OCR=None
 async def ocr(data):
  try:
@@ -55,7 +57,7 @@ def model_profiles():
  except sqlite3.Error:pass
  return configured
 async def call_model(p,system,prompt):
- key=os.getenv(p["api_key_env"],"").strip() if p["api_key_env"] else ""
+ key=RUNTIME_API_KEYS.get(p["id"],"").strip() or (os.getenv(p["api_key_env"],"").strip() if p["api_key_env"] else "")
  if not key: raise RuntimeError("未配置API Key环境变量："+(p["api_key_env"] or "未设置"))
  async with httpx.AsyncClient(timeout=120) as h:
   r=await h.post(p["endpoint"].rstrip("/")+"/chat/completions",headers={"Authorization":"Bearer "+key},json={"model":p["model"],"temperature":0.1,"messages":[{"role":"system","content":system},{"role":"user","content":json.dumps(prompt,ensure_ascii=False)}]})
@@ -148,13 +150,30 @@ async def translate(x:dict):
 
 @app.post("/v1/ai-models")
 def save_ai_model(x:dict):
- for k in ("name","endpoint","model","api_key_env"):
+ for k in ("name","endpoint","model"):
   if not str(x.get(k,"")).strip():raise HTTPException(400,"缺少字段："+k)
+ if not str(x.get("api_key_env","")).strip() and not str(x.get("api_key","")).strip():raise HTTPException(400,"请填写API Key或API Key环境变量名")
  endpoint=str(x["endpoint"]).strip()
  if not endpoint.startswith("https://") and not endpoint.startswith("http://127.0.0.1"):raise HTTPException(400,"模型接口必须使用HTTPS（本机回环地址除外）")
  mid=str(x.get("id") or "MODEL-"+uuid.uuid4().hex)
- c=db();c.execute("INSERT INTO ai_model_configs(id,name,provider,endpoint,model,api_key_env,enabled,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,provider=excluded.provider,endpoint=excluded.endpoint,model=excluded.model,api_key_env=excluded.api_key_env,enabled=excluded.enabled",(mid,str(x["name"]),str(x.get("provider","OpenAI-compatible")),endpoint,str(x["model"]),str(x["api_key_env"]),1 if x.get("enabled",True) else 0,datetime.now(timezone.utc).isoformat()));c.commit();c.close()
- return {"id":mid,"saved":True,"secret_storage":"API Key remains in OS environment variable; only its variable name is stored."}
+ c=db();c.execute("INSERT INTO ai_model_configs(id,name,provider,endpoint,model,api_key_env,enabled,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,provider=excluded.provider,endpoint=excluded.endpoint,model=excluded.model,api_key_env=excluded.api_key_env,enabled=excluded.enabled",(mid,str(x["name"]),str(x.get("provider","OpenAI-compatible")),endpoint,str(x["model"]),str(x.get("api_key_env","")),1 if x.get("enabled",True) else 0,datetime.now(timezone.utc).isoformat()));c.commit();c.close()
+ key=str(x.get("api_key","")).strip()
+ if key:RUNTIME_API_KEYS[mid]=key
+ return {"id":mid,"saved":True,"secret_storage":"API Key is kept in service memory only; only its environment-variable name is stored in SQLite."}
+
+@app.post("/v1/ai-models/{model_id}/test")
+async def test_ai_model(model_id:str):
+ p=next((item for item in model_profiles() if item["id"]==model_id),None)
+ if not p:raise HTTPException(404,"未找到模型配置")
+ key=RUNTIME_API_KEYS.get(model_id,"").strip() or (os.getenv(p["api_key_env"],"").strip() if p["api_key_env"] else "")
+ if not key:raise HTTPException(400,"未提供API Key；请在当前审核中心填写，或配置对应的系统环境变量。")
+ root=p["endpoint"].rstrip("/")
+ try:
+  async with httpx.AsyncClient(timeout=30) as h:r=await h.get(root+"/models",headers={"Authorization":"Bearer "+key})
+ except httpx.HTTPError as e:raise HTTPException(502,"模型服务连接失败："+str(e))
+ if not r.is_success:raise HTTPException(r.status_code,"模型服务返回HTTP "+str(r.status_code)+"："+r.text[:400])
+ return {"ok":True,"message":"Agnes AI / OpenAI兼容模型接口连接正常","model":p["model"]}
+
 @app.delete("/v1/ai-models/{model_id}")
 def delete_ai_model(model_id:str):
  c=db();cur=c.execute("DELETE FROM ai_model_configs WHERE id=?",(model_id,));c.commit();c.close()
