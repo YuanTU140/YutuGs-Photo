@@ -1,6 +1,7 @@
 import type { EditorCommand } from './commands';
 import { reduceDocument } from './commands';
-import { nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3, type NativeDocumentV3Json } from './nativeDocumentV3';
+import { createDocument } from './model';
+import { nativeDocumentV3ToYgs2, ygs2ToNativeDocumentV3, paintToV3, type NativeDocumentV3Json } from './nativeDocumentV3';
 import type { NativeEditCommandV3 } from './nativeEditorV3';
 
 const matrixTuple = (matrix: readonly number[]): [number, number, number, number, number, number] => [matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]];
@@ -18,11 +19,14 @@ function translateObjectUpdate(
   patch: Record<string, unknown>,
   document: NativeDocumentV3Json,
 ): NativeEditCommandV3[] | null {
+  const supported = new Set([
+    'name', 'opacity', 'transform', 'geometry', 'fill', 'stroke', 'strokeWidth',
+    'strokeLinecap', 'strokeLinejoin', 'strokeDasharray', 'strokeMiterlimit',
+    'gradient', 'strokeGradient',
+  ]);
+  if (Object.keys(patch).some(key => !supported.has(key))) return null;
   const current = document.objects.find(item => item.id === id);
   if (!current) throw new Error(`YGS3 对象不存在：${id}`);
-  const supported = new Set(['name', 'opacity', 'transform', 'geometry', 'fill', 'stroke', 'strokeWidth']);
-  if (Object.keys(patch).some(key => !supported.has(key))) return null;
-
   const result: NativeEditCommandV3[] = [];
   if (patch.name !== undefined) {
     if (typeof patch.name !== 'string' || !patch.name.trim()) return null;
@@ -33,47 +37,41 @@ function translateObjectUpdate(
     const opacity = (patch.opacity as number | undefined) ?? current.transform.opacity;
     result.push({ command: 'set_object_transform', object_id: id, transform: { matrix: matrixTuple(transform), opacity } });
   }
-
-  // Reuse the canonical YGS2<->YGS3 converter for paint and geometry encoding.
-  // This is a projection of the edit only; it is never committed as a document reset.
-  const legacy = nativeDocumentV3ToYgs2(document);
-  const legacyObject = legacy.objects[id];
-  if (!legacyObject || legacyObject.kind === 'image') return Object.keys(patch).every(key => key === 'name' || key === 'opacity' || key === 'transform') ? result : null;
-  const nextLegacy = reduceDocument(legacy, { type: 'object.update', id, patch: patch as never });
-  const projected = ygs2ToNativeDocumentV3(nextLegacy);
-  const next = projected.objects.find(item => item.id === id);
-  if (!next) throw new Error(`YGS3 更新后的对象丢失：${id}`);
-
-  if (patch.fill !== undefined && !same(current.fill, next.fill)) {
-    result.push({ command: 'set_object_fill', object_id: id, fill: next.fill });
+  if (patch.fill !== undefined || patch.gradient !== undefined) {
+    const fill = paintToV3(
+      (patch.fill as string | null | undefined) ?? null,
+      patch.gradient as Parameters<typeof paintToV3>[1],
+    );
+    result.push({ command: 'set_object_fill', object_id: id, fill });
   }
-  if ((patch.stroke !== undefined || patch.strokeWidth !== undefined) && !same(current.stroke, next.stroke)) {
-    result.push({ command: 'set_object_stroke', object_id: id, stroke: next.stroke });
+  if (patch.stroke !== undefined || patch.strokeGradient !== undefined || patch.strokeWidth !== undefined
+    || patch.strokeLinecap !== undefined || patch.strokeLinejoin !== undefined
+    || patch.strokeDasharray !== undefined || patch.strokeMiterlimit !== undefined) {
+    const stroke = {
+      ...current.stroke,
+      paint: patch.stroke !== undefined || patch.strokeGradient !== undefined
+        ? paintToV3((patch.stroke as string | null | undefined) ?? null, patch.strokeGradient as Parameters<typeof paintToV3>[1])
+        : current.stroke.paint,
+      width: (patch.strokeWidth as number | undefined) ?? current.stroke.width,
+      line_cap: (patch.strokeLinecap as string | undefined) ?? current.stroke.line_cap,
+      line_join: (patch.strokeLinejoin as string | undefined) ?? current.stroke.line_join,
+      dash_array: patch.strokeDasharray !== undefined
+        ? (typeof patch.strokeDasharray === 'string' && patch.strokeDasharray.trim()
+          ? patch.strokeDasharray.trim().split(/[\\s,]+/).map(Number).filter(Number.isFinite)
+          : [])
+        : current.stroke.dash_array,
+      miter_limit: (patch.strokeMiterlimit as number | undefined) ?? current.stroke.miter_limit,
+    };
+    if (stroke.dash_array.some(value => value < 0) || stroke.width < 0 || stroke.miter_limit < 0) return null;
+    result.push({ command: 'set_object_stroke', object_id: id, stroke });
   }
-  if (patch.geometry !== undefined && !same(current.geometry, next.geometry)) {
-    if (current.geometry.kind === 'text' && next.geometry.kind === 'text'
-      && current.geometry.data.font_family === next.geometry.data.font_family
-      && current.geometry.data.font_size === next.geometry.data.font_size
-      && current.geometry.data.x === next.geometry.data.x
-      && current.geometry.data.y === next.geometry.data.y
-      && current.geometry.data.font_weight === next.geometry.data.font_weight
-      && current.geometry.data.font_style === next.geometry.data.font_style
-      && current.geometry.data.letter_spacing === next.geometry.data.letter_spacing
-      && current.geometry.data.line_height === next.geometry.data.line_height
-      && current.geometry.data.text_path_id === next.geometry.data.text_path_id
-      && current.geometry.data.outlined === next.geometry.data.outlined) {
-      result.push({ command: 'set_text_content', object_id: id, text: next.geometry.data.text });
-    } else if (current.geometry.kind === 'path' && next.geometry.kind === 'path'
-      && current.geometry.path.closed === next.geometry.path.closed
-      && current.geometry.path.fill_rule === next.geometry.path.fill_rule
-      && same(current.geometry.path.segments, next.geometry.path.segments)
-      && current.geometry.path.nodes.length === next.geometry.path.nodes.length) {
-      const changed = next.geometry.path.nodes
-        .map((node, index) => ({ node, index }))
-        .filter(item => !same(item.node, current.geometry.kind === 'path' ? current.geometry.path.nodes[item.index] : null));
-      if (changed.length !== 1) return null;
-      result.push({ command: 'set_path_node', object_id: id, node_index: changed[0].index, node: changed[0].node });
+  if (patch.geometry !== undefined) {
+    if (current.geometry.kind === 'text' && patch.geometry && typeof patch.geometry === 'object'
+      && 'text' in patch.geometry && typeof (patch.geometry as {text?:unknown}).text === 'string') {
+      result.push({ command: 'set_text_content', object_id: id, text: (patch.geometry as {text:string}).text });
     } else {
+      // Rectangle/ellipse resizing and whole-path replacement require dedicated
+      // native commands; refusing is safer than projecting the whole document.
       return null;
     }
   }
@@ -90,12 +88,16 @@ export function toNativeEditCommandsV3(
 ): NativeEditCommandV3[] | null {
   switch (command.type) {
     case 'object.add': {
-      const legacy = nativeDocumentV3ToYgs2(document);
-      const nextLegacy = reduceDocument(legacy, command);
-      const projected = ygs2ToNativeDocumentV3(nextLegacy);
-      const object = projected.objects.find(item => item.id === command.object.id);
       const layer = document.layers.find(item => item.id === command.object.layerId);
-      if (!object || !layer) throw new Error('无法为新增对象生成完整的 YGS3 原生数据');
+      if (!layer) throw new Error(`YGS3 图层不存在：${command.object.layerId}`);
+      const seed = createDocument('YGS3 object conversion');
+      seed.artboards[0].layerIds = [layer.id];
+      seed.layers = [{ ...seed.layers[0], id: layer.id, objectIds: [] }];
+      seed.objects = {};
+      seed.assets = {};
+      const projected = ygs2ToNativeDocumentV3(reduceDocument(seed, command));
+      const object = projected.objects.find(item => item.id === command.object.id);
+      if (!object) throw new Error('无法为新增对象生成完整的 YGS3 原生数据');
       return [{ command: 'insert_object', object, layer_index: layer.object_ids.length }];
     }
     case 'object.transform': {
