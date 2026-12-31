@@ -130,13 +130,102 @@ fn get_native_engine_info() -> NativeEngineInfo {
     }
 }
 
+/// Store cloud AI credentials encrypted with Windows DPAPI in the current user's app-data directory.
+#[cfg(windows)]
+fn protect_cloud_key(key: &str) -> Result<Vec<u8>, String> {
+    use std::{ffi::c_void, ptr};
+    #[repr(C)]
+    struct DataBlob { cb_data: u32, pb_data: *mut u8 }
+    #[link(name = "Crypt32")]
+    extern "system" {
+        fn CryptProtectData(input: *const DataBlob, description: *const u16, entropy: *const DataBlob, reserved: *mut c_void, prompt: *mut c_void, flags: u32, output: *mut DataBlob) -> i32;
+    }
+    #[link(name = "Kernel32")]
+    extern "system" { fn LocalFree(memory: *mut c_void) -> *mut c_void; }
+    let mut input_bytes = key.as_bytes().to_vec();
+    let input = DataBlob { cb_data: input_bytes.len() as u32, pb_data: input_bytes.as_mut_ptr() };
+    let mut output = DataBlob { cb_data: 0, pb_data: ptr::null_mut() };
+    let description: Vec<u16> = "YutuGs cloud AI API key\0".encode_utf16().collect();
+    let ok = unsafe { CryptProtectData(&input, description.as_ptr(), ptr::null(), ptr::null_mut(), ptr::null_mut(), 0, &mut output) };
+    if ok == 0 { return Err(format!("Windows DPAPI 加密 API Key 失败：{}", std::io::Error::last_os_error())); }
+    let encrypted = unsafe { std::slice::from_raw_parts(output.pb_data, output.cb_data as usize).to_vec() };
+    unsafe { LocalFree(output.pb_data.cast()); }
+    Ok(encrypted)
+}
+
+#[cfg(windows)]
+fn unprotect_cloud_key(encrypted: &[u8]) -> Result<String, String> {
+    use std::{ffi::c_void, ptr};
+    #[repr(C)]
+    struct DataBlob { cb_data: u32, pb_data: *mut u8 }
+    #[link(name = "Crypt32")]
+    extern "system" {
+        fn CryptUnprotectData(input: *const DataBlob, description: *mut *mut u16, entropy: *const DataBlob, reserved: *mut c_void, prompt: *mut c_void, flags: u32, output: *mut DataBlob) -> i32;
+    }
+    #[link(name = "Kernel32")]
+    extern "system" { fn LocalFree(memory: *mut c_void) -> *mut c_void; }
+    let mut input_bytes = encrypted.to_vec();
+    let input = DataBlob { cb_data: input_bytes.len() as u32, pb_data: input_bytes.as_mut_ptr() };
+    let mut output = DataBlob { cb_data: 0, pb_data: ptr::null_mut() };
+    let ok = unsafe { CryptUnprotectData(&input, ptr::null_mut(), ptr::null(), ptr::null_mut(), ptr::null_mut(), 0, &mut output) };
+    if ok == 0 { return Err(format!("Windows DPAPI 解密 API Key 失败：{}", std::io::Error::last_os_error())); }
+    let bytes = unsafe { std::slice::from_raw_parts(output.pb_data, output.cb_data as usize).to_vec() };
+    unsafe { LocalFree(output.pb_data.cast()); }
+    String::from_utf8(bytes).map_err(|error| format!("解密后的 API Key 编码无效：{error}"))
+}
+
+#[tauri::command]
+fn save_cloud_ai_api_key(app: AppHandle, provider: String, api_key: String) -> Result<(), String> {
+    let provider = provider.trim();
+    if provider.is_empty() || !provider.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("模型服务商标识无效".into());
+    }
+    if api_key.trim().is_empty() { return Err("API Key 不能为空".into()); }
+    #[cfg(windows)]
+    {
+        let encrypted = protect_cloud_key(api_key.trim())?;
+        let dir = app.path().app_data_dir().map_err(|e| format!("定位应用数据目录失败：{e}"))?.join("credentials");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("创建密钥存储目录失败：{e}"))?;
+        let target = dir.join(format!("cloud-ai-{provider}.dpapi"));
+        let temporary = dir.join(format!("cloud-ai-{provider}.tmp"));
+        std::fs::write(&temporary, encrypted).map_err(|e| format!("保存加密 API Key 失败：{e}"))?;
+        std::fs::rename(&temporary, &target).map_err(|e| format!("更新加密 API Key 文件失败：{e}"))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    { let _ = (app, provider, api_key); Err("API Key 持久保存目前仅支持 Windows DPAPI 安全存储".into()) }
+}
+
+#[tauri::command]
+fn load_cloud_ai_api_key(app: AppHandle, provider: String) -> Result<Option<String>, String> {
+    let provider = provider.trim();
+    if provider.is_empty() || !provider.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("模型服务商标识无效".into());
+    }
+    #[cfg(windows)]
+    {
+        let path = app.path().app_data_dir().map_err(|e| format!("定位应用数据目录失败：{e}"))?
+            .join("credentials").join(format!("cloud-ai-{provider}.dpapi"));
+        if !path.exists() { return Ok(None); }
+        let encrypted = std::fs::read(path).map_err(|e| format!("读取加密 API Key 失败：{e}"))?;
+        unprotect_cloud_key(&encrypted).map(Some)
+    }
+    #[cfg(not(windows))]
+    { let _ = (app, provider); Ok(None) }
+}
+
 /// Test a user-supplied OpenAI-compatible API endpoint without persisting its key.
 #[tauri::command]
 async fn test_cloud_ai_connection(base_url: String, api_key: String) -> Result<String, String> {
     let root = base_url.trim().trim_end_matches('/');
     let url = if root.ends_with("/v1") { format!("{root}/models") } else { format!("{root}/v1/models") };
-    let response = reqwest::Client::new().get(url).bearer_auth(api_key).send().await
-        .map_err(|error| format!("API 连接失败：{error}"))?;
+    let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(12)).timeout(Duration::from_secs(25)).build()
+        .map_err(|error| format!("创建 API 连接客户端失败：{error}"))?;
+    let response = client.get(&url).bearer_auth(api_key).send().await
+        .map_err(|error| {
+            let category = if error.is_timeout() { "连接超时" } else if error.is_connect() { "无法建立网络连接（请检查网络、DNS、代理或 TLS）" } else { "HTTP 请求发送失败" };
+            format!("API 连接失败：{category}；请求地址：{url}；详细原因：{error}")
+        })?;
     if !response.status().is_success() {
         let status = response.status();
         let detail = response.text().await.unwrap_or_default();
@@ -625,7 +714,7 @@ pub fn run() {
             start_local_print_service,
             get_local_print_service_status,
             get_local_print_bootstrap_status,
-            test_cloud_ai_connection,
+            test_cloud_ai_connection,\n            save_cloud_ai_api_key,\n            load_cloud_ai_api_key,
             request_cloud_ai_image,
             update_workspace_tray,
             exit_application,
