@@ -174,12 +174,18 @@ export function toNativeEditCommandsV3(
       return result;
     }
     case 'layer.add': {
-      const legacy = nativeDocumentV3ToYgs2(document);
-      const nextLegacy = reduceDocument(legacy, command);
-      const projected = ygs2ToNativeDocumentV3(nextLegacy);
-      const layer = projected.layers.find(item => item.id === command.layer.id);
       const artboard = document.artboards.find(item => item.id === command.artboardId);
-      if (!layer || !artboard) throw new Error('无法为新图层生成完整的 YGS3 原生数据');
+      if (!artboard) throw new Error(`YGS3 画板不存在：${command.artboardId}`);
+      // Convert only the new layer through a minimal seed document. Never
+      // downgrade the live YGS3 document just to construct one inserted layer.
+      const seed = createDocument('YGS3 layer conversion');
+      seed.artboards = [{ ...seed.artboards[0], id: command.artboardId, layerIds: [] }];
+      seed.layers = [];
+      seed.objects = {};
+      seed.assets = {};
+      const projected = ygs2ToNativeDocumentV3(reduceDocument(seed, command));
+      const layer = projected.layers.find(item => item.id === command.layer.id);
+      if (!layer) throw new Error('无法为新图层生成完整的 YGS3 原生数据');
       return [{ command: 'insert_layer', layer, artboard_id: command.artboardId, layer_index: artboard.layer_ids.length }];
     }
     case 'layer.delete':
