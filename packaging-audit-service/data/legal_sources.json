@@ -9,11 +9,72 @@
     ],
     "url": "https://fgs.moa.gov.cn/flfg/202201/t20220127_6387831.htm",
     "effective_from": "2022-01-07",
-    "status": "metadata_recorded_fulltext_review_required",
-    "notes": "官方来源元数据；仍须收录并核验完整现行文本、修订和适用范围。",
-    "verification_level": "metadata_only",
+    "status": "official_source_verified_selected_clauses_full_text_review_pending",
+    "notes": "农业农村部法规司官方现行修订文本；已核对并收录第5、13、22、31、32条，完整全文仍需逐条结构化校验；条款适用需结合产品事实及其他现行规范。",
+    "verification_level": "clause_verified",
     "source_type": "law_or_official_notice",
-    "standard_type": "not_applicable"
+    "standard_type": "not_applicable",
+    "published_at": "2000-06-23",
+    "document_version": "农业部令第32号公布；2004年第38号、2017年第8号、2022年第1号修订",
+    "legal_status": "in_force",
+    "full_text_status": "official_html_full_text_available_selected_clauses_collected",
+    "official_source": true,
+    "source_checked_at": "2026-12-31",
+    "scope": [
+      "中华人民共和国境内生产、经营、使用和宣传的肥料产品",
+      "第31条规定的特定有机、生物和化学制剂"
+    ],
+    "exceptions": [
+      "第13条列明且符合该条条件的产品免予登记",
+      "第32条列明的肥料和农药混合物、农民自制自用有机肥料、植物生长调节剂不适用本办法"
+    ],
+    "clauses": [
+      {
+        "article": "第5条",
+        "title": "肥料登记与备案",
+        "text": "实行肥料产品登记管理制度，未经登记的肥料产品不得进口、生产、销售和使用，不得进行广告宣传。肥料生产者生产大量元素水溶肥料、中量元素水溶肥料、微量元素水溶肥料、农用氯化钾镁、农用硫酸钾镁的，应当向农业农村部备案。",
+        "source_url": "https://fgs.moa.gov.cn/flfg/202201/t20220127_6387831.htm",
+        "source_lines": "48-50",
+        "verified_against_official_source": true,
+        "applicability_note": "登记与备案应按产品品类分别判断，不能对所有肥料一律要求登记。"
+      },
+      {
+        "article": "第13条",
+        "title": "免予登记产品",
+        "text": "对经农田长期使用，有国家或行业标准的下列产品免予登记：硫酸铵，尿素，硝酸铵，氰氨化钙，磷酸铵（磷酸一铵、二铵），硝酸磷肥，过磷酸钙，氯化钾，硫酸钾，硝酸钾，氯化铵，碳酸氢铵，钙镁磷肥，磷酸二氢钾，单一微量元素肥，高浓度复合肥。",
+        "source_url": "https://fgs.moa.gov.cn/flfg/202201/t20220127_6387831.htm",
+        "source_lines": "88-90",
+        "verified_against_official_source": true,
+        "applicability_note": "须同时满足经农田长期使用及有国家或行业标准等条文条件，不能仅凭商品名称直接豁免。"
+      },
+      {
+        "article": "第22条",
+        "title": "包装标签基本要求",
+        "text": "肥料产品包装应有标签、说明书和产品质量检验合格证。标签和使用说明书应当使用中文，并标明产品名称、生产企业名称和地址；肥料登记证号、产品标准号、有效成分名称和含量、净重、生产日期及质量保证期；产品适用作物、适用区域、使用方法和注意事项。产品名称和推荐适用作物、区域应与登记批准的一致。禁止擅自修改经过登记批准的标签内容。",
+        "source_url": "https://fgs.moa.gov.cn/flfg/202201/t20220127_6387831.htm",
+        "source_lines": "126-136",
+        "verified_against_official_source": true,
+        "applicability_note": "须结合产品登记批准内容和现行强制性标签标准共同核验。"
+      },
+      {
+        "article": "第31条",
+        "title": "本办法适用的特定产品",
+        "text": "下列产品适用本办法：（一）在生产、积造有机肥料过程中，添加的用于分解、熟化有机物的生物和化学制剂；（二）来源于天然物质，经物理或生物发酵过程加工提炼的，具有特定效应的有机或有机无机混合制品，这种效应不仅包括土壤、环境及植物营养元素的供应，还包括对植物生长的促进作用。",
+        "source_url": "https://fgs.moa.gov.cn/flfg/202201/t20220127_6387831.htm",
+        "source_lines": "179-183",
+        "verified_against_official_source": true,
+        "applicability_note": "产品属性判断应核实原料、工艺、作用机理和实际用途。"
+      },
+      {
+        "article": "第32条",
+        "title": "不适用本办法的产品",
+        "text": "下列产品不适用本办法：（一）肥料和农药的混合物；（二）农民自制自用的有机肥料；（三）植物生长调节剂。",
+        "source_url": "https://fgs.moa.gov.cn/flfg/202201/t20220127_6387831.htm",
+        "source_lines": "185-191",
+        "verified_against_official_source": true,
+        "applicability_note": "不适用本办法不等于不受其他法律法规或标准监管。"
+      }
+    ]
   },
   {
     "id": "SRC-002",
@@ -26,10 +87,24 @@
     "url": "https://www.moa.gov.cn/nybgb/2020/202011/202101/P020210107342703211365.pdf",
     "effective_from": "2020-09-30",
     "status": "metadata_recorded_fulltext_review_required",
-    "notes": "文号为农办农〔2020〕15号，依据国务院国发〔2020〕13号要求落实。",
+    "notes": "农业农村部办公厅通知；官方PDF及省级农业农村主管部门政府网站转载可供核验。已核对通知所列五类产品由登记改为备案；其余条款及各产品边界仍须逐条核验。",
     "verification_level": "metadata_only",
     "source_type": "law_or_official_notice",
-    "standard_type": "not_applicable"
+    "standard_type": "not_applicable",
+    "published_at": "2020-09-30",
+    "document_version": "农办农〔2020〕15号",
+    "legal_status": "in_force",
+    "full_text_status": "official_pdf_and_government_mirror_available_not_mirrored",
+    "official_source": true,
+    "source_checked_at": "2026-12-31",
+    "scope": [
+      "大量元素水溶肥料",
+      "中量元素水溶肥料",
+      "微量元素水溶肥料",
+      "农用氯化钾镁",
+      "农用硫酸钾镁"
+    ],
+    "exceptions": []
   },
   {
     "id": "SRC-003",
@@ -199,5 +274,88 @@
     "notes": "需核验权利人、类别、状态、指定商品服务及近似商标。",
     "source_type": "law_or_official_notice",
     "standard_type": "not_applicable"
+  },
+  {
+    "id": "SRC-013",
+    "title": "GB 18382-2021 肥料标识 内容和要求",
+    "issuer": "国家市场监督管理总局、国家标准化管理委员会",
+    "document_no": "GB 18382-2021",
+    "category": [
+      "肥料"
+    ],
+    "url": "https://std.samr.gov.cn/gb/search/gbDetailedCNF?id=C205D645F699B676E05397BE0A0A73F7",
+    "published_at": "2021-04-30",
+    "effective_from": "2022-05-01",
+    "effective_to": null,
+    "status": "现行",
+    "legal_status": "in_force",
+    "notes": "强制性国家标准；全部代替GB 18382-2001。国家标准平台已核对标准号、状态、发布日期、实施日期和代替关系；标准全文尚未收录，不得据摘要推断具体字号、版面或全部条款。",
+    "verification_level": "metadata_only",
+    "source_type": "standard",
+    "standard_type": "mandatory_national_standard",
+    "document_version": "2021版",
+    "full_text_status": "official_metadata_verified_full_text_not_collected",
+    "official_source": true,
+    "source_checked_at": "2026-12-31",
+    "scope": [
+      "国内销售的肥料标识；具体适用范围以标准全文为准"
+    ],
+    "exceptions": [],
+    "supersedes": "GB 18382-2001"
+  },
+  {
+    "id": "SRC-014",
+    "title": "GB 38400-2019 肥料中有毒有害物质的限量要求",
+    "issuer": "国家市场监督管理总局、国家标准化管理委员会",
+    "document_no": "GB 38400-2019",
+    "category": [
+      "肥料"
+    ],
+    "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=76E30A68743B8F552A3EBE6334C7BC07&refer=outter",
+    "published_at": "2019-12-17",
+    "effective_from": "2020-07-01",
+    "effective_to": null,
+    "status": "现行",
+    "legal_status": "in_force",
+    "notes": "强制性国家标准；国家标准平台显示现行，2026-12-09复审结论为继续有效。限量项目和具体数值必须以标准全文及适用产品类别核验，不能凭包装OCR或通用限值作超标结论。",
+    "verification_level": "metadata_only",
+    "source_type": "standard",
+    "standard_type": "mandatory_national_standard",
+    "document_version": "2019版",
+    "full_text_status": "official_metadata_verified_full_text_not_collected",
+    "official_source": true,
+    "source_checked_at": "2026-12-31",
+    "scope": [
+      "肥料中有毒有害物质限量；具体产品类别及项目以标准全文为准"
+    ],
+    "exceptions": []
+  },
+  {
+    "id": "SRC-015",
+    "title": "GB/T 23349-2020 肥料中砷、镉、铬、铅、汞含量的测定",
+    "issuer": "国家市场监督管理总局、国家标准化管理委员会",
+    "document_no": "GB/T 23349-2020",
+    "category": [
+      "肥料"
+    ],
+    "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=B35C7813A62BDE42EBC356AE562FAD21",
+    "published_at": "2020-11-19",
+    "effective_from": "2021-06-01",
+    "effective_to": null,
+    "status": "现行",
+    "legal_status": "in_force",
+    "notes": "推荐性国家标准，规定砷、镉、铬、铅、汞含量的测定方法；全部代替GB/T 23349-2009。它是检测方法标准，不能把它误当作所有肥料产品的限量判定标准。",
+    "verification_level": "metadata_only",
+    "source_type": "standard",
+    "standard_type": "recommended_national_standard",
+    "document_version": "2020版",
+    "full_text_status": "official_metadata_verified_full_text_not_collected",
+    "official_source": true,
+    "source_checked_at": "2026-12-31",
+    "scope": [
+      "肥料中砷、镉、铬、铅、汞含量测定"
+    ],
+    "exceptions": [],
+    "supersedes": "GB/T 23349-2009"
   }
 ]
