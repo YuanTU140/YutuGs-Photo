@@ -108,9 +108,9 @@ describe('YGS3 native command bridge', () => {
 
   it('blocks geometry edits that cannot be represented without losing native data', () => {
     const document = ygs2ToNativeDocumentV3(createDocument('Geometry guard'));
-    expect(toNativeEditCommandsV3({
+    expect(() => toNativeEditCommandsV3({
       type: 'object.update', id: 'missing', patch: { geometry: { x: 1, y: 2, width: 3, height: 4 } } as never,
-    }, document)).toThrow();
+    }, document)).toThrow('YGS3 对象不存在：missing');
   });
 
 });
